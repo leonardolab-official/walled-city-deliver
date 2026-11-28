@@ -2818,9 +2818,14 @@ function applyTexGrade(walk) {
 function syncFxGrade() {
   const walk = walkMode ? 1 : 0;
   uFxWalk.value = walk;
-  uFxGrade.value = walk ? 1 : 0.5;
+  // Drop second wet-shader octaves & multi-tap reflection blur when frame times rise or DRS scales down.
+  const heavy = (pace.tier === 0)
+    || (drs.scale <= 0.55)
+    || (drs.avg > 0.022)
+    || (pace.tier <= 1 && drs.scale <= 0.625);
+  uFxGrade.value = (walk && !heavy) ? 1 : 0.5;
   uFxVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  applyTexGrade(walk);
+  if (!walkGlide) applyTexGrade(walk);
 }
 function fxGateGlsl(worldExpr) {
   return [
@@ -3151,7 +3156,7 @@ ground.material.onBeforeCompile = shader => {
     "vGroundWorld = (modelMatrix * vec4(transformed, 1.0)).xz;\n" + WET_VERT + "\n#include <project_vertex>"
   );
   shader.fragmentShader = "varying vec2 vGroundWorld;\n" + WET_DECL + shader.fragmentShader
-    .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + wetSurfaceChunk("vGroundWorld"))
+    .replace("#include <normal_fragment_maps>", "if (vGroundWorld.x > -51.5 && vGroundWorld.x < " + (SITE_W + 51.5).toFixed(1) + " && vGroundWorld.y > -15.7 && vGroundWorld.y < -3.45) discard;\n#include <normal_fragment_maps>\n" + wetSurfaceChunk("vGroundWorld"))
     .replace("#include <fog_fragment>", [
     WET_GLINT,
     "float xEdge = " + SHEAR_K.toFixed(6) + " * gw.y;",
@@ -3198,9 +3203,18 @@ function attachWetFloor(mat) {
       );
     }
     if (shader.fragmentShader.indexOf("uniform float uWet") < 0) {
-      shader.fragmentShader = WET_DECL + shader.fragmentShader
-        .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + wetSurfaceChunk("vWetWorld.xz"))
-        .replace("#include <fog_fragment>", WET_GLINT + "\n#include <fog_fragment>");
+      let frag = WET_DECL + shader.fragmentShader
+        .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + wetSurfaceChunk("vWetWorld.xz"));
+      frag = frag.replace(
+        "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + reflectedLight.indirectSpecular + totalEmissiveRadiance;",
+        [
+          "float nightSheen = clamp(uWetNight, 0.0, 1.0);",
+          "reflectedLight.directSpecular *= mix(1.0, 0.0, nightSheen);",
+          "reflectedLight.indirectSpecular *= mix(1.0, 0.22, nightSheen);",
+          "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + reflectedLight.indirectSpecular + totalEmissiveRadiance;"
+        ].join("\n")
+      );
+      shader.fragmentShader = frag.replace("#include <fog_fragment>", WET_GLINT + "\n#include <fog_fragment>");
     }
   };
 }
@@ -10248,6 +10262,7 @@ function dressAlleys() {
   const wearMat = new THREE.MeshStandardMaterial({
     map: stain, color: 0x6e6a64, roughness: 0.98, metalness: 0, clippingPlanes: clips
   });
+  wearMat.userData.paveMat = 1;
   attachBoxTile(wearMat, 2.2, 0, 0);
   attachWetFloor(wearMat);
   const galv = new THREE.MeshStandardMaterial({ map: pipeStainMap(), color: 0x6e6a64, roughness: 0.94, metalness: 0.04, clippingPlanes: clips });
@@ -11989,7 +12004,6 @@ function dressAlleys() {
     fillInst(unit, plankMat, cross.plank, placeBox),
     fillInst(unit, zincMat, cross.zinc, placeBox),
     fillInst(unit, plateMat, bits.grate, placeBox),
-    fillInst(unit, puddleMat, bits.puddle, placeBox),
     fillInst(unit, dampMat, bits.damp, placeBox),
     fillInst(unit, plateMat, bits.plate, placeBox),
     fillInst(unit, paperMat, bits.paper, placeBox),
@@ -27797,24 +27811,30 @@ function spawnKeeper(post, now) {
   keepers.push(fig);
   post.fig = fig;
 }
+const disposeOwnedSet = new Set();
+const DISPOSE_TEX_SLOTS = ["map", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "alphaMap", "aoMap", "bumpMap"];
 function disposeOwned(fig) {
   if (!fig) return;
-  const dumped = new Set();
+  disposeOwnedSet.clear();
   fig.traverse(function (obj) {
     if (!obj.isMesh || obj.name === "figContact") return;
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (let i = 0; i < mats.length; i++) {
       const mat = mats[i];
-      if (!mat || dumped.has(mat) || mat.userData.voxelShared || mat.userData.figContact) continue;
-      dumped.add(mat);
-      if (mat.map) mat.map.dispose();
+      if (!mat || disposeOwnedSet.has(mat) || mat.userData.voxelShared || mat.userData.figContact) continue;
+      disposeOwnedSet.add(mat);
+      for (let t = 0; t < DISPOSE_TEX_SLOTS.length; t++) {
+        const tex = mat[DISPOSE_TEX_SLOTS[t]];
+        if (tex && tex.isTexture) tex.dispose();
+      }
       mat.dispose();
     }
     const geo = obj.geometry;
-    if (!geo || geo === unitBoxGeo || (geo.userData && geo.userData.voxelSharedGeo) || dumped.has(geo)) return;
-    dumped.add(geo);
+    if (!geo || geo === unitBoxGeo || (geo.userData && geo.userData.voxelSharedGeo) || disposeOwnedSet.has(geo)) return;
+    disposeOwnedSet.add(geo);
     geo.dispose();
   });
+  disposeOwnedSet.clear();
   if (fig.parent) fig.parent.remove(fig);
 }
 function dropKeeper(post) {
@@ -28230,10 +28250,13 @@ function runIsKeeperJobPost(postIdx) {
   return false;
 }
 function syncKeepers(now) {
-  noteShopHours();
-  refreshFigureView();
   // Gate ground-floor shopkeepers off while walking across rooftops or elevated aerial views.
   const onStreet = walkMode && !roofStay && camera.position.y < 14;
+  if (syncKeepers.wasOnStreet === onStreet && now < (syncKeepers.nextAt || 0)) return;
+  syncKeepers.wasOnStreet = onStreet;
+  syncKeepers.nextAt = now + 0.18;
+  noteShopHours();
+  refreshFigureView();
   const offer = emptyFigureOffer();
   const budget = pace.tier === 0 ? 1 : 2;
   for (let i = 0; i < keeperPosts.length; i++) {
@@ -28245,9 +28268,22 @@ function syncKeepers(now) {
     const held = onStreet && figureRemember(post, post.x, py, post.z);
     const away = !onStreet || (npcAway(post.x, post.z) && !held);
     if (post.fig) {
-      if ((!want && !held) || away) dropKeeper(post);
-      else if (held || figurePlaying(post.x, py, post.z)) wakeFigure(post.fig);
-      else dozeFigure(post.fig);
+      if (!onStreet) {
+        post.dropAt = 0;
+        dropKeeper(post);
+      } else if ((!want && !held) || away) {
+        if (!post.dropAt) post.dropAt = now + 2.8;
+        if (now >= post.dropAt) {
+          post.dropAt = 0;
+          dropKeeper(post);
+        } else {
+          dozeFigure(post.fig);
+        }
+      } else {
+        post.dropAt = 0;
+        if (held || figurePlaying(post.x, py, post.z)) wakeFigure(post.fig);
+        else dozeFigure(post.fig);
+      }
       continue;
     }
     if (!want || away) continue;
@@ -28292,38 +28328,59 @@ function dropFolk(ud) {
 // picture keeps walking until the frame has let them go.
 function syncCityFolk(now) {
   const onStreet = walkMode && !roofStay && camera.position.y < 14;
-  stepStreetCrowd(now);
-  refreshFigureView();
-  const offer = emptyFigureOffer();
-  const budget = pace.tier === 0 ? 1 : 2;
-  for (let i = 0; i < cityFolk.length; i++) {
-    const ud = cityFolk[i];
-    const py = (ud.y || 0) + 0.85;
-    const held = onStreet && figureRemember(ud, ud.x, py, ud.z);
-    const want = onStreet && !folkOut(ud);
-    const away = !onStreet ? true : (held ? false : (ud.flow
-      ? flowRecordAway(ud, ud.x, py, ud.z)
-      : (npcAway(ud.x, ud.z) && !figurePlaying(ud.x, py, ud.z))));
-    if (ud.fig) {
-      if (!onStreet || ((!want || away) && !held)) dropFolk(ud);
-      else if (held || figurePlaying(ud.x, py, ud.z)) wakeFigure(ud.fig);
-      else dozeFigure(ud.fig);
-      continue;
+  const doScan = (syncCityFolk.wasOnStreet !== onStreet) || now >= (syncCityFolk.nextAt || 0);
+  if (doScan) {
+    syncCityFolk.wasOnStreet = onStreet;
+    syncCityFolk.nextAt = now + 0.18;
+    stepStreetCrowd(now);
+    refreshFigureView();
+    const offer = emptyFigureOffer();
+    const budget = pace.tier === 0 ? 1 : 2;
+    for (let i = 0; i < cityFolk.length; i++) {
+      const ud = cityFolk[i];
+      const py = (ud.y || 0) + 0.85;
+      const held = onStreet && figureRemember(ud, ud.x, py, ud.z);
+      const want = onStreet && !folkOut(ud);
+      const away = !onStreet ? true : (held ? false : (ud.flow
+        ? flowRecordAway(ud, ud.x, py, ud.z)
+        : (npcAway(ud.x, ud.z) && !figurePlaying(ud.x, py, ud.z))));
+      if (ud.fig) {
+        if (!onStreet) {
+          ud.dropAt = 0;
+          dropFolk(ud);
+        } else if ((!want || away) && !held) {
+          if (!ud.dropAt) ud.dropAt = now + 2.8;
+          if (now >= ud.dropAt) {
+            ud.dropAt = 0;
+            dropFolk(ud);
+          } else {
+            dozeFigure(ud.fig);
+          }
+        } else {
+          ud.dropAt = 0;
+          if (held || figurePlaying(ud.x, py, ud.z)) wakeFigure(ud.fig);
+          else dozeFigure(ud.fig);
+        }
+        continue;
+      }
+      if (!want || away) continue;
+      const dx = ud.x - walkX;
+      const dz = ud.z - walkZ;
+      const dist = Math.hypot(dx, dz);
+      const inView = figurePlaying(ud.x, py, ud.z);
+      offerFigure(offer, (inView ? 14 : 0) - dist, dx * dx + dz * dz, i);
     }
-    if (!want || away) continue;
-    const dx = ud.x - walkX;
-    const dz = ud.z - walkZ;
-    const dist = Math.hypot(dx, dz);
-    const inView = figurePlaying(ud.x, py, ud.z);
-    offerFigure(offer, (inView ? 14 : 0) - dist, dx * dx + dz * dz, i);
+    if (offer.a >= 0) spawnFolk(cityFolk[offer.a]);
+    if (budget > 1 && offer.b >= 0) spawnFolk(cityFolk[offer.b]);
   }
-  if (offer.a >= 0) spawnFolk(cityFolk[offer.a]);
-  if (budget > 1 && offer.b >= 0) spawnFolk(cityFolk[offer.b]);
   if (!onStreet) return;
   for (let i = 0; i < cityFolk.length; i++) {
     const ud = cityFolk[i];
-    if (folkOut(ud) && !ud.fig) continue;
-    advanceWalker(ud, now, ud.fig || null);
+    if (ud.fig) {
+      advanceWalker(ud, now, ud.fig);
+    } else if (doScan && !folkOut(ud)) {
+      advanceWalker(ud, now, null);
+    }
   }
 }
 function syncPavement(now) {
@@ -30409,8 +30466,8 @@ function syncWalkShadow(dt) {
   const step = Math.min(0.05, Math.max(0.001, dt || 0.016));
   const k = 1 - Math.exp(-step * 4.5);
   const wantTight = !!walkMode && !roofStay;
-  const goalW = wantTight ? 48 : 210;
-  const goalH = wantTight ? 48 : 170;
+  const goalW = wantTight ? 54 : 210;
+  const goalH = wantTight ? 54 : 170;
   const goalX = wantTight ? (walkX - SHEAR_K * walkZ) : (SITE_W / 2 + SHEAR * 0.5);
   const goalY = wantTight ? 6 : 12;
   const goalZ = wantTight ? walkZ : (SITE_D / 2);
@@ -30421,7 +30478,7 @@ function syncWalkShadow(dt) {
   walkShadow.cz += (goalZ - walkShadow.cz) * k;
   const movedPos = Math.hypot(walkShadow.cx - walkShadow.lastX, walkShadow.cz - walkShadow.lastZ);
   const movedFrustum = Math.abs(walkShadow.halfW - walkShadow.lastW);
-  if (movedPos < 2.5 && movedFrustum < 1.2) return;
+  if (movedPos < 6.0 && movedFrustum < 2.5) return;
   walkShadow.lastX = walkShadow.cx;
   walkShadow.lastZ = walkShadow.cz;
   walkShadow.lastW = walkShadow.halfW;
@@ -32189,8 +32246,9 @@ function buildRoofLinks() {
   const bridgePlanks = [];
   const bridgeFrames = [];
   const bridgeRails = [];
-  const bridgeMarkers = [];
-  const bridgeW = 0.96;
+  const bridgePatches = [];
+  const bridgeBlocks = [];
+  const bridgeW = 0.92;
   const halfTrigger = 0.55;
   function addBridgeGeometry(axis, edgeA, edgeB, crossMid, dir, deckA, deckB, bridgeY, spanLen) {
     const spanMid = (edgeA + edgeB) * 0.5;
@@ -32200,74 +32258,82 @@ function buildRoofLinks() {
       else list.push({ x: across, y: y, z: along, sx: sAcross, sy: sy, sz: sAlong, tint: tint });
     }
     const halfW = bridgeW * 0.5;
-    // 1. Slatted timber walkway planks across the span (clear gaps + high-contrast pale wood).
+    const seedX = isX ? spanMid : crossMid;
+    const seedZ = isX ? crossMid : spanMid;
+    // 1. Monsoon-weathered salvage timber planks with uneven widths, lateral jitter, and occasional zinc patch plates.
     const slatD = 0.135;
-    const slatGap = 0.032;
+    const slatGap = 0.028;
     const pitch = slatD + slatGap;
     const nSlats = Math.max(4, Math.floor((spanLen + slatGap) / pitch));
     const usedLen = nSlats * slatD + (nSlats - 1) * slatGap;
     const startAlong = spanMid - usedLen * 0.5 + slatD * 0.5;
     for (let s = 0; s < nSlats; s++) {
       const pos = startAlong + s * pitch;
-      const t = soilTint(isX ? pos : crossMid, isX ? crossMid : pos, s & 1 ? 2 : 1);
-      pushBox(bridgePlanks, pos, bridgeY, crossMid, slatD, 0.048, bridgeW, t);
+      const r1 = lotRoll(seedX + s * 0.37, seedZ - s * 0.19, 0x3b1);
+      const r2 = lotRoll(seedX - s * 0.23, seedZ + s * 0.41, 0x7c5);
+      const wJitter = bridgeW + (r1 - 0.5) * 0.10;
+      const latOff = (r2 - 0.5) * 0.045;
+      const boardD = slatD * (0.86 + r1 * 0.22);
+      const t = soilTint(isX ? pos : crossMid, isX ? crossMid : pos, s % 3);
+      pushBox(bridgePlanks, pos, bridgeY + (r2 - 0.5) * 0.008, crossMid + latOff, boardD, 0.044, wJitter, t);
     }
-    // 2. Longitudinal timber under-bearers + raised side kerbs so the bridge reads as a framed walkway.
-    const kerbY = bridgeY + 0.042;
+    // Occasional salvaged corrugated-iron / zinc mend plate nailed over worn boards on longer spans.
+    if (spanLen > 1.35 && lotRoll(seedX, seedZ, 0x91e) > 0.42) {
+      const patchOff = (lotRoll(seedX, seedZ, 0x22a) - 0.5) * (spanLen * 0.32);
+      const patchLen = Math.min(0.62, spanLen * 0.34);
+      pushBox(bridgePatches, spanMid + patchOff, bridgeY + 0.028, crossMid, patchLen, 0.012, bridgeW * 0.86, 0x8b867d);
+    }
+    // 2. Heavy weathered timber under-bearers + rough side kerbs.
+    const kerbY = bridgeY + 0.038;
     const bearerY = bridgeY - 0.055;
     [-1, 1].forEach(side => {
-      pushBox(bridgeFrames, spanMid, bearerY, crossMid + side * (halfW - 0.12), spanLen + 0.04, 0.068, 0.07, 0x999999);
-      pushBox(bridgeFrames, spanMid, kerbY, crossMid + side * (halfW - 0.03), spanLen, 0.065, 0.055, 0xaaaaaa);
+      pushBox(bridgeFrames, spanMid, bearerY, crossMid + side * (halfW - 0.12), spanLen + 0.06, 0.072, 0.074, 0x7f776c);
+      pushBox(bridgeFrames, spanMid, kerbY, crossMid + side * (halfW - 0.035), spanLen, 0.056, 0.05, 0x8c8276);
     });
-    // 3. Galvanized pipe handrails + upright stanchions + painted hazard-yellow entry caps.
-    const railH = 0.86;
+    // 3. Rusted salvaged iron-pipe handrails + stanchions (no bright modern safety caps).
+    const railH = 0.80 + (lotRoll(seedX, seedZ, 0x44f) - 0.5) * 0.10;
     const railSide = halfW - 0.025;
     const endOff = spanLen * 0.5 - 0.05;
     const postPositions = [-endOff, endOff];
     if (spanLen > 1.75) postPositions.push(0);
     [-1, 1].forEach(side => {
       const c = crossMid + side * railSide;
-      // Top and mid horizontal rails
-      pushBox(bridgeRails, spanMid, bridgeY + railH, c, spanLen, 0.038, 0.038);
-      pushBox(bridgeRails, spanMid, bridgeY + railH * 0.52, c, spanLen, 0.028, 0.028);
+      const sideH = railH + (side < 0 ? 0 : (lotRoll(seedX, seedZ, 0x55d) - 0.5) * 0.04);
+      pushBox(bridgeRails, spanMid, bridgeY + sideH, c, spanLen, 0.034, 0.034, 0x8a847c);
+      pushBox(bridgeRails, spanMid, bridgeY + sideH * 0.50, c, spanLen, 0.024, 0.024, 0x7a7268);
       for (let p = 0; p < postPositions.length; p++) {
         const pa = spanMid + postPositions[p];
-        pushBox(bridgeRails, pa, bridgeY + railH * 0.5, c, 0.042, railH + 0.04, 0.042);
-        if (p < 2) {
-          // High-contrast yellow cap at bridge entry posts for day/night readability
-          pushBox(bridgeMarkers, pa, bridgeY + railH + 0.03, c, 0.064, 0.075, 0.064);
-        }
+        pushBox(bridgeRails, pa, bridgeY + sideH * 0.5, c, 0.038, sideH + 0.03, 0.038, 0x847c72);
       }
     });
-    // 4. Stepped stairs descending onto both decks (replaces sheer solid support blocks).
+    // 4. Rough concrete-block & aged-timber parapet steps descending onto both decks.
     function addStair(edge, inwardDir, deckY, deckSpan) {
       const rise = bridgeY - 0.024 - deckY;
       if (rise <= 0.10) return;
-      const nSteps = Math.max(2, Math.min(6, Math.round(rise / 0.21)));
+      const nSteps = Math.max(2, Math.min(6, Math.round(rise / 0.22)));
       const stepH = rise / nSteps;
-      const treadD = Math.min(0.22, Math.max(0.14, (deckSpan * 0.36) / nSteps));
-      const stairW = bridgeW * 0.94;
+      const treadD = Math.min(0.24, Math.max(0.15, (deckSpan * 0.36) / nSteps));
+      const stairW = bridgeW * 0.92;
       const startEdge = edge + inwardDir * 0.18;
       for (let s = 0; s < nSteps; s++) {
         const stepTop = bridgeY - 0.024 - stepH * (s + 1);
         if (stepTop <= deckY + 0.02) break;
         const pos = startEdge + inwardDir * (s * treadD + treadD * 0.5);
-        const t = soilTint(isX ? pos : crossMid, isX ? crossMid : pos, s & 1 ? 1 : 2);
-        // Pale contrasting wooden tread
-        pushBox(bridgePlanks, pos, stepTop - 0.022, crossMid, treadD + 0.02, 0.044, stairW, t);
-        // Grounded side stringer legs under each step so treads never float
-        const legH = Math.max(0.04, stepTop - 0.044 - deckY);
-        [-1, 1].forEach(side => {
-          pushBox(bridgeFrames, pos, deckY + legH * 0.5, crossMid + side * (stairW * 0.5 - 0.04), treadD * 0.72, legH, 0.06, 0x999999);
-        });
+        const rStep = lotRoll(isX ? pos : crossMid, isX ? crossMid : pos, 0x61b + s);
+        const t = soilTint(isX ? pos : crossMid, isX ? crossMid : pos, s % 3);
+        const blockH = Math.max(0.06, stepTop - deckY);
+        if (s === nSteps - 1 || rStep > 0.45) {
+          // Stacked rough concrete-block step
+          pushBox(bridgeBlocks, pos, deckY + blockH * 0.5, crossMid, treadD + 0.02, blockH, stairW * (0.94 + rStep * 0.06), t);
+        } else {
+          // Aged timber plank tread on rough concrete-block risers
+          pushBox(bridgePlanks, pos, stepTop - 0.022, crossMid, treadD + 0.02, 0.044, stairW, t);
+          const riserH = Math.max(0.04, stepTop - 0.044 - deckY);
+          [-1, 1].forEach(side => {
+            pushBox(bridgeBlocks, pos, deckY + riserH * 0.5, crossMid + side * (stairW * 0.38), treadD * 0.82, riserH, 0.14, 0x848078);
+          });
+        }
       }
-      // Low entry stanchion + yellow cap at the foot of the stairs
-      const footPos = startEdge + inwardDir * (nSteps * treadD + 0.04);
-      [-1, 1].forEach(side => {
-        const c = crossMid + side * railSide;
-        pushBox(bridgeRails, footPos, deckY + 0.36, c, 0.038, 0.72, 0.038);
-        pushBox(bridgeMarkers, footPos, deckY + 0.74, c, 0.056, 0.065, 0.056);
-      });
     }
     const spanA = isX ? deckA.w : deckA.d;
     const spanB = isX ? deckB.w : deckB.d;
@@ -32350,26 +32416,36 @@ function buildRoofLinks() {
   if (bridgePlanks.length) {
     const unitBridgeBox = new THREE.BoxGeometry(1, 1, 1);
     const plankMat = new THREE.MeshStandardMaterial({
-      map: woodGrainMap(), color: 0xc2a882, roughness: 0.88, metalness: 0.02, clippingPlanes: clips
+      map: woodGrainMap(), color: 0x766858, roughness: 0.94, metalness: 0.02, clippingPlanes: clips
     });
     attachBoxTile(plankMat, 0.42, 0.01, 0);
     attachWetRoof(plankMat);
     const frameMat = new THREE.MeshStandardMaterial({
-      map: woodGrainMap(), color: 0x5c4734, roughness: 0.94, metalness: 0.04, clippingPlanes: clips
+      map: woodGrainMap(), color: 0x4b3d30, roughness: 0.96, metalness: 0.04, clippingPlanes: clips
     });
     attachBoxTile(frameMat, 0.48, 0.01, 0);
     attachWetRoof(frameMat);
     const railMat = new THREE.MeshStandardMaterial({
-      color: 0x9aa2a8, roughness: 0.55, metalness: 0.45, clippingPlanes: clips
+      map: pipeStainMap(), color: 0x6c655c, roughness: 0.86, metalness: 0.22, clippingPlanes: clips
     });
-    const markerMat = new THREE.MeshStandardMaterial({
-      color: 0xf2c14e, emissive: 0x5c420c, emissiveIntensity: 0.45, roughness: 0.5, metalness: 0.1, clippingPlanes: clips
+    attachBoxTile(railMat, 0.36, 0.008, 0);
+    attachWetWall(railMat);
+    const patchMat = new THREE.MeshStandardMaterial({
+      map: pipeStainMap(), color: 0x6b6760, roughness: 0.84, metalness: 0.28, clippingPlanes: clips
     });
+    attachBoxTile(patchMat, 0.32, 0.006, 0);
+    attachWetRoof(patchMat);
+    const blockMat = new THREE.MeshStandardMaterial({
+      map: stoneNoiseMap(), color: 0x76726b, roughness: 0.96, metalness: 0.02, clippingPlanes: clips
+    });
+    attachBoxTile(blockMat, 0.34, 0.01, 0);
+    attachWetRoof(blockMat);
     const before = city.children.length;
     tagKit(fillInst(unitBridgeBox, plankMat, bridgePlanks, placeBox), "bridge");
     tagKit(fillInst(unitBridgeBox, frameMat, bridgeFrames, placeBox), "bridge");
     tagKit(fillInst(unitBridgeBox, railMat, bridgeRails, placeBox), "bridge");
-    tagKit(fillInst(unitBridgeBox, markerMat, bridgeMarkers, placeBox), "bridge");
+    if (bridgePatches.length) tagKit(fillInst(unitBridgeBox, patchMat, bridgePatches, placeBox), "bridge");
+    if (bridgeBlocks.length) tagKit(fillInst(unitBridgeBox, blockMat, bridgeBlocks, placeBox), "bridge");
     for (let i = before; i < city.children.length; i++) {
       const obj = city.children[i];
       if (!obj) continue;
@@ -35995,8 +36071,11 @@ function runGuides(now) {
     const svg = el.querySelector("svg");
     if (svg) svg.style.transform = "rotate(" + ang.toFixed(1) + "deg)";
     const hue = runFareHue(j, now);
-    el.classList.remove("ok", "warm", "hot", "late");
-    el.classList.add(hue);
+    if (el.dataset.hue !== hue) {
+      el.dataset.hue = hue;
+      el.classList.remove("ok", "warm", "hot", "late");
+      el.classList.add(hue);
+    }
     const distEl = el.querySelector("b");
     const distTxt = Math.max(0, Math.round(runRouteDist(pts))) + "m";
     if (distEl && distEl.textContent !== distTxt) distEl.textContent = distTxt;
@@ -36464,6 +36543,7 @@ function miniMapDraw() {
     fogMoved = true;
   }
   const nowSec = performance.now() * 0.001;
+  if (!fogMoved && miniMap.nextDrawAt && nowSec < miniMap.nextDrawAt) return;
   const deckId = roofStay ? (roofStay.deck ? roofDecks.indexOf(roofStay.deck) : 1) : -1;
   const carrying = (typeof runCarrying === "function" && runCarrying()) ? 1 : 0;
   let sig = lang + "|" + Math.round(walkX * 20) + "|" + Math.round(walkZ * 20) + "|" + Math.round(miniMapYaw() * 200) + "|" + deckId + "|" + carrying;
@@ -36484,6 +36564,7 @@ function miniMapDraw() {
   sig += "|" + slipBits;
   if (!fogMoved && miniMap.drawSig === sig) return;
   miniMap.drawSig = sig;
+  miniMap.nextDrawAt = nowSec + 0.066;
   const ctx = miniMap.ctx;
   const metersW = miniMap.span;
   const pxPerM = view.width / metersW;
@@ -37533,32 +37614,165 @@ city.traverse(obj => {
   if (obj.isInstancedMesh && u.lod === "detail") detailChunks.push(obj);
   else if (obj.isInstancedMesh || u.cityMass) streetChunks.push(obj);
 });
-// A cell whose near edge is inside the street fog is not drawn. The frustum
-// alone kept a chunk whose sphere still crossed the far plane.
-function holdChunk(mesh, reach, street) {
-  const s = mesh.geometry && mesh.geometry.boundingSphere;
-  if (!s) return;
-  if (!street) {
-    if (mesh.userData.chunkHeld) {
-      mesh.visible = true;
-      mesh.userData.chunkHeld = 0;
+// Unified frustum + distance visibility controller.
+// Tracks all static chunks (city, packMasses, packStatic, roads) and dynamic traffic
+// using precomputed world-space bounding spheres so off-screen assets are disabled.
+const viewCullList = [];
+const viewCullProj = new THREE.Matrix4();
+const viewCullFrustum = new THREE.Frustum();
+const viewCullTmpSphere = new THREE.Sphere();
+const viewCullStats = { total: 0, visible: 0, hidden: 0, trafficVisible: 0, trafficHidden: 0 };
+if (typeof window !== "undefined") window.__cullStats = viewCullStats;
+
+function initViewCull() {
+  viewCullList.length = 0;
+  scene.updateMatrixWorld(true);
+  const skipRoots = new Set();
+  const maybeRoots = [sky, ground, rain, splash, cutHelper, capGroup, widthGroup, labelGroup, vfx, airliner];
+  for (let i = 0; i < maybeRoots.length; i++) {
+    if (maybeRoots[i]) skipRoots.add(maybeRoots[i]);
+  }
+  if (typeof traffic !== "undefined" && traffic) {
+    for (let i = 0; i < traffic.length; i++) if (traffic[i]) skipRoots.add(traffic[i]);
+  }
+  const skipMeshes = new Set();
+  if (typeof shopStreams !== "undefined" && shopStreams) {
+    for (let i = 0; i < shopStreams.length; i++) {
+      if (shopStreams[i] && shopStreams[i].mesh) skipMeshes.add(shopStreams[i].mesh);
     }
-    return;
   }
-  const near = Math.hypot(s.center.x - camera.position.x, s.center.z - camera.position.z) - s.radius;
-  const show = near < reach;
-  if (!show && mesh.visible) {
-    mesh.visible = false;
-    mesh.userData.chunkHeld = 1;
-  } else if (show && mesh.userData.chunkHeld) {
-    mesh.visible = true;
-    mesh.userData.chunkHeld = 0;
+  if (typeof alleyStreams !== "undefined" && alleyStreams) {
+    for (let i = 0; i < alleyStreams.length; i++) {
+      const a = alleyStreams[i];
+      if (a) skipMeshes.add(a.mesh || a);
+    }
   }
+  if (typeof alleyNets !== "undefined" && alleyNets) {
+    for (let i = 0; i < alleyNets.length; i++) {
+      const a = alleyNets[i];
+      if (a) skipMeshes.add(a.mesh || a);
+    }
+  }
+  function isSkipped(obj) {
+    if (skipMeshes.has(obj)) return true;
+    let p = obj;
+    while (p) {
+      if (skipRoots.has(p) || p.visible === false) return true;
+      const u = p.userData || {};
+      if (u.live || u.path || u.rig || u.alley || u.shopStay || u.roadSlab || u.holo) return true;
+      p = p.parent;
+    }
+    return false;
+  }
+  function underRoads(obj) {
+    let p = obj;
+    while (p) {
+      if (p === roads) return true;
+      p = p.parent;
+    }
+    return false;
+  }
+  scene.traverse(function (obj) {
+    if (!obj.isMesh || !obj.geometry || isSkipped(obj)) return;
+    if (obj.isInstancedMesh) {
+      if (!obj.count) return;
+      if (!(obj.geometry.userData && obj.geometry.userData.scoped && obj.geometry.boundingSphere)) {
+        scopeInstances(obj);
+      }
+    } else if (!obj.geometry.boundingSphere) {
+      obj.geometry.computeBoundingSphere();
+    }
+    const bs = obj.geometry && obj.geometry.boundingSphere;
+    if (!bs || !(bs.radius > 0)) return;
+    const u = obj.userData || {};
+    const onRoads = underRoads(obj);
+    let reach = 110;
+    let pad = 4.5;
+    if (u.lod === "detail") { reach = 74; pad = 3.5; }
+    else if (u.packed && !u.cityMass && !u.roof) { reach = 88; pad = 3.5; }
+    else if (onRoads) { reach = 105; pad = 3.5; }
+    const worldSphere = bs.clone().applyMatrix4(obj.matrixWorld);
+    worldSphere.radius += pad;
+    obj.frustumCulled = true;
+    viewCullList.push({
+      mesh: obj,
+      sphere: worldSphere,
+      reach: reach,
+      cast: !!obj.castShadow
+    });
+  });
+  viewCullStats.total = viewCullList.length;
 }
+
 function stepDetailChunks() {
   const street = walkMode && camera.position.y < 36;
-  for (let i = 0; i < streetChunks.length; i++) holdChunk(streetChunks[i], 112, street);
-  for (let i = 0; i < detailChunks.length; i++) holdChunk(detailChunks[i], 88, street);
+  const shadowPass = !!(renderer.shadowMap && renderer.shadowMap.needsUpdate);
+  const cx = camera.position.x, cz = camera.position.z;
+  viewCullProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  viewCullFrustum.setFromProjectionMatrix(viewCullProj);
+
+  let vis = 0, hid = 0;
+  for (let i = 0; i < viewCullList.length; i++) {
+    const it = viewCullList[i];
+    const m = it.mesh;
+    const s = it.sphere;
+    let show = true;
+    if (!(shadowPass && it.cast)) {
+      if (street) {
+        const dx = s.center.x - cx, dz = s.center.z - cz;
+        const maxD = it.reach + s.radius;
+        if (dx * dx + dz * dz > maxD * maxD) show = false;
+      }
+      if (show && !viewCullFrustum.intersectsSphere(s)) show = false;
+    }
+    if (!show) {
+      if (m.visible) {
+        m.visible = false;
+        m.userData.cullHeld = 1;
+      }
+      hid++;
+    } else {
+      if (m.userData.cullHeld) {
+        m.visible = true;
+        m.userData.cullHeld = 0;
+      }
+      if (m.visible) vis++;
+    }
+  }
+  viewCullStats.visible = vis;
+  viewCullStats.hidden = hid;
+
+  // Dynamic traffic vehicles: frustum + distance toggle without pausing physics.
+  let tVis = 0, tHid = 0;
+  if (typeof traffic !== "undefined" && traffic) {
+    for (let i = 0; i < traffic.length; i++) {
+      const root = traffic[i];
+      if (!root) continue;
+      viewCullTmpSphere.center.set(root.position.x, root.position.y + 1.4, root.position.z);
+      viewCullTmpSphere.radius = 6.5;
+      let show = true;
+      if (street) {
+        const dx = root.position.x - cx, dz = root.position.z - cz;
+        if (dx * dx + dz * dz > 111.5 * 111.5) show = false;
+      }
+      if (show && !viewCullFrustum.intersectsSphere(viewCullTmpSphere)) show = false;
+      if (!show) {
+        if (root.visible) {
+          root.visible = false;
+          root.userData.cullHeld = 1;
+        }
+        tHid++;
+      } else {
+        if (root.userData.cullHeld) {
+          root.visible = true;
+          root.userData.cullHeld = 0;
+        }
+        if (root.visible) tVis++;
+      }
+    }
+  }
+  viewCullStats.trafficVisible = tVis;
+  viewCullStats.trafficHidden = tHid;
 }
 // Inside shopfronts and stair mouths. Outer roads are not in this list.
 // An inside piece exists only in walk mode, and only while it sits in the frame.
@@ -37755,7 +37969,7 @@ function fitSheetAxis(mesh, n) {
   }
   const cap = Math.max(need, Math.ceil(need * 1.35) + 16);
   if (cur.gpuHeld) {
-    releaseGpuAttr(cur, false);
+    if (!walkMode) releaseGpuAttr(cur, false);
     cur.gpuHeld = 0;
   }
   const next = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
@@ -37831,10 +38045,17 @@ function packShopStay(mesh) {
     s.shown[i] = 1;
   }
   if (n < 1) {
+    s.lastN = 0;
+    s.lastHash = 0;
     parkInstanceMesh(mesh);
     return;
   }
-  armInstanceMesh(mesh, n, s.color ? n : 0);
+  let h = 2166136261;
+  for (let p = 0; p < n; p++) h = Math.imul(h ^ ids[p], 16777619);
+  const rearmed = armInstanceMesh(mesh, n, s.color ? n : 0);
+  if (!rearmed && mesh.visible && mesh.count === n && s.lastN === n && s.lastHash === h) return;
+  s.lastN = n;
+  s.lastHash = h;
   const dst = mesh.instanceMatrix.array;
   const col = s.color ? mesh.instanceColor.array : null;
   for (let p = 0; p < n; p++) {
@@ -37887,10 +38108,17 @@ function packShopMesh(mesh) {
     ids[n++] = i;
   }
   if (n < 1) {
+    s.lastN = 0;
+    s.lastHash = 0;
     parkInstanceMesh(mesh);
     return;
   }
-  armInstanceMesh(mesh, n, s.color ? n : 0);
+  let h = 2166136261;
+  for (let p = 0; p < n; p++) h = Math.imul(h ^ ids[p], 16777619);
+  const rearmed = armInstanceMesh(mesh, n, s.color ? n : 0);
+  if (!rearmed && mesh.visible && mesh.count === n && s.lastN === n && s.lastHash === h) return;
+  s.lastN = n;
+  s.lastHash = h;
   const dst = mesh.instanceMatrix.array;
   const col = s.color ? mesh.instanceColor.array : null;
   for (let p = 0; p < n; p++) {
@@ -37925,11 +38153,13 @@ function syncShopFronts() {
     }
     return;
   }
+  const nowS = performance.now() * 0.001;
+  if (!flipped && shopCam.walk && nowS < (shopCam.nextAt || 0)) return;
   camera.updateMatrixWorld();
   const turned = Math.abs(shopCam.quat.dot(camera.quaternion));
-  // A couple of metres, not every step. Repacking the shop fronts on a
-  // 0.3 m drift was a few milliseconds on the walking frame.
-  if (!flipped && shopCam.walk && shopCam.pos.distanceToSquared(camera.position) < 6.25 && turned > 0.9996) return;
+  // Repack only after ~2.5 m movement or ~10 deg turn, capped at ~8 Hz.
+  if (!flipped && shopCam.walk && shopCam.pos.distanceToSquared(camera.position) < 6.25 && turned > 0.996) return;
+  shopCam.nextAt = nowS + 0.12;
   shopCam.walk = true;
   shopCam.stayPacked = false;
   shopCam.pos.copy(camera.position);
@@ -38126,8 +38356,8 @@ function applyCityLod(full) {
     const prev = geo.index;
     if (prev !== next) {
       geo.setIndex(next);
-      // The first call is before any draw, so neither index is on the GPU yet.
-      if (applyCityLod.live && prev) releaseGpuIndex(prev);
+      // Skip synchronous 1x1 FBO flushes when entering walk mode so the camera glide starts immediately.
+      if (applyCityLod.live && prev && !full) releaseGpuIndex(prev);
     }
     if (rec.fullSpans) rec.mesh.userData.pickSpans = full ? rec.fullSpans : rec.viewSpans;
   }
@@ -38224,12 +38454,15 @@ function syncAlleyStreams() {
     syncAlleyStreams.cam = new THREE.Vector3();
     syncAlleyStreams.quat = new THREE.Quaternion();
   }
+  const nowA = performance.now() * 0.001;
+  if (!syncAlleyStreams.parked && nowA < (syncAlleyStreams.nextAt || 0)) return;
   const moved = syncAlleyStreams.parked
-    || syncAlleyStreams.cam.distanceToSquared(camera.position) > 0.08
-    || Math.abs(syncAlleyStreams.quat.dot(camera.quaternion)) < 0.9996;
+    || syncAlleyStreams.cam.distanceToSquared(camera.position) > 2.25
+    || Math.abs(syncAlleyStreams.quat.dot(camera.quaternion)) < 0.996;
   syncAlleyStreams.parked = false;
   syncAlleyStreams.hardParked = false;
   if (!moved) return;
+  syncAlleyStreams.nextAt = nowA + 0.12;
   syncAlleyStreams.cam.copy(camera.position);
   syncAlleyStreams.quat.copy(camera.quaternion);
   camera.updateMatrixWorld();
@@ -38254,10 +38487,17 @@ function syncAlleyStreams() {
       ids[n++] = i;
     }
     if (!n) {
+      rec.lastN = 0;
+      rec.lastHash = 0;
       parkInstanceMesh(mesh);
       continue;
     }
-    armInstanceMesh(mesh, n, rec.color ? n : 0);
+    let h = 2166136261;
+    for (let p = 0; p < n; p++) h = Math.imul(h ^ ids[p], 16777619);
+    const rearmed = armInstanceMesh(mesh, n, rec.color ? n : 0);
+    if (!rearmed && mesh.visible && mesh.count === n && rec.lastN === n && rec.lastHash === h) continue;
+    rec.lastN = n;
+    rec.lastHash = h;
     const dst = mesh.instanceMatrix.array;
     const col = rec.color ? mesh.instanceColor.array : null;
     const axis = rec.axis ? fitSheetAxis(mesh, n) : null;
@@ -39395,8 +39635,9 @@ function renderWetReflection() {
   // From the roofs the mirror can rest. At street height it keeps the same
   // pace as a moving eye, so a person walking through a puddle is not left
   // standing in the last frame.
-  const restN = high ? pace.reflRest + 4 : pace.reflMove;
-  const moveN = (!walkMode && high) ? Math.max(2, pace.reflMove) : pace.reflMove;
+  const reflSkip = (drs.scale <= 0.50 || drs.avg > 0.028) ? 2 : ((drs.scale <= 0.625 || drs.avg > 0.020) ? 1 : 0);
+  const moveN = ((!walkMode && high) ? Math.max(2, pace.reflMove) : pace.reflMove) + reflSkip;
+  const restN = (high ? pace.reflRest + 4 : pace.reflMove) + reflSkip * 2;
   // Align planar reflection height to the active pavement: 0.285 m inside alleys, 0.085 m on Tung Tau Tsuen Rd & aerial outer roads.
   const reflY = walkMode
     ? (pourTopAt(walkX, walkZ) > 0.05 ? 0.285 : (walkZ < 1.5 ? 0.085 : 0.015))
@@ -39453,12 +39694,27 @@ function renderWetReflection() {
     ground.visible = false;
     rain.visible = false;
     splash.visible = false;
-    // Hide ONLY road slabs/kerbs/dashes during the mirror pass so all 10 street vehicles & headlamps reflect in wet asphalt.
+    // Hide road slabs/kerbs/dashes and wearMat alley slabs during the mirror pass so vehicles, walls, and actors reflect cleanly.
     for (let ri = 0; ri < roads.children.length; ri++) {
       const ch = roads.children[ri];
       if (ch && ch.visible && ch.userData && ch.userData.roadSlab) {
         ch.visible = false;
         hiddenSlabs.push(ch);
+      }
+    }
+    if (!renderWetReflection.paveMeshes) {
+      const pm = [];
+      scene.traverse(function (obj) {
+        if (obj.isMesh && obj.material && obj.material.userData && obj.material.userData.paveMat) pm.push(obj);
+      });
+      renderWetReflection.paveMeshes = pm;
+    }
+    const paveMeshes = renderWetReflection.paveMeshes;
+    for (let pi = 0; pi < paveMeshes.length; pi++) {
+      const pm = paveMeshes[pi];
+      if (pm && pm.visible) {
+        pm.visible = false;
+        hiddenSlabs.push(pm);
       }
     }
     // The mirrored lens uses a tilted near plane. Keep nearby visible actors & vehicles un-culled while skipping hidden subtrees.
@@ -39587,8 +39843,9 @@ function renderRoofReflection() {
   const align = Math.abs(renderRoofReflection.quat.dot(camera.quaternion));
   const resting = drift < 1e-4 && align > 0.999999;
   renderRoofReflection.n = (renderRoofReflection.n || 0) + 1;
-  const restN = pace.reflRest + 2;
-  const moveN = walkMode ? pace.roofMove : Math.max(2, pace.roofMove);
+  const roofSkip = (drs.scale <= 0.50 || drs.avg > 0.028) ? 2 : ((drs.scale <= 0.625 || drs.avg > 0.020) ? 1 : 0);
+  const restN = pace.reflRest + 2 + roofSkip * 2;
+  const moveN = (walkMode ? pace.roofMove : Math.max(2, pace.roofMove)) + roofSkip;
   const samePlane = Math.abs(renderRoofReflection.plane - planeY) < 0.2;
   if (uRoofReflOn.value > 0.001 && samePlane && ((resting && (renderRoofReflection.n % restN) !== 0) || (!resting && moveN > 1 && (renderRoofReflection.n % moveN) !== 0))) {
     uRoofReflOn.value = reflFade;
@@ -39824,7 +40081,7 @@ function renderFrame() {
   if (canvasReleasePass < 2) {
     canvasReleasePass++;
     if (canvasReleasePass === 2) releaseCanvasSources();
-  } else if (walkMode && !canvasReleaseWalk) {
+  } else if (walkMode && !walkGlide && !canvasReleaseWalk) {
     canvasReleaseWalk = true;
     setTimeout(releaseCanvasSources, 450);
   }
@@ -40622,6 +40879,7 @@ function markQuiet(root) {
   });
 }
 bakeFleet();
+initViewCull();
 if (addMass.roofMat) {
   const roofMat = addMass.roofMat;
   roofMat.customProgramCacheKey = function () { return "roofWet"; };
@@ -40705,7 +40963,7 @@ function syncPace() {
       }
     });
   }
-  const side = t === 0 ? 512 : t === 1 ? 1024 : (walkMode ? 2048 : 1024);
+  const side = t === 0 ? 512 : 1024;
   if (sun.shadow.mapSize.x !== side) {
     sun.shadow.mapSize.set(side, side);
     if (sun.shadow.map) {
@@ -40813,24 +41071,34 @@ function flushFigure(fig) {
   if (!fig || fig.userData.doze) return;
   THREE.Object3D.prototype.updateMatrixWorld.call(fig, true);
 }
-// Defer shader warm-up past the first rendered frame so boot completes quickly,
-// and warm a single representative citizen instead of retaining 30+ dummy rigs in RAM.
-(function warmCastPrograms() {
-  const runWarm = function () {
+// Pre-compile scene, rain, and representative citizen shaders during the boot screen
+// so the first frame and walk-mode entry avoid lazy WebGL program compilation hitches.
+(function prewarmShaders() {
+  try {
     const names = Object.keys(STUDIO);
     let sample = null;
     for (let i = 0; i < names.length; i++) {
       const wear = STUDIO[names[i]];
       if (wear && wear.studioId) { sample = wear; break; }
     }
-    if (!sample) return;
-    const dummy = makeCitizen(sample);
-    dummy.visible = false;
-    scene.add(dummy);
-    scene.remove(dummy);
-  };
-  if (typeof requestIdleCallback === "function") requestIdleCallback(runWarm, { timeout: 1500 });
-  else setTimeout(runWarm, 600);
+    const dummy = sample ? makeCitizen(sample) : null;
+    if (dummy) {
+      dummy.visible = true;
+      scene.add(dummy);
+    }
+    const prevRain = rain ? rain.visible : false;
+    const prevSplash = splash ? splash.visible : false;
+    if (rain) rain.visible = true;
+    if (splash) splash.visible = true;
+    camera.updateMatrixWorld();
+    renderer.compile(scene, camera);
+    if (rain) rain.visible = prevRain;
+    if (splash) splash.visible = prevSplash;
+    if (dummy) {
+      scene.remove(dummy);
+      if (typeof disposeOwned === "function") disposeOwned(dummy);
+    }
+  } catch (err) {}
 })();
 (function tick() {
   requestAnimationFrame(tick);
@@ -41055,9 +41323,13 @@ function flushFigure(fig) {
     }
   }
   syncKeepers(now);
+  const shopWaking = streetPropsLive() && !shopCam.walk;
   syncShopFronts();
-  syncAlleyStreams();
-  for (let ki = 0; ki < keepers.length; ki++) stepKeeper(keepers[ki], now);
+  if (!shopWaking) syncAlleyStreams();
+  for (let ki = 0; ki < keepers.length; ki++) {
+    const kf = keepers[ki];
+    if (kf && kf.visible && !(kf.userData && kf.userData.doze)) stepKeeper(kf, now);
+  }
   sky.position.copy(camera.position);
   stepRainSound(now);
   if (rain.visible) {
@@ -41155,19 +41427,13 @@ function flushGlass(mutations) {
 (function watchGlass() {
   if (typeof MutationObserver !== "function") return;
   var obs = new MutationObserver(flushGlass);
-  var ui = document.getElementById("ui");
-  if (ui) obs.observe(ui, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "hidden"] });
-  ["wx-read", "wx-purse", "wx-loc", "controls", "card", "settings-panel", "legend"].forEach(function (id) {
-    var el = document.getElementById(id);
-    if (el) obs.observe(el, { subtree: true, characterData: true, childList: true });
-  });
-  ["legend-layer", "settings-layer", "run-sheet-layer"].forEach(function (id) {
+  // Only flush the CRT glass when modal sheets/panels open or close, not on every gameplay HUD frame.
+  ["card", "controls", "legend-layer", "settings-layer", "run-sheet-layer"].forEach(function (id) {
     var el = document.getElementById(id);
     if (el) obs.observe(el, { attributes: true, attributeFilter: ["class", "hidden"] });
   });
   var boot = document.getElementById("boot");
   if (boot) obs.observe(boot, { attributes: true, attributeFilter: ["class"] });
-  obs.observe(document.body, { childList: true });
 })();
 function dismissBoot() {
   var boot = document.getElementById("boot");
