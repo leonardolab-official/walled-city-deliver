@@ -1448,6 +1448,10 @@
       order: 3; align-self: stretch; width: auto; max-width: none;
       flex: 0 0 auto; height: auto; max-height: none; overflow: visible;
     }
+    #ui:not(.walk-bare) #card.open {
+      margin-top: 50px;
+      max-height: calc(100% - 50px);
+    }
     #walk-pad { order: 4; align-self: flex-start; }
     #walk-pad.on { margin-top: auto; }
     #dock-wrap { order: 5; width: 100%; max-width: none; margin-top: auto; align-self: stretch; }
@@ -26341,9 +26345,100 @@ function bakeTree(group) {
   bakeDirect(group);
   for (let i = 0; i < nested.length; i++) bakeTree(nested[i]);
 }
+const citizenPool = Object.create(null);
+const citizenPoolOrder = [];
+const CITIZEN_POOL_MAX = 48;
+const CITIZEN_POOL_PER_ID = 4;
+function resetCitizenRig(fig, wear) {
+  fig.visible = true;
+  fig.position.set(0, 0, 0);
+  fig.rotation.set(0, 0, 0);
+  fig.scale.setScalar(FIG_SCALE);
+  fig.matrixAutoUpdate = true;
+  for (let i = 0; i < fig.children.length; i++) {
+    const ch = fig.children[i];
+    if (ch && ch.name === "figContact") ch.visible = true;
+  }
+  const pack = fig.studio;
+  if (pack) {
+    if (pack.joints) {
+      if (pack.joints.stool) pack.joints.stool.visible = false;
+      if (pack.joints.goodsBike) pack.joints.goodsBike.visible = false;
+      if (pack.joints.umbrellaProp) pack.joints.umbrellaProp.visible = false;
+      if (pack.joints.cargoHolder) pack.joints.cargoHolder.visible = false;
+    }
+    if (pack.cargoAnchor) {
+      while (pack.cargoAnchor.children.length) {
+        pack.cargoAnchor.remove(pack.cargoAnchor.children[pack.cargoAnchor.children.length - 1]);
+      }
+    }
+    pack.showProps = true;
+    pack.showCargo = false;
+    pack.carryCount = 1;
+    pack.carrySubMode = "walk";
+    pack.asleep = 0;
+    pack.wave = 0;
+    pack.stepDist = 0;
+    pack.gaitPhase = 0;
+    pack.stepPhase = null;
+    pack.gestureW = 0;
+    pack._gesture = "";
+    pack._gestureHold = "";
+    pack.look = 0;
+    pack.lookFresh = -1e9;
+    pack.prevClip = null;
+    pack.phaseOffset = Math.random() * Math.PI * 2;
+    pack.blinkTimer = Math.random() * 3;
+    const rig = legacyRig(pack.cargoAnchor);
+    rig.gait = (wear && wear.gait) || "walk";
+    rig.prop = (wear && wear.prop) || null;
+    rig.skirted = !!(wear && (wear.skirt || wear.hair === "bob" || wear.hair === "bun"));
+    pack.rig = rig;
+    fig.userData = pack;
+    updateCharacterAnimation(fig, "idle", 0, 1);
+  }
+}
+function releaseCitizen(fig) {
+  if (!fig || !fig._poolSpecId) return false;
+  if (fig._inCitizenPool) return true;
+  if (fig.parent) fig.parent.remove(fig);
+  fig.visible = false;
+  const id = fig._poolSpecId;
+  const bucket = citizenPool[id] || (citizenPool[id] = []);
+  if (bucket.length >= CITIZEN_POOL_PER_ID) {
+    disposeOwned(fig, true);
+    return true;
+  }
+  while (citizenPoolOrder.length >= CITIZEN_POOL_MAX) {
+    const old = citizenPoolOrder.shift();
+    if (!old) continue;
+    const ob = citizenPool[old._poolSpecId];
+    if (ob) {
+      const idx = ob.indexOf(old);
+      if (idx >= 0) ob.splice(idx, 1);
+    }
+    old._inCitizenPool = false;
+    disposeOwned(old, true);
+  }
+  fig._inCitizenPool = true;
+  bucket.push(fig);
+  citizenPoolOrder.push(fig);
+  return true;
+}
 function makeCitizen(wear) {
   const spec = studioSpecOf(wear || {});
+  const bucket = citizenPool[spec.id];
+  if (bucket && bucket.length) {
+    const reused = bucket.pop();
+    const oi = citizenPoolOrder.indexOf(reused);
+    if (oi >= 0) citizenPoolOrder.splice(oi, 1);
+    reused._inCitizenPool = false;
+    resetCitizenRig(reused, wear);
+    return reused;
+  }
   const fig = createKowloonCharacter(spec);
+  fig._poolSpecId = spec.id;
+  fig._inCitizenPool = false;
   fig.scale.setScalar(FIG_SCALE);
   const pack = fig.userData;
   fig.studio = pack;
@@ -27813,8 +27908,12 @@ function spawnKeeper(post, now) {
 }
 const disposeOwnedSet = new Set();
 const DISPOSE_TEX_SLOTS = ["map", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "alphaMap", "aoMap", "bumpMap"];
-function disposeOwned(fig) {
+function disposeOwned(fig, forceDispose) {
   if (!fig) return;
+  if (!forceDispose && fig._poolSpecId) {
+    releaseCitizen(fig);
+    return;
+  }
   disposeOwnedSet.clear();
   fig.traverse(function (obj) {
     if (!obj.isMesh || obj.name === "figContact") return;
@@ -31514,11 +31613,14 @@ function stepLightning(now) {
   }
 }
 stepLightning.white = new THREE.Color(0xd7e4f6);
-function armRainSound() {
+function armRainSound(e) {
   if (!rainSound.on) return;
+  if (e && e.isTrusted === false) return;
+  if (navigator.userActivation && !navigator.userActivation.isActive && !navigator.userActivation.hasBeenActive) return;
   ensureRainSound();
 }
-addEventListener("pointerdown", armRainSound, true);
+addEventListener("pointerup", armRainSound, true);
+addEventListener("click", armRainSound, true);
 addEventListener("keydown", armRainSound, true);
 document.addEventListener("visibilitychange", function () {
   const ctx = rainSound.ctx;
@@ -33191,7 +33293,7 @@ const RUN_COPY = {
     stair: "脇の階段", beside: "脇の扉", from: "で受け取る", keeper: "の店主", dest: "注文目的地"
   }
 };
-const SHIFT_SECS = 180;
+const SHIFT_SECS = 120;
 const START_PURSE = 0;
 const FARE_BASE = { green: 12, yellow: 22, red: 36 };
 var run = {
@@ -34197,21 +34299,30 @@ function runNotice(kind, delta, now) {
   if (!delta) return;
   run.notices.push({ id: run.noteSeq++, kind: kind, delta: delta, t0: now, life: 1.7 });
 }
+const runBurstPool = [];
 function runBurst(x, y, z, hex, now, scale0) {
   if (!runBurst.geo) {
     runBurst.geo = new THREE.RingGeometry(0.42, 0.58, 28);
     runBurst.geo.rotateX(-Math.PI / 2);
   }
-  const mat = runGlowMat(hex);
-  const mesh = new THREE.Mesh(runBurst.geo, mat);
-  mesh.position.set(x, y + 0.06, z);
-  mesh.scale.setScalar(scale0 || 1);
-  mesh.frustumCulled = false;
-  mesh.castShadow = false;
-  mesh.receiveShadow = false;
-  mesh.renderOrder = 4;
-  scene.add(mesh);
-  run.bursts.push({ mesh: mesh, mat: mat, t0: now, life: 0.9, scale0: scale0 || 1 });
+  let entry = runBurstPool.pop();
+  if (!entry) {
+    const mat = runGlowMat(hex);
+    const mesh = new THREE.Mesh(runBurst.geo, mat);
+    mesh.frustumCulled = false;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.renderOrder = 4;
+    scene.add(mesh);
+    entry = { mesh: mesh, mat: mat };
+  } else {
+    entry.mat.color.setHex(hex);
+    entry.mat.opacity = 1;
+    entry.mesh.visible = true;
+  }
+  entry.mesh.position.set(x, y + 0.06, z);
+  entry.mesh.scale.setScalar(scale0 || 1);
+  run.bursts.push({ mesh: entry.mesh, mat: entry.mat, entry: entry, t0: now, life: 0.9, scale0: scale0 || 1 });
 }
 function runPayoff(now, timeDelta, cashDelta, job) {
   if (timeDelta) {
@@ -34239,8 +34350,8 @@ function runStepBursts(now) {
     const b = list[i];
     const u = b.life > 0 ? (now - b.t0) / b.life : 1;
     if (u >= 1) {
-      scene.remove(b.mesh);
-      b.mat.dispose();
+      b.mesh.visible = false;
+      if (b.entry) runBurstPool.push(b.entry);
       list.splice(i, 1);
       continue;
     }
@@ -34405,8 +34516,8 @@ function runClearFx() {
   }
   const list = run.bursts || [];
   for (let i = list.length - 1; i >= 0; i--) {
-    scene.remove(list[i].mesh);
-    list[i].mat.dispose();
+    list[i].mesh.visible = false;
+    if (list[i].entry) runBurstPool.push(list[i].entry);
   }
   run.bursts = [];
 }
@@ -34430,7 +34541,7 @@ function runDeliver(job, now) {
   runPayoff(now, extra, job.fee, job);
   const row = runLogOf(job.id);
   if (row) { row.status = "done"; row.fee = job.fee; }
-  if (job.box) { city.remove(job.box); job.box = null; }
+  if (job.box) { disposeOwned(job.box); job.box = null; }
   if (job.fig && job.fig.studio) job.fig.studio.wave = 0;
   if (job.first && run.intro === 1) run.intro = 2;
   if (job.second) run.intro = 3;
@@ -34625,40 +34736,51 @@ function runArrowBits() {
   runArrowBits.geo = geo;
   return runArrowBits;
 }
+const runArrowPool = [];
 function runEnsureArrow(job) {
   if (job.spot) return job.spot;
-  const bits = runArrowBits();
-  const g = new THREE.Group();
-  g.name = "receiverArrow";
-  const mat = runGlowMat(runHueHex("ok"));
-  const tip = new THREE.Mesh(bits.geo, mat);
-  const tail = new THREE.Mesh(bits.geo, mat);
-  tip.frustumCulled = false;
-  tail.frustumCulled = false;
-  tip.castShadow = tail.castShadow = false;
-  tip.receiveShadow = tail.receiveShadow = false;
-  tail.scale.setScalar(0.68);
-  g.add(tip);
-  g.add(tail);
-  g.visible = false;
-  scene.add(g);
-  job.spot = g;
-  job.spotMat = mat;
-  job.spotTail = tail;
+  let item = runArrowPool.pop();
+  if (!item) {
+    const bits = runArrowBits();
+    const g = new THREE.Group();
+    g.name = "receiverArrow";
+    const mat = runGlowMat(runHueHex("ok"));
+    const tip = new THREE.Mesh(bits.geo, mat);
+    const tail = new THREE.Mesh(bits.geo, mat);
+    tip.frustumCulled = false;
+    tail.frustumCulled = false;
+    tip.castShadow = tail.castShadow = false;
+    tip.receiveShadow = tail.receiveShadow = false;
+    tail.scale.setScalar(0.68);
+    g.add(tip);
+    g.add(tail);
+    g.visible = false;
+    scene.add(g);
+    item = { g: g, mat: mat, tail: tail };
+  } else {
+    item.mat.color.setHex(runHueHex("ok"));
+    item.mat.opacity = 1;
+    item.g.visible = false;
+  }
+  job.spot = item.g;
+  job.spotMat = item.mat;
+  job.spotTail = item.tail;
   job.spotHue = "ok";
-  return g;
+  job.spotPoolItem = item;
+  return item.g;
 }
 function runParkArrow(job) {
   if (job.spot) job.spot.visible = false;
 }
 function runDropArrow(job) {
   if (!job || !job.spot) return;
-  scene.remove(job.spot);
-  if (job.spotMat) job.spotMat.dispose();
+  job.spot.visible = false;
+  if (job.spotPoolItem) runArrowPool.push(job.spotPoolItem);
   job.spot = null;
   job.spotMat = null;
   job.spotTail = null;
   job.spotHue = null;
+  job.spotPoolItem = null;
 }
 function runShowArrow(job, fig, now) {
   const g = runEnsureArrow(job);
@@ -34761,45 +34883,68 @@ function runHoloBits() {
   runHoloBits.beam = beam;
   return runHoloBits;
 }
+const runHoloPool = [];
 function runEnsureHolo(shop) {
   if (shop.holo) return shop.holo;
-  const bits = runHoloBits();
-  const hex = runLevelHex(shop.slip && shop.slip.class);
-  const g = new THREE.Group();
-  g.name = "orderHolo";
-  const beam = new THREE.Mesh(bits.beam, runGlowMat(hex));
-  const spin = new THREE.Group();
-  const ring = new THREE.Mesh(bits.ring, runGlowMat(hex));
-  const inner = new THREE.Mesh(bits.inner, runGlowMat(hex));
-  const ripple = new THREE.Mesh(bits.ring, runGlowMat(hex));
-  beam.material.side = THREE.DoubleSide;
-  beam.material.opacity = 0.22;
-  inner.material.opacity = 0.7;
-  inner.position.y = 0.01;
-  ripple.material.opacity = 0.45;
-  ripple.position.y = 0.02;
-  beam.frustumCulled = ring.frustumCulled = inner.frustumCulled = ripple.frustumCulled = false;
-  beam.castShadow = ring.castShadow = inner.castShadow = ripple.castShadow = false;
-  beam.receiveShadow = ring.receiveShadow = inner.receiveShadow = ripple.receiveShadow = false;
-  spin.add(ring);
-  spin.add(inner);
-  g.add(beam);
-  g.add(spin);
-  g.add(ripple);
-  g.visible = false;
-  g.renderOrder = 3;
-  scene.add(g);
-  shop.holo = g;
-  shop.holoBeam = beam;
-  shop.holoSpin = spin;
-  shop.holoRing = ring;
-  shop.holoInner = inner;
-  shop.holoRipple = ripple;
-  shop.holoClass = (shop.slip && shop.slip.class) || "green";
-  return g;
+  const cls = (shop.slip && shop.slip.class) || "green";
+  const hex = runLevelHex(cls);
+  let item = runHoloPool.pop();
+  if (!item) {
+    const bits = runHoloBits();
+    const g = new THREE.Group();
+    g.name = "orderHolo";
+    const beam = new THREE.Mesh(bits.beam, runGlowMat(hex));
+    const spin = new THREE.Group();
+    const ring = new THREE.Mesh(bits.ring, runGlowMat(hex));
+    const inner = new THREE.Mesh(bits.inner, runGlowMat(hex));
+    const ripple = new THREE.Mesh(bits.ring, runGlowMat(hex));
+    beam.material.side = THREE.DoubleSide;
+    beam.material.opacity = 0.22;
+    inner.material.opacity = 0.7;
+    inner.position.y = 0.01;
+    ripple.material.opacity = 0.45;
+    ripple.position.y = 0.02;
+    beam.frustumCulled = ring.frustumCulled = inner.frustumCulled = ripple.frustumCulled = false;
+    beam.castShadow = ring.castShadow = inner.castShadow = ripple.castShadow = false;
+    beam.receiveShadow = ring.receiveShadow = inner.receiveShadow = ripple.receiveShadow = false;
+    spin.add(ring);
+    spin.add(inner);
+    g.add(beam);
+    g.add(spin);
+    g.add(ripple);
+    g.visible = false;
+    g.renderOrder = 3;
+    scene.add(g);
+    item = { g: g, beam: beam, spin: spin, ring: ring, inner: inner, ripple: ripple };
+  } else {
+    item.beam.material.color.setHex(hex);
+    item.ring.material.color.setHex(hex);
+    item.inner.material.color.setHex(hex);
+    item.ripple.material.color.setHex(hex);
+    item.g.visible = false;
+  }
+  shop.holo = item.g;
+  shop.holoBeam = item.beam;
+  shop.holoSpin = item.spin;
+  shop.holoRing = item.ring;
+  shop.holoInner = item.inner;
+  shop.holoRipple = item.ripple;
+  shop.holoClass = cls;
+  shop.holoPoolItem = item;
+  return item.g;
 }
 function runParkHolo(shop) {
-  if (shop.holo) shop.holo.visible = false;
+  if (!shop || !shop.holo) return;
+  shop.holo.visible = false;
+  if (shop.holoPoolItem) runHoloPool.push(shop.holoPoolItem);
+  shop.holo = null;
+  shop.holoBeam = null;
+  shop.holoSpin = null;
+  shop.holoRing = null;
+  shop.holoInner = null;
+  shop.holoRipple = null;
+  shop.holoClass = null;
+  shop.holoPoolItem = null;
 }
 function runShowHolo(shop, now) {
   const g = runEnsureHolo(shop);
@@ -34844,15 +34989,17 @@ function runSpotHolos(now) {
 }
 function runPosePeople(now, dt) {
   refreshFigureView();
-  for (let i = 0; i < run.jobs.length; i++) {
+  for (let i = run.jobs.length - 1; i >= 0; i--) {
     const job = run.jobs[i];
     if (job.state === "done" && job.fig) {
       runStepOutOfShop(job);
       runHoldReceiver(job);
+      if (!job.fig && !job.box && !job.spot) run.jobs.splice(i, 1);
       continue;
     }
     if (job.state !== "carried" && job.state !== "dropped") {
       runRemoveBody(job);
+      if (!job.fig && !job.box && !job.spot) run.jobs.splice(i, 1);
       continue;
     }
     runStepOutOfShop(job);
@@ -39999,7 +40146,7 @@ function applyAniso(tex) {
   const props = renderer.properties.get(tex);
   const glTex = props && props.__webglTexture;
   if (!glTex) {
-    tex.needsUpdate = true;
+    if (!tex.userData || !tex.userData.srcReleased) tex.needsUpdate = true;
     return;
   }
   const gl = renderer.getContext();
@@ -40035,7 +40182,13 @@ function releaseCanvasSources() {
     }
     try { img.width = 0; img.height = 0; } catch (err) {}
     tex.userData.srcReleased = 1;
-    tex.image = { width: w, height: h, complete: true };
+    if (!releaseCanvasSources.stub) {
+      const stub = document.createElement("canvas");
+      stub.width = 1;
+      stub.height = 1;
+      releaseCanvasSources.stub = stub;
+    }
+    tex.image = releaseCanvasSources.stub;
     tex.mipmaps = [];
   }
   scene.traverse(function (obj) {
