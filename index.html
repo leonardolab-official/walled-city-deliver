@@ -19835,22 +19835,23 @@ const streetLamps = { bulbMat: null, count: 0 };
   const topCap = new THREE.CylinderGeometry(0.052, 0.048, 0.08, 8);
   topCap.translate(0, POLE_H + 0.02, 0);
   colParts.push(topCap);
-  // Two-segment curved outreach bracket reaching toward -Z (carriageway)
-  const arm1Len = Math.hypot(REACH * 0.56, ARM_RISE * 0.78);
-  const arm1 = new THREE.CylinderGeometry(0.028, 0.034, arm1Len, 7);
-  arm1.rotateX(Math.PI * 0.5 - Math.atan2(ARM_RISE * 0.78, REACH * 0.56));
-  arm1.translate(0, POLE_H - 0.04 + ARM_RISE * 0.39, -REACH * 0.28);
-  colParts.push(arm1);
-  const arm2Len = Math.hypot(REACH * 0.48, ARM_RISE * 0.22);
-  const arm2 = new THREE.CylinderGeometry(0.025, 0.028, arm2Len, 7);
-  arm2.rotateX(Math.PI * 0.5 - Math.atan2(ARM_RISE * 0.22, REACH * 0.48));
-  arm2.translate(0, POLE_H - 0.04 + ARM_RISE * 0.89, -REACH * 0.76);
-  colParts.push(arm2);
-  // Diagonal stay brace under bracket root
-  const brace = new THREE.CylinderGeometry(0.015, 0.015, 0.76, 6);
-  brace.rotateX(Math.PI * 0.26);
-  brace.translate(0, POLE_H - 0.22, -0.32);
-  colParts.push(brace);
+  // Two-segment curved outreach bracket reaching toward -Z (carriageway), built from exact joint endpoints.
+  function cylYZ(y0, z0, y1, z1, rTop, rBot, segs) {
+    const dy = y1 - y0, dz = z1 - z0;
+    const len = Math.hypot(dy, dz);
+    const g = new THREE.CylinderGeometry(rTop, rBot, len, segs);
+    // Cylinder starts along +Y; rotateX(-atan2(-dz, dy)) aligns +Y with (0, dy, dz).
+    g.rotateX(Math.atan2(dz, dy));
+    g.translate(0, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
+    return g;
+  }
+  const j0Y = POLE_H - 0.04, j0Z = 0;
+  const j1Y = j0Y + ARM_RISE * 0.76, j1Z = -REACH * 0.54;
+  const j2Y = HEAD_Y - 0.02, j2Z = -REACH;
+  colParts.push(cylYZ(j0Y, j0Z, j1Y, j1Z, 0.028, 0.034, 7));
+  colParts.push(cylYZ(j1Y, j1Z, j2Y, j2Z, 0.025, 0.028, 7));
+  // Diagonal stay brace from lower pole shaft up into arm1
+  colParts.push(cylYZ(POLE_H - 0.52, -0.04, j0Y + ARM_RISE * 0.36, -REACH * 0.26, 0.015, 0.016, 6));
   const columnGeo = mergeGeos(colParts);
 
   // Side-entry 1980s HK lantern hood + spigot sleeve joined directly onto the arm tip (zero gap).
@@ -40523,56 +40524,160 @@ const airliner = (function buildWidebody() {
   const root = new THREE.Group();
   root.name = "airliner";
   root.userData.live = 1;
-  root.frustumCulled = false;
-  [paint.mesh(paintMat, true), metal.mesh(metalMat, false), rubber.mesh(rubberMat, false), glass.mesh(glassMat, false), cabin.mesh(cabinMat, false)].forEach(m => root.add(m));
-  function lamp(x, y, z, color, intensity, store, size) {
-    const m = new THREE.Mesh(
-      new THREE.SphereGeometry(size || 0.16, 12, 10),
-      new THREE.MeshStandardMaterial({ color: color, emissive: color, emissiveIntensity: intensity, roughness: 0.35 })
-    );
-    m.position.set(x, y, z);
-    m.frustumCulled = false;
-    if (store) store.push(m);
-    root.add(m);
-    return m;
-  }
-  const beacons = [];
-  const strobes = [];
-  const crown = section(2.2, 0);
-  const belly = section(-1.5, Math.PI);
-  lamp(crown.x, crown.y + 0.16, 0, 0xff2a2a, 1.8, beacons, 0.18);
-  lamp(belly.x, belly.y - 0.16, 0, 0xff2a2a, 1.5, beacons, 0.16);
-  const tipL = wingFrame(1, 1, 0.15);
-  const tipR = wingFrame(-1, 1, 0.15);
-  lamp(tipL.x, tipL.y, tipL.z, 0xff2d2d, 1.1, null, 0.14);
-  lamp(tipR.x, tipR.y, tipR.z, 0x3dff6a, 1.1, null, 0.14);
-  lamp(tipL.x + 0.15, tipL.y, tipL.z, 0xffffff, 1.6, strobes, 0.1);
-  lamp(tipR.x + 0.15, tipR.y, tipR.z, 0xffffff, 1.6, strobes, 0.1);
-  lamp(TAIL + 0.05, 0.35, 0, 0xfff4e0, 1.2, null, 0.12);
-  [-1, 1].forEach(side => {
-    const le = wingFrame(side, 0.18, 0.02);
-    const m = new THREE.Mesh(
-      new THREE.BoxGeometry(0.35, 0.22, 0.55),
-      new THREE.MeshStandardMaterial({ color: 0xfff1d2, emissive: 0xffe2b0, emissiveIntensity: 0.55, roughness: 0.3 })
-    );
-    m.position.set(le.x + 0.15, le.y - 0.25, le.z);
-    m.frustumCulled = false;
+  [paint.mesh(paintMat, true), metal.mesh(metalMat, false), rubber.mesh(rubberMat, false), glass.mesh(glassMat, false), cabin.mesh(cabinMat, false)].forEach(m => {
+    m.layers.enable(2);
     root.add(m);
   });
-  root.userData.beacons = beacons;
-  root.userData.strobes = strobes;
+
+  // Batch all 9 exterior aircraft lights into 4 merged meshes (cutting 5 draw calls).
+  function sphereAt(x, y, z, r) {
+    const g = new THREE.SphereGeometry(r || 0.16, 10, 8);
+    g.translate(x, y, z);
+    return g;
+  }
+  function paintGeoColor(g, hex) {
+    const c = new THREE.Color(hex);
+    const n = g.attributes.position.count;
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      arr[i * 3] = c.r;
+      arr[i * 3 + 1] = c.g;
+      arr[i * 3 + 2] = c.b;
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+    return g;
+  }
+  function mergeColoredGeos(geos) {
+    const merged = mergeGeos(geos);
+    let vCount = 0;
+    geos.forEach(g => { vCount += g.attributes.position.count; });
+    const col = new Float32Array(vCount * 3);
+    let off = 0;
+    geos.forEach(g => {
+      col.set(g.attributes.color.array, off * 3);
+      off += g.attributes.position.count;
+    });
+    merged.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    return merged;
+  }
+
+  // 1. Twin red anti-collision beacons (crown + belly) -> 1 mesh
+  const crown = section(2.2, 0);
+  const belly = section(-1.5, Math.PI);
+  const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+  const beaconMesh = new THREE.Mesh(
+    mergeGeos([sphereAt(crown.x, crown.y + 0.16, 0, 0.19), sphereAt(belly.x, belly.y - 0.16, 0, 0.17)]),
+    beaconMat
+  );
+  root.add(beaconMesh);
+
+  // 2. Wingtip navigation lights (aviation standard: port/-Z = red, starboard/+Z = green) + tail white -> 1 mesh
+  const tipStarboard = wingFrame(1, 1, 0.15);
+  const tipPort = wingFrame(-1, 1, 0.15);
+  const navGeo = mergeColoredGeos([
+    paintGeoColor(sphereAt(tipPort.x, tipPort.y, tipPort.z, 0.15), 0xff2d2d),
+    paintGeoColor(sphereAt(tipStarboard.x, tipStarboard.y, tipStarboard.z, 0.15), 0x3dff6a),
+    paintGeoColor(sphereAt(TAIL + 0.05, 0.35, 0, 0.13), 0xfff4e0)
+  ]);
+  const navMesh = new THREE.Mesh(navGeo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  root.add(navMesh);
+
+  // 3. Twin white wingtip strobes -> 1 mesh
+  const strobeMesh = new THREE.Mesh(
+    mergeGeos([
+      sphereAt(tipPort.x + 0.15, tipPort.y, tipPort.z, 0.12),
+      sphereAt(tipStarboard.x + 0.15, tipStarboard.y, tipStarboard.z, 0.12)
+    ]),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  root.add(strobeMesh);
+
+  // 4. Twin wing-root landing lights (brightening at dusk/night/rain) -> 1 mesh
+  const landGeos = [];
+  [-1, 1].forEach(side => {
+    const le = wingFrame(side, 0.18, 0.02);
+    const g = new THREE.BoxGeometry(0.38, 0.24, 0.58);
+    g.translate(le.x + 0.15, le.y - 0.25, le.z);
+    landGeos.push(g);
+  });
+  const landingMat = new THREE.MeshStandardMaterial({
+    color: 0xfff4d8, emissive: 0xffe4b4, emissiveIntensity: 0.9, roughness: 0.25
+  });
+  const landingMesh = new THREE.Mesh(mergeGeos(landGeos), landingMat);
+  root.add(landingMesh);
+
+  root.userData.beacons = [beaconMesh];
+  root.userData.strobes = [strobeMesh];
   root.userData.cabin = cabinMat;
-  root.traverse(obj => { obj.frustumCulled = false; obj.castShadow = false; });
+  root.userData.landing = landingMat;
+  root.traverse(obj => {
+    if (obj.isMesh && obj.geometry) obj.geometry.computeBoundingSphere();
+    obj.frustumCulled = true;
+    obj.castShadow = false;
+  });
   return root;
 })();
 scene.add(airliner);
+const jetAudio = { ready: false, gain: null, lp: null, whine: null, whineGain: null };
+function stepAirlinerAudio(visible, x, y, z) {
+  if (!rainSound || !rainSound.ctx || rainSound.ctx.state !== "running") return;
+  const ctx = rainSound.ctx;
+  const muted = !rainSound.on || audioPausedNow() || !visible;
+  if (!jetAudio.ready) {
+    if (muted) return;
+    try {
+      const n = ctx.sampleRate * 2;
+      const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < n; i++) {
+        const w = Math.random() * 2 - 1;
+        last = (last + 0.04 * w) / 1.04;
+        data[i] = last * 2.8;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 320;
+      lp.Q.value = 0.7;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(lp);
+      lp.connect(gain);
+      gain.connect(ctx.destination);
+      src.start();
+      jetAudio.lp = lp;
+      jetAudio.gain = gain;
+      jetAudio.ready = true;
+    } catch (err) {
+      return;
+    }
+  }
+  const now = ctx.currentTime;
+  if (muted) {
+    jetAudio.gain.gain.setTargetAtTime(0, now, 0.18);
+    return;
+  }
+  const dx = x - camera.position.x;
+  const dy = y - camera.position.y;
+  const dz = z - camera.position.z;
+  const dist = Math.hypot(dx, dy, dz);
+  const prox = Math.max(0, 1 - dist / 340);
+  const roofBoost = roofStay ? 1.25 : 0.85;
+  const targetVol = prox * prox * 0.18 * roofBoost;
+  // Subtle Doppler shift: brighter approaching (dx < 0), deeper receding (dx > 0).
+  const approach = Math.max(-1, Math.min(1, -dx / Math.max(60, dist)));
+  const cutoff = 210 + prox * 420 + approach * 95;
+  jetAudio.gain.gain.setTargetAtTime(targetVol, now, 0.12);
+  jetAudio.lp.frequency.setTargetAtTime(Math.max(120, cutoff), now, 0.12);
+}
 function stepAirliner(now) {
   const x0 = -180, x1 = 400, speed = 42;
   const span = x1 - x0;
   const flight = span / speed;
-  // One pass, then a long empty stretch. The old loop brought the next
-  // aircraft back across the roofs in under a quarter of a minute.
-  const gap = 75;
+  const gap = 52;
   const cycle = flight + gap;
   const start = 268 / speed;
   // Frame time, not the page clock. The first draw of this model can stall
@@ -40588,6 +40693,7 @@ function stepAirliner(now) {
   if (tCycle < 0) tCycle += cycle;
   if (tCycle >= flight) {
     airliner.visible = false;
+    stepAirlinerAudio(false, 0, 0, 0);
     return;
   }
   airliner.visible = true;
@@ -40598,14 +40704,22 @@ function stepAirliner(now) {
   const z = 96 + t * 18;
   airliner.position.set(x, y, z);
   airliner.rotation.order = "YXZ";
-  airliner.rotation.set(Math.sin(now * 0.47) * 0.012, -Math.atan2(18, span), 0.058);
+  // Kai Tak Runway 13 rolling out of its right-hand bank toward level wings.
+  const bankOut = 1 - THREE.MathUtils.smoothstep(t, 0.08, 0.82);
+  const roll = -0.22 * bankOut + Math.sin(now * 0.47) * 0.012;
+  airliner.rotation.set(roll, -Math.atan2(18, span), 0.048);
   const flash = Math.sin(now * 7.2) > 0.55;
   const beacons = airliner.userData.beacons;
   for (let i = 0; i < beacons.length; i++) beacons[i].visible = flash;
   const strobe = Math.sin(now * 14) > 0.78;
   const strobes = airliner.userData.strobes;
   for (let i = 0; i < strobes.length; i++) strobes[i].visible = strobe;
-  airliner.userData.cabin.emissiveIntensity = 0.06 + lightAmount() * 0.95;
+  const lit = lightAmount();
+  airliner.userData.cabin.emissiveIntensity = 0.06 + lit * 0.95;
+  if (airliner.userData.landing) {
+    airliner.userData.landing.emissiveIntensity = 0.65 + Math.max(lit, wxNow.rain * 0.7) * 1.45;
+  }
+  stepAirlinerAudio(true, x, y, z);
 }
 // Children on the roofs, from the Kai Tak years: the roof was the playground
 // from 1 pm until 6 pm. Several roofs at once. A group plays, chases, or
