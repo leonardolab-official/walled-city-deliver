@@ -35311,11 +35311,27 @@ function runMakeSlip(shop, itemKey, dest) {
     slots: RUN_ITEM[itemKey].slots
   };
 }
+function runSlipShops() {
+  return run.slipShops || (run.slipShops = []);
+}
+function runSetShopSlip(shop, slip) {
+  if (!shop) return;
+  const list = runSlipShops();
+  const idx = list.indexOf(shop);
+  shop.slip = slip || null;
+  if (shop.slip) {
+    if (idx < 0) list.push(shop);
+  } else {
+    if (idx >= 0) list.splice(idx, 1);
+    if (shop.holo && typeof runParkHolo === "function") runParkHolo(shop);
+  }
+}
 function runLay(shop, itemKey, dest, now, cls) {
   shop.next = now + 8;
-  shop.slip = runMakeSlip(shop, itemKey, dest);
-  shop.slip.class = cls || "green";
-  shop.slip.base = FARE_BASE[shop.slip.class] || FARE_BASE.green;
+  const slip = runMakeSlip(shop, itemKey, dest);
+  slip.class = cls || "green";
+  slip.base = FARE_BASE[slip.class] || FARE_BASE.green;
+  runSetShopSlip(shop, slip);
 }
 function runLayFare(shop, cls, now, salt) {
   let dest = null;
@@ -35333,33 +35349,32 @@ function runLayFare(shop, cls, now, salt) {
   return true;
 }
 function runSlipCount() {
-  let n = 0;
-  const shops = run.shops || [];
-  for (let i = 0; i < shops.length; i++) if (shops[i].slip) n++;
-  return n;
+  return runSlipShops().length;
 }
 function runOffer(now) {
   if (run.ended || run.sheet || !walkMode || !run.day) return;
-  const shops = runShops();
-  for (let i = 0; i < shops.length; i++) {
-    const s = shops[i];
-    if (s.slip && !runShopTrading(s.kind)) s.slip = null;
-    if (s.slip && Math.hypot(walkX - s.x, walkZ - s.z) > 115) s.slip = null;
-    if (s.slip && runDestClosed(s.slip.dest)) s.slip = null;
+  const active = runSlipShops();
+  for (let i = active.length - 1; i >= 0; i--) {
+    const s = active[i];
+    if (!s.slip || !runShopTrading(s.kind) || Math.hypot(walkX - s.x, walkZ - s.z) > 115 || runDestClosed(s.slip.dest)) {
+      runSetShopSlip(s, null);
+    }
   }
-  const activeCount = runSlipCount();
+  const activeCount = active.length;
   if (activeCount >= 4) return;
   if (now < run.layAt) return;
   run.layAt = now + 0.25;
+  const shops = runShops();
   const have = { green: 0, yellow: 0, red: 0 };
   const slipSectors = new Set();
   const slipStreets = new Set();
-  for (let i = 0; i < shops.length; i++) {
-    const sl = shops[i].slip;
+  for (let i = 0; i < active.length; i++) {
+    const s = active[i];
+    const sl = s.slip;
     if (!sl) continue;
     if (sl.class && have[sl.class] != null) have[sl.class]++;
-    slipSectors.add(runSector(shops[i].x, shops[i].z));
-    if (shops[i].street) slipStreets.add(shops[i].street);
+    slipSectors.add(runSector(s.x, s.z));
+    if (s.street) slipStreets.add(s.street);
   }
   const order = [];
   if (!have.green) order.push("green");
@@ -35371,6 +35386,8 @@ function runOffer(now) {
   const bands = activeCount < 2
     ? [{ min: 4, max: 52, preferFar: false }, { min: 0, max: 95, preferFar: false }, { min: 0, max: 280, preferFar: false }]
     : [{ min: 28, max: 110, preferFar: true }, { min: 10, max: 140, preferFar: true }, { min: 0, max: 280, preferFar: false }];
+  // Budget at most 1 A* reachability check per tick with a lower pop cap so order spawning never hitches.
+  let astarBudget = 1;
   for (let b = 0; b < bands.length; b++) {
     const band = bands[b];
     const candidates = [];
@@ -35387,12 +35404,20 @@ function runOffer(now) {
       if (s.street && !slipStreets.has(s.street)) score += 14;
       candidates.push({ s: s, d: d, score: score });
     }
+    if (!candidates.length) continue;
     candidates.sort(function (x, y) { return y.score - x.score; });
     for (let c = 0; c < order.length; c++) {
       const cap = Math.min(8, candidates.length);
       for (let i = 0; i < cap; i++) {
         const pick = candidates[(i + run.seq + c) % cap];
-        if (!roofStay && !runFindPath(walkX, walkZ, pick.s.x, pick.s.z)) continue;
+        if (!roofStay) {
+          if (astarBudget <= 0) { run.seq++; return; }
+          astarBudget--;
+          if (!runFindPath(walkX, walkZ, pick.s.x, pick.s.z, 10000)) {
+            run.seq++;
+            return;
+          }
+        }
         if (runLayFare(pick.s, order[c], now, run.seq + i + c)) return;
       }
     }
@@ -35510,6 +35535,7 @@ function runOpenDay(now, restart) {
     shops[i].next = 0;
     if (restart) runParkHolo(shops[i]);
   }
+  runSlipShops().length = 0;
   if (restart) {
     runResetCast();
     runPlaceAtEntry();
@@ -35947,7 +35973,7 @@ function runTake(slip, now) {
   job.window = (pathM / paceSpd) * 1.35 + 16 + (job.roof ? 24 : 0) + (slip.dest.alley ? 6 : 0);
   if (route) job._route = { sx: walkX, sz: walkZ, gx: goalPt.x, gz: goalPt.z, pts: route.pts };
   run.jobs.push(job);
-  slip.shop.slip = null;
+  runSetShopSlip(slip.shop, null);
   if (run.intro === 0) run.intro = 1;
   else if (job.second) run.intro = 25;
   runBegin(now);
@@ -36303,11 +36329,11 @@ function runShowHolo(shop, now) {
 const HOLO_SHOW_DIST = 40;
 const HOLO_PARK_DIST = 46;
 function runSpotHolos(now) {
-  const shops = run.shops;
-  if (!shops) return;
+  const active = runSlipShops();
+  if (!active.length) return;
   const show = walkMode && !roofStay && !run.sheet && !run.ended && !runCarrying();
-  for (let i = 0; i < shops.length; i++) {
-    const shop = shops[i];
+  for (let i = 0; i < active.length; i++) {
+    const shop = active[i];
     const limit = shop.holo ? HOLO_PARK_DIST : HOLO_SHOW_DIST;
     const dist = show ? Math.hypot(walkX - shop.x, walkZ - shop.z) : 1e9;
     if (!show || !shop.slip || !shopOpenNow(shop.kind) || dist > limit) {
@@ -37180,9 +37206,9 @@ function runWaves() {
     run.waving.length = 0;
   } else run.waving = [];
   if (!walkMode || roofStay || run.sheet || run.ended) return;
-  const shops = run.shops || [];
-  for (let i = 0; i < shops.length; i++) {
-    const s = shops[i];
+  const active = runSlipShops();
+  for (let i = 0; i < active.length; i++) {
+    const s = active[i];
     if (!s.slip || !shopOpenNow(s.kind)) continue;
     const post = runKeeperPost(s);
     if (!post) continue;
@@ -37227,25 +37253,36 @@ function runShiftClocks(delta) {
   const notes = run.notices || [];
   for (let i = 0; i < notes.length; i++) notes[i].t0 += delta;
 }
-function runEnsureNavGrid() {
-  if (runNav.grid) return runNav.grid;
+function runWarmNavGrid(rowBudget) {
+  if (runNav.baked) return true;
   const W = runNav.w, H = runNav.h, N = W * H, step = runNav.step;
-  const g = new Uint8Array(N);
+  if (!runNav.grid) {
+    runNav.grid = new Uint8Array(N);
+    runNav.gScore = new Float32Array(N);
+    runNav.parent = new Int32Array(N);
+    runNav.stamp = new Int32Array(N);
+    runNav.bakeRow = 0;
+  }
+  const g = runNav.grid;
   // Bake permanent architecture at 0.5 m resolution with player radius WALK_R so
   // narrow 1.0–1.4 m alleys stay continuous without freezing transient clutter/sleepers.
   const opts = { pad: WALK_R, bodies: false, clutter: false, sleepers: false };
-  for (let iz = 0; iz < H; iz++) {
+  const endRow = rowBudget > 0 ? Math.min(H, runNav.bakeRow + rowBudget) : H;
+  for (let iz = runNav.bakeRow; iz < endRow; iz++) {
     const wz = runNav.z0 + (iz + 0.5) * step;
+    const rowOff = iz * W;
     for (let ix = 0; ix < W; ix++) {
       const wx = runNav.x0 + (ix + 0.5) * step;
-      if (walkInside(wx, wz) && !walkBlocked(wx, wz, opts)) g[iz * W + ix] = 1;
+      if (walkInside(wx, wz) && !walkBlocked(wx, wz, opts)) g[rowOff + ix] = 1;
     }
   }
-  runNav.grid = g;
-  runNav.gScore = new Float32Array(N);
-  runNav.parent = new Int32Array(N);
-  runNav.stamp = new Int32Array(N);
-  return g;
+  runNav.bakeRow = endRow;
+  if (endRow >= H) runNav.baked = true;
+  return !!runNav.baked;
+}
+function runEnsureNavGrid() {
+  if (!runNav.baked) runWarmNavGrid(0);
+  return runNav.grid;
 }
 function runSnapNavCell(x, z) {
   const g = runEnsureNavGrid();
@@ -37294,7 +37331,7 @@ function runSnapNavCell(x, z) {
   }
   return -1;
 }
-function runFindPath(sx, sz, tx, tz) {
+function runFindPath(sx, sz, tx, tz, maxPops) {
   if (runShopSight(sx, sz, tx, tz, WALK_R, true)) {
     return { pts: [{ x: sx, z: sz }, { x: tx, z: tz }], dist: Math.hypot(tx - sx, tz - sz) };
   }
@@ -37320,7 +37357,8 @@ function runFindPath(sx, sz, tx, tz) {
   const dirs = [[-1,0,step],[1,0,step],[0,-1,step],[0,1,step],[-1,-1,diag],[1,-1,diag],[-1,1,diag],[1,1,diag]];
   let found = false;
   let pops = 0;
-  while (heapIdx.length && pops++ < 48000) {
+  const popCap = maxPops > 0 ? maxPops : 48000;
+  while (heapIdx.length && pops++ < popCap) {
     const cur = heapIdx[0];
     const lastI = heapIdx.pop();
     const lastF = heapF.pop();
@@ -37733,6 +37771,7 @@ function runReturnToTitle() {
     shops[i].next = 0;
     runParkHolo(shops[i]);
   }
+  runSlipShops().length = 0;
   const tod = document.getElementById("tod-seg");
   if (tod) tod.querySelectorAll("button").forEach(b => { b.disabled = false; });
   deliveryOn = false;
@@ -39770,29 +39809,56 @@ function syncShopFronts() {
   if (!shopStreams.length) return;
   const flipped = shopsHourFlip;
   shopsHourFlip = false;
+  const budget = pace.tier === 0 ? 12 : 20;
   if (!streetPropsLive()) {
     if (shopCam.walk || flipped || !shopCam.stayPacked) {
-      for (let i = 0; i < shopStreams.length; i++) packShopStay(shopStreams[i]);
       shopCam.walk = false;
       shopCam.stayPacked = true;
-      if (!walkMode) releaseUnusedTextures();
+      shopCam.pending = true;
+      shopCam.mode = "stay";
+      shopCam.cursor = 0;
+    }
+    if (shopCam.pending && shopCam.mode === "stay") {
+      const end = Math.min(shopStreams.length, shopCam.cursor + budget);
+      for (let i = shopCam.cursor; i < end; i++) packShopStay(shopStreams[i]);
+      shopCam.cursor = end;
+      if (end >= shopStreams.length) {
+        shopCam.pending = false;
+        if (!walkMode) releaseUnusedTextures();
+      }
     }
     return;
   }
   const nowS = performance.now() * 0.001;
-  if (!flipped && shopCam.walk && nowS < (shopCam.nextAt || 0)) return;
+  let startPass = false;
+  if (flipped || !shopCam.walk || shopCam.mode !== "walk") {
+    startPass = true;
+  } else if (!shopCam.pending && nowS >= (shopCam.nextAt || 0)) {
+    camera.updateMatrixWorld();
+    const turned = Math.abs(shopCam.quat.dot(camera.quaternion));
+    // Repack only after ~2.5 m movement or ~10 deg turn, capped at ~8 Hz.
+    if (shopCam.pos.distanceToSquared(camera.position) >= 6.25 || turned <= 0.996) {
+      startPass = true;
+    }
+  }
+  if (startPass) {
+    shopCam.nextAt = nowS + 0.12;
+    shopCam.walk = true;
+    shopCam.stayPacked = false;
+    shopCam.mode = "walk";
+    shopCam.pending = true;
+    shopCam.cursor = 0;
+    shopCam.pos.copy(camera.position);
+    shopCam.quat.copy(camera.quaternion);
+  }
+  if (!shopCam.pending) return;
   camera.updateMatrixWorld();
-  const turned = Math.abs(shopCam.quat.dot(camera.quaternion));
-  // Repack only after ~2.5 m movement or ~10 deg turn, capped at ~8 Hz.
-  if (!flipped && shopCam.walk && shopCam.pos.distanceToSquared(camera.position) < 6.25 && turned > 0.996) return;
-  shopCam.nextAt = nowS + 0.12;
-  shopCam.walk = true;
-  shopCam.stayPacked = false;
-  shopCam.pos.copy(camera.position);
-  shopCam.quat.copy(camera.quaternion);
   keeperView.mat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   keeperView.frustum.setFromProjectionMatrix(keeperView.mat);
-  for (let i = 0; i < shopStreams.length; i++) packShopMesh(shopStreams[i]);
+  const end = Math.min(shopStreams.length, shopCam.cursor + budget);
+  for (let i = shopCam.cursor; i < end; i++) packShopMesh(shopStreams[i]);
+  shopCam.cursor = end;
+  if (end >= shopStreams.length) shopCam.pending = false;
 }
 separateInstColorMaterials(scene);
 captureShopStreams();
@@ -43109,6 +43175,7 @@ function flushFigure(fig) {
   if (walkMode) stepWalk(dt);
   else stepViewGlide(dt);
   // Position #roof-go before stepRun() so #run-prompt avoids fresh bounds, then draw minimap with current-frame jobs & slips.
+  if (!runNav.baked) runWarmNavGrid(16);
   syncRoofButton();
   stepRun(now, dt);
   if (walkMode) miniMapDraw();
