@@ -9649,8 +9649,7 @@ function dressRoof(x, z, w, d, h, hasVent) {
           // Horizontal roof pipe run strictly inside parapet
           roofQ.rpipe.push({
             x: runMidX, z: p.z, y: roofTop, roofTop,
-            sx: plen, sy: 0.045, sz: 0.045, lift: 0.06, rayX: p.x, rayZ: p.z, tint: pipeTint,
-            _deck: roofDeck, _block: pipeBlk
+            sx: plen, sy: 0.045, sz: 0.045, lift: 0.06, rayX: p.x, rayZ: p.z, tint: pipeTint
           });
           // Roof concrete/iron saddle blocks supporting the horizontal pipe flush on the slab
           [0.32, 0.82].forEach(frac => {
@@ -9659,7 +9658,7 @@ function dressRoof(x, z, w, d, h, hasVent) {
               sx: 0.07, sy: 0.045, sz: 0.09, lift: 0.0225, rayX: p.x, rayZ: p.z, tint: standTint
             });
           });
-          rects.push({ x0: pipeX0, x1: pipeX1, z0: p.z - 0.10, z1: p.z + 0.10 });
+          rects.push({ x0: runMidX - plen * 0.5, x1: runMidX + plen * 0.5, z0: p.z - 0.10, z1: p.z + 0.10 });
         }
       }
     }
@@ -29845,6 +29844,11 @@ function seatSleep(fig, rec) {
 function attachSleep(rec) {
   if (rec.fig) return;
   const fig = makeCitizen(Object.assign({ asleep: true }, rec.wear));
+  if (fig.studio) {
+    fig.studio.showProps = false;
+    if (fig.studio.leftProp) fig.studio.leftProp.visible = false;
+    if (fig.studio.rightProp) fig.studio.rightProp.visible = false;
+  }
   rec.rig = fig.userData.rig;
   rec.fig = fig;
   rec.sleep = true;
@@ -30009,6 +30013,9 @@ function stepKeeper(fig, now) {
     if (fig.studio) {
       fig.studio.bike = 1;
       fig.studio.mountBike = 1;
+      fig.studio.showProps = false;
+      if (fig.studio.leftProp) fig.studio.leftProp.visible = false;
+      if (fig.studio.rightProp) fig.studio.rightProp.visible = false;
       if (fig.studio.goodsBike) fig.studio.goodsBike.visible = false;
     }
     // Seat pelvis bottom (0.90 - 0.0576 = 0.8424 local) flush onto roadster saddle top (0.425 in ride.shell),
@@ -35525,6 +35532,11 @@ function runPerson(job) {
   if (job.sit && (wear.hair === "bob" || wear.hair === "bun")) wear.skirt = false;
   const fig = makeCitizen(wear);
   const rig = fig.userData.rig;
+  if (fig.studio) {
+    fig.studio.showProps = false;
+    if (fig.studio.leftProp) fig.studio.leftProp.visible = false;
+    if (fig.studio.rightProp) fig.studio.rightProp.visible = false;
+  }
   fig.userData = {
     errand: true, act: "gaze", stance: job.sit ? "sit" : "idle",
     offset: job.id * 0.37, bias: 1, scale: wear.scale || 1, rig: rig
