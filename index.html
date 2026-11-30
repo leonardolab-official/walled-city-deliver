@@ -15362,24 +15362,139 @@ function seatSpan(ns, cross, along, thick, y) {
 });
 for (let x = 24; x <= 42; x += 9) seatSpan(false, 90.75, x, 1.5, 6 * FLOOR_H + 0.5);
 
-// Eight municipal standpipes. The count is recorded; the positions are not,
-// so these only mark the number, as short taps on the north pavement.
-const riserMat = new THREE.MeshStandardMaterial({ map: pipeStainMap(), color: 0x8a9a86, metalness: 0.06, roughness: 0.92, clippingPlanes: clips });
-attachTriTile(riserMat, 0.28);
-for (let i = 0; i < 8; i++) {
-  const x = 26 + i * 22;
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.052, 0.92, 6), riserMat);
-  post.position.set(x, 0.46, -1.15);
-  city.add(post);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.08), riserMat);
-  head.position.set(x, 0.9, -1.2);
-  city.add(head);
-  const bib = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 5), riserMat);
-  bib.rotation.x = Math.PI / 2;
-  bib.position.set(x, 0.84, -1.3);
-  city.add(bib);
-  walkSolids.push({ x: x - 0.08, z: -1.15 - 0.08, x2: x + 0.08, z2: -1.15 + 0.08, r: 0.08 });
-}
+// Eight municipal standpipes (街喉) & 1980s Hong Kong red pillar fire hydrants (消防栓)
+// aligned along the Tung Tau Tsuen Road kerbside (z = -2.48), clear of alley mouths and lamp posts.
+(function addNorthKerbWaterFixtures() {
+  const KERB_Z = -2.48;
+  const dummy = new THREE.Object3D();
+
+  // 1. Eight municipal standpipes moved from mid-sidewalk to the kerb edge (instanced).
+  const riserMat = new THREE.MeshStandardMaterial({ map: pipeStainMap(), color: 0x7c8a7a, metalness: 0.12, roughness: 0.88, clippingPlanes: clips });
+  attachTriTile(riserMat, 0.28);
+  attachWetFilm(riserMat);
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0x7a6642, metalness: 0.48, roughness: 0.56, clippingPlanes: clips });
+  attachWetFilm(brassMat);
+
+  const spPost = new THREE.CylinderGeometry(0.042, 0.050, 0.88, 7);
+  spPost.translate(0, 0.44, 0);
+  const spBase = new THREE.CylinderGeometry(0.085, 0.095, 0.07, 7);
+  spBase.translate(0, 0.035, 0);
+  const spCollar = new THREE.CylinderGeometry(0.056, 0.056, 0.04, 7);
+  spCollar.translate(0, 0.86, 0);
+  const spHead = new THREE.BoxGeometry(0.09, 0.065, 0.09);
+  spHead.translate(0, 0.90, -0.02);
+  const spBodyGeo = mergeGeos([spPost, spBase, spCollar, spHead]);
+
+  const spValve = new THREE.CylinderGeometry(0.036, 0.036, 0.022, 6);
+  spValve.translate(0, 0.955, 0);
+  const spSpout = new THREE.CylinderGeometry(0.015, 0.017, 0.13, 6);
+  spSpout.rotateX(Math.PI / 2);
+  spSpout.translate(0, 0.85, -0.095);
+  const spNozzle = new THREE.CylinderGeometry(0.014, 0.016, 0.05, 6);
+  spNozzle.translate(0, 0.825, -0.155);
+  const spTrimGeo = mergeGeos([spValve, spSpout, spNozzle]);
+
+  const standpipeXs = [24, 44, 68, 86, 112, 124, 156, 178];
+  const spBodyMesh = new THREE.InstancedMesh(spBodyGeo, riserMat, standpipeXs.length);
+  const spTrimMesh = new THREE.InstancedMesh(spTrimGeo, brassMat, standpipeXs.length);
+  spBodyMesh.castShadow = spTrimMesh.castShadow = false;
+  spBodyMesh.receiveShadow = spTrimMesh.receiveShadow = true;
+  standpipeXs.forEach((x, idx) => {
+    dummy.position.set(x, 0, KERB_Z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    spBodyMesh.setMatrixAt(idx, dummy.matrix);
+    spTrimMesh.setMatrixAt(idx, dummy.matrix);
+    walkSolids.push({ x: x - 0.10, z: KERB_Z - 0.10, x2: x + 0.10, z2: KERB_Z + 0.10, r: 0.10 });
+  });
+  spBodyMesh.instanceMatrix.needsUpdate = true;
+  spTrimMesh.instanceMatrix.needsUpdate = true;
+  city.add(spBodyMesh, spTrimMesh);
+
+  // 2. Five authentic 1980s Hong Kong British-colonial red cast-iron pillar fire hydrants.
+  const hydrantRedMat = new THREE.MeshStandardMaterial({
+    map: pipeStainMap(), color: 0xb2221c, metalness: 0.16, roughness: 0.72, clippingPlanes: clips
+  });
+  attachTriTile(hydrantRedMat, 0.34);
+  attachWetFilm(hydrantRedMat);
+  const hydrantIronMat = new THREE.MeshStandardMaterial({
+    color: 0x2c2824, metalness: 0.45, roughness: 0.62, clippingPlanes: clips
+  });
+  attachWetFilm(hydrantIronMat);
+
+  const hyParts = [];
+  const hyBase = new THREE.CylinderGeometry(0.145, 0.165, 0.08, 10);
+  hyBase.translate(0, 0.04, 0);
+  hyParts.push(hyBase);
+  const hyFootRing = new THREE.CylinderGeometry(0.125, 0.135, 0.055, 10);
+  hyFootRing.translate(0, 0.105, 0);
+  hyParts.push(hyFootRing);
+  const hyBarrel = new THREE.CylinderGeometry(0.102, 0.116, 0.62, 10);
+  hyBarrel.translate(0, 0.44, 0);
+  hyParts.push(hyBarrel);
+  const hyShoulder = new THREE.CylinderGeometry(0.132, 0.126, 0.05, 10);
+  hyShoulder.translate(0, 0.77, 0);
+  hyParts.push(hyShoulder);
+  const hyDome = new THREE.SphereGeometry(0.112, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.52);
+  hyDome.translate(0, 0.795, 0);
+  hyParts.push(hyDome);
+  // Twin side 2.5" hose outlets along the kerb (+X / -X) and front 4" pumper outlet toward road (-Z).
+  [-1, 1].forEach(side => {
+    const boss = new THREE.CylinderGeometry(0.042, 0.046, 0.09, 8);
+    boss.rotateZ(Math.PI / 2);
+    boss.translate(side * 0.115, 0.58, 0);
+    hyParts.push(boss);
+  });
+  const frontBoss = new THREE.CylinderGeometry(0.052, 0.056, 0.08, 8);
+  frontBoss.rotateX(Math.PI / 2);
+  frontBoss.translate(0, 0.52, -0.11);
+  hyParts.push(frontBoss);
+  const hyBodyGeo = mergeGeos(hyParts);
+
+  const hyTrimParts = [];
+  // Top operating spindle nut
+  const hyNut = new THREE.CylinderGeometry(0.025, 0.032, 0.055, 5);
+  hyNut.translate(0, 0.925, 0);
+  hyTrimParts.push(hyNut);
+  // Lugged outlet caps
+  [-1, 1].forEach(side => {
+    const cap = new THREE.CylinderGeometry(0.048, 0.048, 0.035, 6);
+    cap.rotateZ(Math.PI / 2);
+    cap.translate(side * 0.165, 0.58, 0);
+    hyTrimParts.push(cap);
+  });
+  const frontCap = new THREE.CylinderGeometry(0.060, 0.060, 0.036, 6);
+  frontCap.rotateX(Math.PI / 2);
+  frontCap.translate(0, 0.52, -0.155);
+  hyTrimParts.push(frontCap);
+  // Base flange bolts
+  for (let b = 0; b < 6; b++) {
+    const a = (b / 6) * Math.PI * 2;
+    const bolt = new THREE.CylinderGeometry(0.011, 0.011, 0.024, 5);
+    bolt.translate(Math.cos(a) * 0.142, 0.088, Math.sin(a) * 0.142);
+    hyTrimParts.push(bolt);
+  }
+  const hyTrimGeo = mergeGeos(hyTrimParts);
+
+  const hydrantXs = [12, 52, 98, 142, 184];
+  const hyBodyMesh = new THREE.InstancedMesh(hyBodyGeo, hydrantRedMat, hydrantXs.length);
+  const hyTrimMesh = new THREE.InstancedMesh(hyTrimGeo, hydrantIronMat, hydrantXs.length);
+  hyBodyMesh.castShadow = hyTrimMesh.castShadow = false;
+  hyBodyMesh.receiveShadow = hyTrimMesh.receiveShadow = true;
+  hydrantXs.forEach((x, idx) => {
+    dummy.position.set(x, 0, KERB_Z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    hyBodyMesh.setMatrixAt(idx, dummy.matrix);
+    hyTrimMesh.setMatrixAt(idx, dummy.matrix);
+    walkSolids.push({ x: x - 0.18, z: KERB_Z - 0.18, x2: x + 0.18, z2: KERB_Z + 0.18, r: 0.18 });
+  });
+  hyBodyMesh.instanceMatrix.needsUpdate = true;
+  hyTrimMesh.instanceMatrix.needsUpdate = true;
+  city.add(hyBodyMesh, hyTrimMesh);
+})();
 // Wet asphalt throws the real lamps away at a grazing angle, and the mirror
 // then covers whatever was painted underneath it. These uniforms lay a pool
 // on the carriageway after that mirror: one slot for each motor vehicle.
