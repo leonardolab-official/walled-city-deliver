@@ -5785,14 +5785,16 @@ function facePose(x, z, w, d, face, along, out, y) {
   if (face === "w") return { x: x - out, y, z: z + d * along, rot: -Math.PI / 2 };
   return { x: x + w + out, y, z: z + d * along, rot: Math.PI / 2 };
 }
-// Alley concrete tops out at 0.285. The outer pavements are the earth at 0.
-// A fitting authored for the pour floats a hand's width above Tung Tau Tsuen Road.
+// Alley concrete tops out at 0.285. The raised Tung Tau Tsuen Road north walkway
+// sits flush with the kerb top at NORTH_WALK_Y (0.18 m); other outer margins are earth at 0.
+const NORTH_WALK_Y = 0.18;
 function pourTopAt(x, z) {
   for (let i = 0; i < VOIDS.length; i++) {
     const v = VOIDS[i];
     if (v.court || v.notch) continue;
     if (x > v.x - 0.15 && x < v.x2 + 0.15 && z > v.z - 0.15 && z < v.z2 + 0.15) return 0.285;
   }
+  if (z <= 0.10 && z >= -3.24 && x >= -52 && x <= SITE_W + 52) return NORTH_WALK_Y;
   return 0;
 }
 function sitY(x, z, localMin, scaleY) {
@@ -11981,9 +11983,10 @@ function dressAlleys() {
   function dropToEarth(list) {
     for (let i = 0; i < list.length; i++) {
       const box = list[i];
-      if (pourTopAt(box.x, box.z) > 0.05) continue;
+      const top = pourTopAt(box.x, box.z);
+      if (top >= 0.28) continue;
       const btm = box.y - Math.abs(box.sy) * 0.5;
-      if (box.pile || (btm > 0.18 && btm < 0.48)) box.y -= 0.283;
+      if (box.pile || (btm > 0.18 && btm < 0.48)) box.y -= (0.283 - top);
     }
   }
   [bits.grate, bits.board, bits.puddle, bits.scrap, bits.damp, goods.bucket, goods.sack, goods.bag, goods.crate, goods.sheet, goods.drum, goods.rag, gates, seatedDrains, pipes.galv, pipes.pvc].forEach(dropToEarth);
@@ -15440,7 +15443,7 @@ if (bridgeSpans.length) {
   spBodyMesh.castShadow = spTrimMesh.castShadow = false;
   spBodyMesh.receiveShadow = spTrimMesh.receiveShadow = true;
   standpipeXs.forEach((x, idx) => {
-    dummy.position.set(x, 0, KERB_Z);
+    dummy.position.set(x, NORTH_WALK_Y, KERB_Z);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
@@ -15523,7 +15526,7 @@ if (bridgeSpans.length) {
   hyBodyMesh.castShadow = hyTrimMesh.castShadow = false;
   hyBodyMesh.receiveShadow = hyTrimMesh.receiveShadow = true;
   hydrantXs.forEach((x, idx) => {
-    dummy.position.set(x, 0, KERB_Z);
+    dummy.position.set(x, NORTH_WALK_Y, KERB_Z);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
@@ -15737,12 +15740,17 @@ const traffic = [];
       };
     }
   }
+  const walkwayMap = worn(0x3e9a4d, [78, 74, 68], 900);
+  walkwayMap.repeat.set(0.32, 0.32);
+  const walkwayMat = new THREE.MeshStandardMaterial({ map: walkwayMap, color: 0x868076, roughness: 0.94, metalness: 0.01 });
   fadeWithGround(asphalt, true);
   fadeWithGround(kerbMat, true);
+  fadeWithGround(walkwayMat, true);
   asphalt.customProgramCacheKey = function () { return "roadCast"; };
   kerbMat.customProgramCacheKey = function () { return "roadCast"; };
+  walkwayMat.customProgramCacheKey = function () { return "roadCast"; };
   fadeWithGround(paint, false);
-  scene.userData.roadWet = { asphalt, kerb: kerbMat };
+  scene.userData.roadWet = { asphalt, kerb: kerbMat, walkway: walkwayMat };
   function slab(w, h, d, x, y, z, mat) {
     const geo = new THREE.BoxGeometry(w, h, d);
     const pos = geo.attributes.position;
@@ -15765,9 +15773,14 @@ const traffic = [];
     return mesh;
   }
   const x0 = -52, x1 = SITE_W + 52, xc = (x0 + x1) / 2, xw = x1 - x0;
-  // The walking strip against the wall is the ground itself. Kerb, then the carriageway.
-  slab(xw, 0.16, 0.38, xc, 0.1, -3.05, kerbMat);
-  slab(xw, 0.07, 12.4, xc, 0.05, -9.6, asphalt);
+  // Raised paved north sidewalk (z = +0.10 to -2.86, top y = 0.18) flush with the near kerb stone.
+  slab(xw, 0.18, 2.96, xc, 0.09, -1.38, walkwayMat);
+  slab(xw, 0.16, 0.38, xc, 0.10, -3.05, kerbMat);
+  // Carriageway asphalt (z = -3.20 to -15.80) tucks cleanly under both kerbs with zero gutter gap.
+  slab(xw, 0.07, 12.60, xc, 0.05, -9.50, asphalt);
+  // Matching far-side kerb stone (z = -15.80 to -16.18, top y = 0.18) and opposite footpath strip.
+  slab(xw, 0.16, 0.38, xc, 0.10, -15.99, kerbMat);
+  slab(xw, 0.18, 2.80, xc, 0.09, -17.58, walkwayMat);
   function dashes(z, xStart) {
     for (let x = xStart; x < x1 - 6; x += 9) {
       slab(3.4, 0.02, 0.16, x, 0.1, z, paint);
@@ -19970,26 +19983,27 @@ const streetLamps = { bulbMat: null, count: 0 };
   const halo = new THREE.InstancedMesh(haloGeo, haloMat, count);
   const dummy = new THREE.Object3D();
   posts.forEach((post, n) => {
+    const baseY = NORTH_WALK_Y;
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(1, 1, 1);
-    dummy.position.set(post.x, 0, post.z);
+    dummy.position.set(post.x, baseY, post.z);
     dummy.updateMatrix();
     column.setMatrixAt(n, dummy.matrix);
 
     const hz = post.z + post.aim * REACH;
     dummy.rotation.set(post.aim * 0.14, 0, 0);
-    dummy.position.set(post.x, HEAD_Y - 0.02, hz - 0.14);
+    dummy.position.set(post.x, baseY + HEAD_Y - 0.02, hz - 0.14);
     dummy.updateMatrix();
     head.setMatrixAt(n, dummy.matrix);
     bulb.setMatrixAt(n, dummy.matrix);
 
     dummy.rotation.set(0, 0, 0);
-    dummy.position.set(post.x, HEAD_Y - 0.12, hz - 0.24);
+    dummy.position.set(post.x, baseY + HEAD_Y - 0.12, hz - 0.24);
     dummy.updateMatrix();
     halo.setMatrixAt(n, dummy.matrix);
 
     const lx = post.x;
-    const ly = HEAD_Y - 0.28;
+    const ly = baseY + HEAD_Y - 0.28;
     const lz = hz - 0.24;
     if (n < roadCast.streetPos.value.length) {
       roadCast.streetPos.value[n].set(lx + SHEAR_K * lz, ly, lz);
@@ -23040,7 +23054,10 @@ const walkers = [];
 const cityFolk = [];
 const GROUND_Y = 0.27;
 function groundFootAt(x, z) {
-  return pourTopAt(x, z) > 0.05 ? GROUND_Y : 0.015;
+  const top = pourTopAt(x, z);
+  if (top >= 0.24) return GROUND_Y;
+  if (top > 0.05) return top + 0.005;
+  return 0.015;
 }
 const THIGH_L = 0.42, SHIN_L = 0.4, UPPER_L = 0.28, FORE_L = 0.26;
 const FIG_SCALE = 0.82;
@@ -30729,6 +30746,10 @@ function paintSky() {
     roadWet.asphalt.color.setHex(0xffffff);
     roadWet.kerb.roughness = 0.84 + ((0.18 - dark * 0.05) - 0.84) * wet;
     roadWet.kerb.metalness = (0.06 + dark * 0.04) * wet;
+    if (roadWet.walkway) {
+      roadWet.walkway.roughness = 0.92 + ((0.20 - dark * 0.05) - 0.92) * wet;
+      roadWet.walkway.metalness = 0.01 + (0.05 + dark * 0.04) * wet;
+    }
   }
   // Pale streaks vanish on a bright overcast. Day rain is slate.
   // Night rain is a dim blue-grey; the alley lamps tint each streak.
@@ -38340,7 +38361,7 @@ function seatPavement() {
 seatPavement();
 (function crowdAtShops() {
   // Clear of the eight taps, which stand on z = -1.15. The kerb is at -2.86.
-  const north = { axis: "x", c: -2.16, a: 6, b: 204, y: 0.015, keep: 0.24, thick: 2.4, world: true };
+  const north = { axis: "x", c: -2.16, a: 6, b: 204, y: NORTH_WALK_Y + 0.005, keep: 0.24, thick: 2.4, world: true };
   const south = { axis: "x", c: 121.55, a: 4, b: 200, y: 0.015, keep: 0.4, thick: 2.4, world: true };
   const east = { axis: "z", c: 211.5, a: 8, b: 110, y: 0.015, keep: 0.26, thick: 2.2, world: true };
   [[north, 0], [north, 1], [north, 4], [north, 6], [north, 8], [south, 2], [south, 3], [south, 5], [south, 7], [south, 9], [east, 1], [east, 6]].forEach(([path, outfit], i) => {
@@ -41201,7 +41222,7 @@ function renderWetReflection() {
   const restN = (high ? pace.reflRest + 4 : pace.reflMove) + reflSkip * 2;
   // Align planar reflection height to the active pavement: 0.285 m inside alleys, 0.085 m on Tung Tau Tsuen Rd & aerial outer roads.
   const reflY = walkMode
-    ? (pourTopAt(walkX, walkZ) > 0.05 ? 0.285 : (walkZ < 1.5 ? 0.085 : 0.015))
+    ? (pourTopAt(walkX, walkZ) >= 0.24 ? 0.285 : (walkZ <= 0.10 && walkZ >= -3.24 ? NORTH_WALK_Y : (walkZ < -3.24 ? 0.085 : 0.015)))
     : 0.085;
   const samePlane = renderWetReflection.planeY != null && Math.abs(renderWetReflection.planeY - reflY) < 0.02;
   if (uWetReflOn.value > 0.001 && samePlane && ((resting && (renderWetReflection.n % restN) !== 0) || (!resting && moveN > 1 && (renderWetReflection.n % moveN) !== 0))) {
@@ -42905,7 +42926,7 @@ function flushFigure(fig) {
       ? roofStay.y
       : (high
         ? Math.max(8, camera.position.y - 74)
-        : (walkMode ? (pourTopAt(walkX, walkZ) > 0.05 ? 0.285 : (walkZ < -2.6 ? 0.085 : 0.015)) : 0.085));
+        : (walkMode ? (pourTopAt(walkX, walkZ) >= 0.24 ? 0.285 : (walkZ <= 0.10 && walkZ >= -3.24 ? NORTH_WALK_Y : (walkZ < -3.24 ? 0.085 : 0.015))) : 0.085));
     const reach = high ? Math.min(70, Math.max(18, camera.position.y - bot)) : (onRoof ? 14 : 12);
     splash.visible = walkMode || camera.position.y <= 28;
     if (onRoof && roofStay.deck) {
