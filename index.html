@@ -1994,6 +1994,11 @@ applyBoot();
       <input id="rain-snd" type="checkbox" checked />
       <i aria-hidden="true"></i>
     </label>
+    <label class="switch">
+      <span data-i18n="bgmBtn"></span>
+      <input id="bgm-snd" type="checkbox" checked />
+      <i aria-hidden="true"></i>
+    </label>
     <div class="row">
       <label data-i18n="langLabel"></label>
       <div class="seg">
@@ -7772,12 +7777,11 @@ function placeBay(bay, face, kind, rng, data, clearance, lotZ, pinX, pinZ) {
   if (!hitsTemple && kind === "herbal" && variant !== "shut" && alley >= 1.85 && laneFree(0.80, 0.34, 0.30)) byDay(function () {
     const hp = facePose(bay.x, bay.z, bay.w, bay.d, face, 0.80, 0.34 - SHOP_SEAT, 0);
     addShopMesh(shopGeo.pot, solidMat("urn", 0x444846, 0.78, 0.12), hp.x, propY(-0.14, 1.9), hp.z, 0, 1.1, 1.9, 1.1);
-    addClutterSolid(hp.x, hp.z, 0.28, 0.28, { az: propAz, trade: tradeId, dayOnly: 1 });
+    addClutterSolid(hp.x, hp.z, 0.24, 0.24, { az: propAz, trade: tradeId, dayOnly: 1, r: 0.24 });
   });
   if (!hitsTemple && kind === "water" && variant !== "shut" && alley >= 1.45 && laneFree(0.24, 0.22, 0.16)) byDay(function () {
     const bp = facePose(bay.x, bay.z, bay.w, bay.d, face, 0.24, 0.22 - SHOP_SEAT, 0);
     addShopMesh(shopGeo.pot, solidMat("wbucket", 0x66726e, 0.82, 0.06), bp.x, propY(-0.14, 0.7), bp.z, 0, 0.55, 0.7, 0.55);
-    addClutterSolid(bp.x, bp.z, 0.15, 0.15, { az: propAz, trade: tradeId, dayOnly: 1 });
   });
   if (kind === "door" && variant === 2) noteOpenEntrance(bay, face, dMid);
   if (kind !== "door") noteShopFront(bay, face, kind, variant === "shut", room);
@@ -7807,17 +7811,14 @@ function placeBay(bay, face, kind, rng, data, clearance, lotZ, pinX, pinZ) {
   if (spec.workshop && (kind === "fishball" || kind === "noodle" || kind === "tofu") && alley >= 1.85 && laneFree(0.62, 0.32, 0.27)) byDay(function () {
     const pp = facePose(bay.x, bay.z, bay.w, bay.d, face, 0.62, 0.32 - SHOP_SEAT, 0);
     addShopMesh(shopGeo.pot, potMat, pp.x, propY(-0.14), pp.z, 0, 1, 1, 1);
-    addClutterSolid(pp.x, pp.z, 0.26, 0.26, { az: propAz, trade: tradeId, dayOnly: 1 });
   });
   if (spec.crates && alley >= 2.1 && laneFree(0.76, 0.25, 0.20)) byDay(function () {
     const cp = facePose(bay.x, bay.z, bay.w, bay.d, face, 0.76, 0.25 - SHOP_SEAT, 0);
     addShopMesh(shopGeo.crate, crateAlt ? shopFinish.cratePlastic : shopFinish.crateWood, cp.x, propY(-0.48, 0.28), cp.z, 0, 0.42, 0.28, 0.34);
-    addClutterSolid(cp.x, cp.z, 0.20, 0.17, { az: propAz, trade: tradeId, dayOnly: 1 });
   });
   if (spec.sacks && alley >= 2.0 && laneFree(0.72, 0.24, 0.18)) byDay(function () {
     const sp = facePose(bay.x, bay.z, bay.w, bay.d, face, 0.72, 0.24 - SHOP_SEAT, 0);
     addShopMesh(shopGeo.sack, shopFinish.sack, sp.x, propY(0.02), sp.z, 0, 1, 1, 1);
-    addClutterSolid(sp.x, sp.z, 0.19, 0.16, { az: propAz, trade: tradeId, dayOnly: 1 });
   });
   if (spec.stools && wide) byDay(function () {
     const stoolMat = solidMat("stool" + variant, stoolCols[variant === 1 ? 1 : variant === 2 ? 2 : 0] || stoolCols[0], 0.55, 0.05);
@@ -7826,7 +7827,6 @@ function placeBay(bay, face, kind, rng, data, clearance, lotZ, pinX, pinZ) {
       if (!laneFree(along, sOut, 0.15)) return;
       const sp = facePose(bay.x, bay.z, bay.w, bay.d, face, along, sOut - SHOP_SEAT, 0);
       addShopMesh(shopGeo.stool, stoolMat, sp.x, propY(0), sp.z, 0, 1, 1, 1);
-      addClutterSolid(sp.x, sp.z, 0.13, 0.13, { az: propAz, trade: tradeId, dayOnly: 1 });
     });
   });
   if (lined && (kind === "grocery" || kind === "cafe" || kind === "pharmacy" || kind === "rice") && variant !== "shut") byDay(function () {
@@ -8946,7 +8946,6 @@ function addMass(x, z, w, d, floors, meta) {
         );
         bucket.position.set(bp.x, pourTopAt(probe.x, probe.z) + 0.19, bp.z);
         city.add(bucket);
-        addClutterSolid(bp.x, bp.z, 0.26, 0.26, { az: z });
       }
     }
   }
@@ -9234,8 +9233,10 @@ const clutterSolids = [];
 let clutterGrid = null;
 function addClutterSolid(x, z, hx, hz, opts) {
   if (!(hx > 0.01) || !(hz > 0.01)) return;
+  const r = opts && opts.r > 0 ? opts.r : 0;
   clutterSolids.push({
     x: x - hx, x2: x + hx, z: z - hz, z2: z + hz,
+    cx: r ? x : null, cz: r ? z : null, r: r,
     az: opts && opts.az != null ? opts.az : null,
     trade: (opts && opts.trade) || 0,
     dayOnly: opts && opts.dayOnly ? 1 : 0
@@ -9455,9 +9456,17 @@ function roofRand(x, z, salt) {
 function dressRoof(x, z, w, d, h, hasVent) {
   const rng = roofRand(x, z, 0x5a17);
   const roofTop = h + 0.17;
-  function occupy(px, pz, hx, hz) {
+  function occupy(px, pz, hx, hz, meta) {
     if (!roofDeck) return null;
     const blk = { x: px - hx, z: pz - hz, x2: px + hx, z2: pz + hz };
+    if (meta && meta.thin) blk.thin = true;
+    roofDeck.blocks.push(blk);
+    return blk;
+  }
+  function occupyCircle(px, pz, r, meta) {
+    if (!roofDeck) return null;
+    const blk = { x: px - r, z: pz - r, x2: px + r, z2: pz + r, cx: px, cz: pz, r: r };
+    if (meta && meta.thin) blk.thin = true;
     roofDeck.blocks.push(blk);
     return blk;
   }
@@ -9550,7 +9559,7 @@ function dressRoof(x, z, w, d, h, hasVent) {
       const occZ = (r90Final ? bw : bd) * 0.5 + 0.08;
       rects.push({ x0: sx - occX, x1: sx + occX, z0: sz - occZ, z1: sz + occZ });
       rects.push({ x0: doorX - 0.48, x1: doorX + 0.48, z0: doorZ - 0.48, z1: doorZ + 0.48 });
-      const stairBlk = occupy(sx, sz, occX, occZ);
+      const stairBlk = occupy(sx, sz, (r90Final ? bd : bw) * 0.5 + 0.02, (r90Final ? bw : bd) * 0.5 + 0.02);
       roofQ.stair.push({
         x: sx, z: sz, y: roofTop, roofTop,
         sx: bw, sy: bh, sz: bd,
@@ -9567,7 +9576,7 @@ function dressRoof(x, z, w, d, h, hasVent) {
   if (hasVent) {
     const vp = spotRect(0.28, 0.28, 0.65, 0.16);
     if (vp) {
-      const ductBlk = occupy(vp.x, vp.z, 0.26, 0.26);
+      const ductBlk = occupy(vp.x, vp.z, 0.23, 0.23);
       roofQ.duct.push({
         x: vp.x, z: vp.z, y: roofTop, roofTop,
         sx: 0.46, sy: 1.55, sz: 0.46, lift: 0,
@@ -9581,7 +9590,7 @@ function dressRoof(x, z, w, d, h, hasVent) {
     const p = spotRect(0.26, 0.26, 0.72, 0.18);
     if (!p) break;
     const wild = rng() > 0.86;
-    const yagiBlk = occupy(p.x, p.z, 0.18, 0.18);
+    const yagiBlk = occupyCircle(p.x, p.z, 0.06, { thin: true });
     roofQ.yagi.push({
       x: p.x, z: p.z, y: roofTop, roofTop, lift: 0,
       lean: wild ? (rng() - 0.5) * 0.36 : (rng() - 0.5) * 0.09,
@@ -9599,7 +9608,7 @@ function dressRoof(x, z, w, d, h, hasVent) {
       if (!p) break;
       const yaw = rng() * Math.PI;
       const rust = rng() > 0.22;
-      const cylBlk = occupy(p.x, p.z, 0.5, 0.5);
+      const cylBlk = occupyCircle(p.x, p.z, 0.46);
       roofQ.cyl.push({ x: p.x, z: p.z, y: roofTop, roofTop, yaw, rust, lift: 0.46, tint: soilTint(p.x, p.z, rust ? 2 : 1), _deck: roofDeck, _block: cylBlk });
       roofQ.cylStand.push({ x: p.x, z: p.z, y: roofTop, roofTop, yaw, lift: 0, tint: soilTint(p.x, p.z, 2) });
     }
@@ -9612,7 +9621,7 @@ function dressRoof(x, z, w, d, h, hasVent) {
       const tankTint = soilTint(p.x, p.z, rust ? 2 : 1);
       const standTint = soilTint(p.x, p.z, 2);
       const pipeTint = soilTint(p.x, p.z, 1);
-      const tankBlk = occupy(p.x, p.z, 0.68, 0.52);
+      const tankBlk = occupy(p.x, p.z, 0.64, 0.48);
       roofQ.tank.push({ x: p.x, z: p.z, y: roofTop, roofTop, sx: 1.28, sy, sz: 0.96, lift: 0.22 + sy / 2, rust, tint: tankTint, _deck: roofDeck, _block: tankBlk });
       roofQ.stand.push({ x: p.x, z: p.z, y: roofTop, roofTop, sx: 1.08, sy: 0.22, sz: 0.78, lift: 0.11, tint: standTint });
       // Connected supply pipe: exit tank wall cleanly via elbow + vertical riser down onto roof saddles,
@@ -9626,9 +9635,7 @@ function dressRoof(x, z, w, d, h, hasVent) {
         const runMidX = p.x + pDir * (0.70 + plen * 0.5);
         const tankRectIdx = rects.length - 1;
         if (rectClear(runMidX, p.z, plen * 0.5, 0.08, 0.04, tankRectIdx)) {
-          const pipeX0 = Math.min(p.x + pDir * 0.64, p.x + pDir * (0.70 + plen));
-          const pipeX1 = Math.max(p.x + pDir * 0.64, p.x + pDir * (0.70 + plen));
-          const pipeBlk = occupy((pipeX0 + pipeX1) * 0.5, p.z, (pipeX1 - pipeX0) * 0.5, 0.08);
+          // Low 0.045 m roof supply pipes are step-over passable (no solid wall collider or orphaned block).
           // Outlet stub from tank side wall (0.64) to riser (0.70) at y = 0.34
           roofQ.rpipe.push({
             x: p.x + pDir * 0.665, z: p.z, y: roofTop, roofTop,
@@ -9668,7 +9675,7 @@ function dressRoof(x, z, w, d, h, hasVent) {
         ? ((cx >= p.x) ? Math.PI / 2 : -Math.PI / 2)
         : ((cz >= p.z) ? 0 : Math.PI);
       const r90 = Math.abs(Math.sin(shedYaw)) > 0.5;
-      const shedBlk = occupy(p.x, p.z, shedX * 0.5 + 0.04, shedZ * 0.5 + 0.04);
+      const shedBlk = occupy(p.x, p.z, shedX * 0.5, shedZ * 0.5);
       roofQ.shed.push({
         x: p.x, z: p.z, y: roofTop, roofTop,
         sx: r90 ? shedZ : shedX, sy, sz: r90 ? shedX : shedZ,
@@ -9683,16 +9690,15 @@ function dressRoof(x, z, w, d, h, hasVent) {
       const lp = spotRect(len * 0.5 + 0.10, 0.24, 0.55, 0.14);
       if (lp) {
         const lx = lp.x - len * 0.5;
-        // Collide the full hanging-garment clothesline span (both poles + suspended laundry) instead of poles alone.
-        const lineBlk = occupy(lp.x, lp.z, len * 0.5 + 0.08, 0.14);
-        roofQ.line.push({ x: lx, y: roofTop, z: lp.z, len, roofTop, lift: 1.18, rayX: lp.x, rayZ: lp.z, _deck: roofDeck, _block: lineBlk });
+        // Clotheslines are passable so players can weave under/past hanging laundry without invisible walls.
+        roofQ.line.push({ x: lx, y: roofTop, z: lp.z, len, roofTop, lift: 1.18, rayX: lp.x, rayZ: lp.z });
       }
     }
   }
   if (rng() > 0.48) {
     const p = spotRect(0.22, 0.22, 0.58, 0.14);
     if (p) {
-      const potBlk = occupy(p.x, p.z, 0.22, 0.22);
+      const potBlk = occupyCircle(p.x, p.z, 0.15, { thin: true });
       roofQ.pot.push({ x: p.x, z: p.z, y: roofTop, roofTop, lift: 0.1, tint: soilTint(p.x, p.z, 1), _deck: roofDeck, _block: potBlk });
     }
   }
@@ -11745,14 +11751,17 @@ function dressAlleys() {
       return !blocksMouth(box);
     });
   });
-  ["bucket", "sack", "bag", "crate", "drum"].forEach(k => {
-    const list = goods[k];
+  // Only tall alley drums (>= 0.42 m) collide (circular); low bags, sacks, buckets, and crates are passable.
+  if (goods.drum) {
+    const list = goods.drum;
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
-      if (Math.abs(b.sy) < 0.14 || Math.max(Math.abs(b.sx), Math.abs(b.sz)) < 0.14) continue;
-      addClutterSolid(b.x, b.z, Math.abs(b.sx) * 0.5, Math.abs(b.sz) * 0.5, { az: b.az });
+      if (Math.abs(b.sy) < 0.42) continue;
+      const rad = Math.max(Math.abs(b.sx), Math.abs(b.sz)) * 0.46;
+      if (rad < 0.10) continue;
+      addClutterSolid(b.x, b.z, rad, rad, { az: b.az, r: rad });
     }
-  });
+  }
   // The shop and the stair already wear a folding leaf. The older bar gate
   // was a second skin on that same mouth, and a short step laid two bar
   // gates across each other. Drop both.
@@ -15003,7 +15012,7 @@ squareAnchor = null;
   plug.receiveShadow = true;
   city.add(plug);
   pickables.push(plug);
-  walkSolids.push({ x: x - 0.70, z: z - 0.70, x2: x + 0.70, z2: z + 0.70 });
+  walkSolids.push({ x: x - 0.66, z: z - 0.66, x2: x + 0.66, z2: z + 0.66, r: 0.66 });
 })();
 
 (function templeHall() {
@@ -15370,7 +15379,7 @@ for (let i = 0; i < 8; i++) {
   bib.rotation.x = Math.PI / 2;
   bib.position.set(x, 0.84, -1.3);
   city.add(bib);
-  walkSolids.push({ x: x - 0.16, z: -1.46, x2: x + 0.16, z2: -1.00 });
+  walkSolids.push({ x: x - 0.08, z: -1.15 - 0.08, x2: x + 0.08, z2: -1.15 + 0.08, r: 0.08 });
 }
 // Wet asphalt throws the real lamps away at a grazing angle, and the mirror
 // then covers whatever was painted underneath it. These uniforms lay a pool
@@ -17869,11 +17878,6 @@ const gate = new THREE.Mesh(new THREE.BoxGeometry(3, 0.12, 1.4), stone);
 gate.position.set(104.5, 0.32, 119.2);
 gate.userData.street = 1;
 city.add(gate);
-walkSolids.push({
-  x: 104.5 - 1.6, x2: 104.5 + 1.6,
-  z: 119.2 - 0.7, z2: 119.2 + 0.7,
-  az: streetAz(104.5, 119.2)
-});
 const path = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 1.2), stone);
 path.position.set(104.5, 0.4, 119.5);
 path.userData.street = 1;
@@ -19006,7 +19010,7 @@ const I18N = {
     wxHaze: "多雲", wxRain: "落雨", wxClear: "好天",
     todNight: "夜晚", todDawn: "天光", todMorning: "朝早", todNoon: "中午", todAfternoon: "下晝", todDusk: "黃昏",
     viewAir: "睇全景", viewStreet: "龍津路", viewBook: "書中剖面", viewYamen: "衙門", viewLion: "獅子山",
-    sfxBtn: "音效", capBtn: "啟德航道", widthBtn: "二百一十米邊界",
+    sfxBtn: "音效", bgmBtn: "背景音樂", capBtn: "啟德航道", widthBtn: "二百一十米邊界",
     cutLabel: "剖面位置", hint: "拉畫面轉角度 · 滾輪縮放 · 撳樓宇睇資料 · 1 睇全景",
     startBtn: "撳一下入城",
     runClockLabel: "距離收工",
@@ -19057,7 +19061,7 @@ const I18N = {
     wxHaze: "Cloudy", wxRain: "Rain", wxClear: "Clear",
     todNight: "Night", todDawn: "Dawn", todMorning: "Morning", todNoon: "Noon", todAfternoon: "Afternoon", todDusk: "Dusk",
     viewAir: "Aerial", viewStreet: "Lung Chun Avenue", viewBook: "Book cut", viewYamen: "Yamen", viewLion: "Lion Rock",
-    sfxBtn: "Sound effects", capBtn: "Kai Tak flight path", widthBtn: "210 m edges",
+    sfxBtn: "Sound effects", bgmBtn: "Background music", capBtn: "Kai Tak flight path", widthBtn: "210 m edges",
     cutLabel: "Cut position", hint: "drag orbit · scroll zoom · click a mass · 1 aerial",
     startBtn: "Tap to enter",
     runClockLabel: "SHIFT ENDS IN",
@@ -19108,7 +19112,7 @@ const I18N = {
     wxHaze: "曇り", wxRain: "雨", wxClear: "晴れ",
     todNight: "夜", todDawn: "夜明け", todMorning: "午前", todNoon: "正午", todAfternoon: "午後", todDusk: "黄昏",
     viewAir: "俯瞰", viewStreet: "龍津路", viewBook: "書の断面", viewYamen: "衙門", viewLion: "獅子山",
-    sfxBtn: "効果音", capBtn: "啓徳の航路", widthBtn: "二一〇メートル",
+    sfxBtn: "効果音", bgmBtn: "BGM", capBtn: "啓徳の航路", widthBtn: "二一〇メートル",
     cutLabel: "断面の位置", hint: "ドラッグで周回 · スクロール · 棟をクリック · 1 俯瞰",
     startBtn: "タップして入る",
     runClockLabel: "退勤まで",
@@ -26624,15 +26628,23 @@ function poseGangFight(rig, ud, now, w) {
   }
   ud.hit = hit;
   const sfxNow = gang.t || 0;
-  if (hit > 0.5 && sfxNow >= (ud.sfxNext || 0) && Math.random() < 0.55) {
+  if ((hit > 0.5 || (ud.attacking && Math.random() < 0.28)) && sfxNow >= (ud.sfxNext || 0)) {
     const camDist = walkMode
       ? Math.hypot((ud.x || 0) - walkX, (ud.z || 0) - walkZ)
       : Math.hypot((ud.x || 0) - camera.position.x, (ud.z || 0) - camera.position.z, camera.position.y);
-    if (camDist < 22) {
-      const att = Math.max(0.18, 1 - camDist / 22);
-      ud.sfxNext = sfxNow + 0.42 + Math.random() * 0.35;
-      if (Math.random() < 0.7) fightPunch(att);
-      else fightGrunt(att);
+    if (camDist < 26) {
+      const att = Math.max(0.16, 1 - camDist / 26);
+      if (hit > 0.5 && Math.random() < 0.68) {
+        ud.sfxNext = sfxNow + 0.38 + Math.random() * 0.34;
+        const r = Math.random();
+        if (r < 0.52) fightPunch(att);
+        else if (r < 0.74) fightGrunt(att);
+        else if (r < 0.90) fightClatter(att);
+        else chaseShout(att, false);
+      } else if (ud.attacking) {
+        ud.sfxNext = sfxNow + 0.32 + Math.random() * 0.28;
+        fightWhoosh(att * 0.9);
+      }
     }
   }
   // Smooth envelopes: fast strike, slow return.
@@ -29034,6 +29046,14 @@ function stepAlleyHeat(now, dt) {
   if (heat.phase === "scuffle" && heat.t >= 6) {
     heat.phase = "chase";
     heat.t = 0;
+    heat.sfxNext = 0;
+    const lead = heatRole("run") || alleyHeat[0];
+    if (lead) {
+      const d = walkMode
+        ? Math.hypot((lead.x || 0) - walkX, (lead.z || 0) - walkZ)
+        : Math.hypot((lead.x || 0) - camera.position.x, (lead.z || 0) - camera.position.z, camera.position.y);
+      if (d < 28) chaseShout(Math.max(0.2, 1 - d / 28), true);
+    }
   }
   const spot = heat.spot;
   if (!spot) return;
@@ -29053,6 +29073,22 @@ function stepAlleyHeat(now, dt) {
     if (follow && (shove || runner)) {
       const look = shove || runner;
       follow.bias = turnToward(follow, look.x, look.z);
+    }
+    if (now >= (heat.sfxNext || 0)) {
+      const ref = shove || runner || alleyHeat[0];
+      if (ref) {
+        const d = walkMode
+          ? Math.hypot((ref.x || 0) - walkX, (ref.z || 0) - walkZ)
+          : Math.hypot((ref.x || 0) - camera.position.x, (ref.z || 0) - camera.position.z, camera.position.y);
+        if (d < 26) {
+          const att = Math.max(0.16, 1 - d / 26);
+          const r = Math.random();
+          if (r < 0.42) fightPunch(att * 0.9);
+          else if (r < 0.72) chaseShout(att, false);
+          else fightGrunt(att);
+        }
+      }
+      heat.sfxNext = now + 0.85 + Math.random() * 0.75;
     }
   } else {
     for (let i = 0; i < alleyHeat.length; i++) {
@@ -29090,6 +29126,29 @@ function stepAlleyHeat(now, dt) {
       else if (remain < 1.1) rec.speed = 0.3;
       else rec.speed = 2.35;
       if (rec.speed > 0) heatConsiderTurn(rec);
+    }
+    // Rapid footsteps & chaser shouts during the alley chase.
+    const wetGround = wxNow.rain > 0.15;
+    for (let i = 0; i < alleyHeat.length; i++) {
+      const rec = alleyHeat[i];
+      if (!rec.fig || rec.leaving || (rec.speed || 0) < 1.2) continue;
+      if (now >= (rec.stepSfxNext || 0)) {
+        const d = walkMode
+          ? Math.hypot((rec.x || 0) - walkX, (rec.z || 0) - walkZ)
+          : Math.hypot((rec.x || 0) - camera.position.x, (rec.z || 0) - camera.position.z, camera.position.y);
+        if (d < 22) chaseFootstep(Math.max(0.15, 1 - d / 22), wetGround);
+        rec.stepSfxNext = now + Math.max(0.24, 0.78 / Math.max(1.5, rec.speed)) * (0.9 + Math.random() * 0.2);
+      }
+    }
+    if (now >= (heat.sfxNext || 0)) {
+      const ref = shove || follow || runner;
+      if (ref && !ref.leaving) {
+        const d = walkMode
+          ? Math.hypot((ref.x || 0) - walkX, (ref.z || 0) - walkZ)
+          : Math.hypot((ref.x || 0) - camera.position.x, (ref.z || 0) - camera.position.z, camera.position.y);
+        if (d < 28) chaseShout(Math.max(0.18, 1 - d / 28), Math.random() < 0.65);
+      }
+      heat.sfxNext = now + 1.9 + Math.random() * 1.4;
     }
     // End the chase once the runner has rounded a corner and is out of sight.
     const runnerGone = runner && runner.rounded >= 1 && runner.leaving;
@@ -30811,23 +30870,51 @@ bindAirControls();
 // gain, so a dry sky does not mute it. Night brings that gain down, and a
 // shower ducks it under the rain. One switch runs both.
 // A browser will not start it until the first gesture, so a drag or a key does.
-const rainSound = { on: true, ctx: null, level: 0, cityLevel: 0, nextDrop: 0, low: null, shelter: null };
+const AUDIO_STORE_SFX = "kwc_sfx_on";
+const AUDIO_STORE_BGM = "kwc_bgm_on";
+function readAudioPref(key, fallback) {
+  try {
+    const v = localStorage.getItem(key);
+    if (v === "0") return false;
+    if (v === "1") return true;
+  } catch (err) {}
+  return fallback;
+}
+function saveAudioPref(key, on) {
+  try { localStorage.setItem(key, on ? "1" : "0"); } catch (err) {}
+}
+const rainSound = { on: readAudioPref(AUDIO_STORE_SFX, true), ctx: null, level: 0, cityLevel: 0, nextDrop: 0, low: null, shelter: null, sfxSet: -1 };
+const bgmState = { on: readAudioPref(AUDIO_STORE_BGM, true), bus: null, lp: null, gainSet: -1, nextStep: 0, step: 0 };
+function audioAnyOn() {
+  return !!(rainSound.on || bgmState.on);
+}
 function audioPausedNow() {
   if (!rainSound.on || document.hidden) return true;
   if (typeof runPaused === "function" && runPaused()) return true;
   if (typeof run !== "undefined" && run && run.sheet) return true;
   return false;
 }
+function disarmRainSound() {
+  if (!rainSound.armed) return;
+  rainSound.armed = false;
+  removeEventListener("pointerup", armRainSound, true);
+  removeEventListener("click", armRainSound, true);
+  removeEventListener("keydown", armRainSound, true);
+}
 function resumeRainSound() {
   const ctx = rainSound.ctx;
-  if (!ctx || !rainSound.on || document.hidden) return;
+  if (!ctx || !audioAnyOn() || document.hidden) return;
   if (ctx.state === "running") {
     if (rainSound.startGraph) rainSound.startGraph();
+    disarmRainSound();
     return;
   }
   if (ctx.state === "suspended") {
     const p = ctx.resume();
-    if (p && p.then) p.then(function () { if (rainSound.startGraph) rainSound.startGraph(); }).catch(function () {});
+    if (p && p.then) p.then(function () {
+      if (rainSound.startGraph) rainSound.startGraph();
+      if (ctx.state === "running") disarmRainSound();
+    }).catch(function () {});
   }
 }
 function ensureRainSound() {
@@ -30899,14 +30986,14 @@ function ensureRainSound() {
   rumbleLfoGain.connect(rumbleGain.gain);
   const murmurBp = ctx.createBiquadFilter();
   murmurBp.type = "bandpass";
-  murmurBp.frequency.value = 1400;
-  murmurBp.Q.value = 0.65;
+  murmurBp.frequency.value = 620;
+  murmurBp.Q.value = 1.1;
   const murmurGain = ctx.createGain();
-  murmurGain.gain.value = 0.055;
+  murmurGain.gain.value = 0.018;
   const murmurLfo = ctx.createOscillator();
   murmurLfo.frequency.value = 0.13;
   const murmurLfoGain = ctx.createGain();
-  murmurLfoGain.gain.value = 0.012;
+  murmurLfoGain.gain.value = 0.005;
   murmurLfo.connect(murmurLfoGain);
   murmurLfoGain.connect(murmurGain.gain);
   const murmurSweep = ctx.createOscillator();
@@ -30938,9 +31025,9 @@ function ensureRainSound() {
   nightSrc.loop = true;
   const nightLp = ctx.createBiquadFilter();
   nightLp.type = "lowpass";
-  nightLp.frequency.value = 240;
+  nightLp.frequency.value = 160;
   const nightGain = ctx.createGain();
-  nightGain.gain.value = 0.4;
+  nightGain.gain.value = 0.14;
   const hum = ctx.createOscillator();
   hum.type = "sine";
   hum.frequency.value = 50;
@@ -30983,6 +31070,20 @@ function ensureRainSound() {
     brAcc = brAcc * 0.98 + wv * 0.02;
     bd[i] = Math.max(-1, Math.min(1, brAcc * 3.4));
   }
+  const sfxGain = ctx.createGain();
+  sfxGain.gain.value = 0.85;
+  sfxGain.connect(ctx.destination);
+  rainSound.sfxGain = sfxGain;
+  const bgmLp = ctx.createBiquadFilter();
+  bgmLp.type = "lowpass";
+  bgmLp.frequency.value = 2300;
+  bgmLp.Q.value = 0.6;
+  const bgmBus = ctx.createGain();
+  bgmBus.gain.value = 0;
+  bgmLp.connect(bgmBus);
+  bgmBus.connect(ctx.destination);
+  bgmState.lp = bgmLp;
+  bgmState.bus = bgmBus;
   rainSound.master = master;
   rainSound.washGain = washGain;
   rainSound.bodyGain = bodyGain;
@@ -31288,27 +31389,42 @@ function nightDrip() {
 function fightPunch(att) {
   if (audioPausedNow()) return;
   const ctx = rainSound.ctx;
-  if (!ctx || ctx.state !== "running" || !rainSound.cityGain || !rainSound.dropBuf) return;
+  const bus = rainSound.sfxGain || rainSound.cityGain;
+  if (!ctx || ctx.state !== "running" || !bus || !rainSound.dropBuf) return;
   const k = att == null ? 1 : att;
   const t = ctx.currentTime;
+  // Noise slap + low body thud
   const src = ctx.createBufferSource();
   src.buffer = rainSound.dropBuf;
   const lp = ctx.createBiquadFilter();
   lp.type = "lowpass";
-  lp.frequency.value = 280 + Math.random() * 120;
+  lp.frequency.value = 340 + Math.random() * 180;
   const g = ctx.createGain();
-  g.gain.setValueAtTime((0.20 + Math.random() * 0.08) * k, t);
-  g.gain.exponentialRampToValueAtTime(0.0005, t + 0.09);
+  g.gain.setValueAtTime((0.22 + Math.random() * 0.08) * k, t);
+  g.gain.exponentialRampToValueAtTime(0.0005, t + 0.095);
   src.connect(lp);
   lp.connect(g);
-  const pan = cityPan(ctx, g, rainSound.cityGain);
-  src.start(t, 0, 0.095);
+  const pan = cityPan(ctx, g, bus);
+  src.start(t, 0, 0.10);
   src.onended = cityDone([src, lp, g, pan].filter(Boolean));
+  const o = ctx.createOscillator();
+  o.type = "sine";
+  o.frequency.setValueAtTime(135 + Math.random() * 35, t);
+  o.frequency.exponentialRampToValueAtTime(48, t + 0.085);
+  const og = ctx.createGain();
+  og.gain.setValueAtTime(0.16 * k, t);
+  og.gain.exponentialRampToValueAtTime(0.0005, t + 0.09);
+  o.connect(og);
+  const pan2 = cityPan(ctx, og, bus);
+  o.start(t);
+  o.stop(t + 0.10);
+  o.onended = cityDone([o, og, pan2].filter(Boolean));
 }
 function fightGrunt(att) {
   if (audioPausedNow()) return;
   const ctx = rainSound.ctx;
-  if (!ctx || ctx.state !== "running" || !rainSound.cityGain) return;
+  const bus = rainSound.sfxGain || rainSound.cityGain;
+  if (!ctx || ctx.state !== "running" || !bus) return;
   const k = att == null ? 1 : att;
   const t = ctx.currentTime;
   const dur = 0.12 + Math.random() * 0.08;
@@ -31319,19 +31435,219 @@ function fightGrunt(att) {
   o.frequency.exponentialRampToValueAtTime(f * 0.72, t + dur);
   const bp = ctx.createBiquadFilter();
   bp.type = "bandpass";
-  bp.frequency.value = 240 + Math.random() * 150;
+  bp.frequency.value = 260 + Math.random() * 160;
   bp.Q.value = 1.6;
   const g = ctx.createGain();
-  const peak = (0.07 + Math.random() * 0.04) * k;
+  const peak = (0.09 + Math.random() * 0.04) * k;
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(peak, t + 0.025);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(bp);
   bp.connect(g);
-  const pan = cityPan(ctx, g, rainSound.cityGain);
+  const pan = cityPan(ctx, g, bus);
   o.start(t);
   o.stop(t + dur + 0.015);
   o.onended = cityDone([o, bp, g, pan].filter(Boolean));
+}
+function fightWhoosh(att) {
+  if (audioPausedNow()) return;
+  const ctx = rainSound.ctx;
+  const bus = rainSound.sfxGain || rainSound.cityGain;
+  if (!ctx || ctx.state !== "running" || !bus || !rainSound.whiteBuf) return;
+  const k = att == null ? 1 : att;
+  const t = ctx.currentTime;
+  const dur = 0.11 + Math.random() * 0.05;
+  const src = ctx.createBufferSource();
+  src.buffer = rainSound.whiteBuf;
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.setValueAtTime(480 + Math.random() * 180, t);
+  bp.frequency.exponentialRampToValueAtTime(1650 + Math.random() * 450, t + dur * 0.65);
+  bp.frequency.exponentialRampToValueAtTime(360, t + dur);
+  bp.Q.value = 1.8;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.11 * k, t + dur * 0.35);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(bp);
+  bp.connect(g);
+  const pan = cityPan(ctx, g, bus);
+  src.start(t, Math.random() * 1.5, dur + 0.02);
+  src.onended = cityDone([src, bp, g, pan].filter(Boolean));
+}
+function fightClatter(att) {
+  if (audioPausedNow()) return;
+  const ctx = rainSound.ctx;
+  const bus = rainSound.sfxGain || rainSound.cityGain;
+  if (!ctx || ctx.state !== "running" || !bus || !rainSound.whiteBuf) return;
+  const k = att == null ? 1 : att;
+  const t = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = rainSound.whiteBuf;
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.value = 1400 + Math.random() * 900;
+  bp.Q.value = 3.2;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.14 * k, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+  src.connect(bp);
+  bp.connect(g);
+  const pan = cityPan(ctx, g, bus);
+  src.start(t, Math.random() * 2.0, 0.18);
+  src.onended = cityDone([src, bp, g, pan].filter(Boolean));
+  const o = ctx.createOscillator();
+  o.type = "triangle";
+  const f = 520 + Math.random() * 340;
+  o.frequency.setValueAtTime(f, t);
+  o.frequency.exponentialRampToValueAtTime(f * 0.86, t + 0.14);
+  const og = ctx.createGain();
+  og.gain.setValueAtTime(0.07 * k, t);
+  og.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+  o.connect(og);
+  const pan2 = cityPan(ctx, og, bus);
+  o.start(t);
+  o.stop(t + 0.16);
+  o.onended = cityDone([o, og, pan2].filter(Boolean));
+}
+function chaseShout(att, urgent) {
+  if (audioPausedNow()) return;
+  const ctx = rainSound.ctx;
+  const bus = rainSound.sfxGain || rainSound.cityGain;
+  if (!ctx || ctx.state !== "running" || !bus) return;
+  const k = att == null ? 1 : att;
+  const t = ctx.currentTime;
+  const dur = urgent ? 0.24 + Math.random() * 0.09 : 0.17 + Math.random() * 0.08;
+  const o = ctx.createOscillator();
+  o.type = "sawtooth";
+  const f = urgent ? 195 + Math.random() * 75 : 155 + Math.random() * 60;
+  o.frequency.setValueAtTime(f * 0.92, t);
+  o.frequency.exponentialRampToValueAtTime(f * 1.18, t + dur * 0.35);
+  o.frequency.exponentialRampToValueAtTime(f * 0.78, t + dur);
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.setValueAtTime(620 + Math.random() * 240, t);
+  bp.frequency.exponentialRampToValueAtTime(420, t + dur);
+  bp.Q.value = 2.4;
+  const g = ctx.createGain();
+  const peak = (urgent ? 0.12 : 0.085) * k;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + 0.022);
+  g.gain.exponentialRampToValueAtTime(peak * 0.65, t + dur * 0.55);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(bp);
+  bp.connect(g);
+  const pan = cityPan(ctx, g, bus);
+  o.start(t);
+  o.stop(t + dur + 0.02);
+  o.onended = cityDone([o, bp, g, pan].filter(Boolean));
+}
+function chaseFootstep(att, wet) {
+  if (audioPausedNow()) return;
+  const ctx = rainSound.ctx;
+  const bus = rainSound.sfxGain || rainSound.cityGain;
+  if (!ctx || ctx.state !== "running" || !bus || !rainSound.dropBuf) return;
+  const k = att == null ? 1 : att;
+  const t = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = rainSound.dropBuf;
+  const flt = ctx.createBiquadFilter();
+  flt.type = wet ? "bandpass" : "lowpass";
+  flt.frequency.value = wet ? 1150 + Math.random() * 650 : 380 + Math.random() * 140;
+  if (wet) flt.Q.value = 1.1;
+  const g = ctx.createGain();
+  const peak = (wet ? 0.14 : 0.12) * k;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + (wet ? 0.075 : 0.055));
+  src.connect(flt);
+  flt.connect(g);
+  const pan = cityPan(ctx, g, bus);
+  src.start(t, 0, 0.085);
+  src.onended = cityDone([src, flt, g, pan].filter(Boolean));
+}
+function playRunSfx(kind, opt) {
+  if (audioPausedNow()) return;
+  if (!rainSound.ctx) ensureRainSound();
+  const ctx = rainSound.ctx;
+  if (!ctx || ctx.state !== "running" || !rainSound.sfxGain) return;
+  const out = rainSound.sfxGain;
+  const t = ctx.currentTime;
+  function tone(type, f0, f1, delay, dur, peak, lpFreq) {
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t + delay);
+    if (f1 != null && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + delay + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t + delay);
+    g.gain.exponentialRampToValueAtTime(peak, t + delay + Math.min(0.012, dur * 0.25));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + delay + dur);
+    const nodes = [o, g];
+    if (lpFreq) {
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = lpFreq;
+      o.connect(lp);
+      lp.connect(g);
+      nodes.push(lp);
+    } else {
+      o.connect(g);
+    }
+    g.connect(out);
+    o.start(t + delay);
+    o.stop(t + delay + dur + 0.015);
+    o.onended = cityDone(nodes);
+  }
+  function noise(buf, filterType, f0, f1, q, delay, dur, peak) {
+    if (!buf) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const flt = ctx.createBiquadFilter();
+    flt.type = filterType;
+    flt.frequency.setValueAtTime(f0, t + delay);
+    if (f1 != null && f1 !== f0) flt.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + delay + dur);
+    if (q != null) flt.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t + delay);
+    g.gain.exponentialRampToValueAtTime(peak, t + delay + Math.min(0.008, dur * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + delay + dur);
+    src.connect(flt);
+    flt.connect(g);
+    g.connect(out);
+    src.start(t + delay, 0, dur + 0.02);
+    src.onended = cityDone([src, flt, g]);
+  }
+  if (kind === "pickup") {
+    const lift = opt === "lift";
+    tone("triangle", lift ? 587.3 : 659.3, lift ? 620 : 690, 0, 0.075, 0.14);
+    tone("triangle", lift ? 784.0 : 880.0, lift ? 784.0 : 880.0, 0.055, 0.11, 0.16);
+    noise(rainSound.dropBuf, "bandpass", 1200, 700, 1.2, 0, 0.055, 0.10);
+  } else if (kind === "deliver") {
+    tone("triangle", 523.25, 523.25, 0.00, 0.11, 0.15);
+    tone("triangle", 659.25, 659.25, 0.055, 0.12, 0.16);
+    tone("triangle", 783.99, 783.99, 0.11, 0.14, 0.16);
+    tone("sine", 1046.5, 1046.5, 0.165, 0.24, 0.18);
+    tone("sine", 2093.0, 2093.0, 0.165, 0.18, 0.06);
+  } else if (kind === "bump") {
+    tone("sine", 148, 52, 0, 0.11, 0.24);
+    noise(rainSound.dropBuf, "lowpass", 340, 140, 0.8, 0, 0.10, 0.22);
+    if (opt === "break") {
+      noise(rainSound.whiteBuf, "highpass", 2400, 1400, 1.0, 0.01, 0.18, 0.16);
+      tone("triangle", 1980, 1520, 0.01, 0.12, 0.10);
+      tone("sine", 2860, 2240, 0.025, 0.14, 0.08);
+    } else if (opt === "spill") {
+      noise(rainSound.whiteBuf, "bandpass", 1500, 420, 1.6, 0.015, 0.22, 0.17);
+      tone("sine", 340, 125, 0.02, 0.15, 0.12);
+    }
+  } else if (kind === "fail") {
+    tone("sawtooth", 311.1, 290, 0.00, 0.14, 0.11, 920);
+    tone("sawtooth", 233.1, 196, 0.13, 0.24, 0.12, 820);
+  } else if (kind === "tick") {
+    const late = !!opt;
+    const f = late ? (Math.ceil(run.shift) % 2 === 0 ? 1560 : 1240) : 1080;
+    tone(late ? "triangle" : "sine", f, f * 0.92, 0, late ? 0.045 : 0.032, late ? 0.13 : 0.075);
+  }
 }
 function stepCityBed(now, alive, wet, low) {
   const ctx = rainSound.ctx;
@@ -31359,9 +31675,9 @@ function stepCityBed(now, alive, wet, low) {
       rainSound.nightBus.gain.setTargetAtTime(rainSound.nightLevel, audioNow, 0.08);
     }
   }
-  const heatTalk = walkMode && (heat.phase === "scuffle" || heat.phase === "chase") ? 0.045 : 0;
-  const murmur = (low ? 0.09 : 0.055) * dayAmt * (1 - wet * 0.5) + heatTalk;
-  const rumble = (low ? 0.1 : 0.18) * (0.35 + 0.65 * dayAmt);
+  const heatTalk = walkMode && (heat.phase === "scuffle" || heat.phase === "chase") ? 0.032 : 0;
+  const murmur = (low ? 0.028 : 0.016) * dayAmt * (1 - wet * 0.5) + heatTalk;
+  const rumble = (low ? 0.075 : 0.13) * (0.35 + 0.65 * dayAmt);
   if (rainSound.murmurSet == null || Math.abs(rainSound.murmurSet - murmur) > 0.004) {
     rainSound.murmurSet = murmur;
     rainSound.murmurGain.gain.setTargetAtTime(murmur, audioNow, 0.6);
@@ -31410,7 +31726,7 @@ function stepCityBed(now, alive, wet, low) {
     nightCricket();
     rainSound.nextCricket = now + 6 + Math.random() * 8;
   }
-  if (nightAmt > 0.4 && now >= rainSound.nextDrip) {
+  if (nightAmt > 0.4 && wet > 0.06 && now >= rainSound.nextDrip) {
     nightDrip();
     rainSound.nextDrip = now + 3 + Math.random() * 5;
   }
@@ -31431,25 +31747,224 @@ function parkRain(now) {
   rainSound.level = 0;
   rainSound.envT = now;
   writeRainGain(0, 0.04);
-  if (rainSound.linked && rainSound.master.gain.value < 0.002) {
-    try { rainSound.master.disconnect(); } catch (err) {}
-    rainSound.linked = false;
+  if (rainSound.linked) {
+    if (!rainSound.parkAt) rainSound.parkAt = now;
+    if (rainSound.master.gain.value < 0.002 || now - rainSound.parkAt > 0.25) {
+      const ctx = rainSound.ctx;
+      if (ctx) {
+        const t = ctx.currentTime;
+        rainSound.master.gain.cancelScheduledValues(t);
+        rainSound.master.gain.setValueAtTime(0, t);
+      }
+      try { rainSound.master.disconnect(); } catch (err) {}
+      rainSound.linked = false;
+      rainSound.parkAt = 0;
+    }
   }
 }
 function unparkRain() {
+  rainSound.parkAt = 0;
   if (!rainSound.linked && rainSound.mix) {
     rainSound.master.connect(rainSound.mix);
     rainSound.linked = true;
   }
 }
+// 1980s Hong Kong lofi / Cantopop-inspired 8-bar procedural BGM (F major / D minor pentatonic, ~76 BPM).
+const BGM_CHORDS = [
+  [233.08, 293.66, 349.23, 440.00], // Bbmaj7
+  [220.00, 261.63, 329.63, 392.00], // Am7
+  [196.00, 233.08, 293.66, 349.23], // Gm7
+  [261.63, 329.63, 392.00, 466.16], // C7
+  [293.66, 349.23, 440.00, 523.25], // Dm7
+  [233.08, 293.66, 349.23, 440.00], // Bbmaj7
+  [196.00, 233.08, 293.66, 349.23], // Gm7
+  [261.63, 329.63, 392.00, 440.00]  // C6
+];
+const BGM_BASS = [116.54, 110.00, 98.00, 130.81, 146.83, 116.54, 98.00, 130.81];
+const BGM_MELODY = [
+  // Sparse nostalgic pentatonic motifs (Hz, 0 = rest), 8 steps per bar x 8 bars = 64 eighth-note steps
+  587.33, 0, 523.25, 440.00, 0, 392.00, 440.00, 0,
+  523.25, 0, 0, 440.00, 392.00, 0, 349.23, 0,
+  392.00, 0, 440.00, 0, 523.25, 0, 440.00, 392.00,
+  440.00, 0, 0, 0, 392.00, 0, 349.23, 0,
+  587.33, 0, 698.46, 587.33, 0, 523.25, 440.00, 0,
+  523.25, 0, 440.00, 0, 392.00, 0, 349.23, 0,
+  392.00, 440.00, 523.25, 0, 440.00, 0, 392.00, 0,
+  349.23, 0, 0, 0, 0, 0, 0, 0
+];
+function bgmPlayStep(ctx, t, step, durStep) {
+  const dest = bgmState.lp;
+  if (!dest) return;
+  const bar = (step >> 3) & 7;
+  const sub = step & 7;
+  const stepDur = durStep || 0.395; // ~76 BPM eighth note (scales up under 20s)
+  // 1. Warm electric piano chord on downbeat and gentle syncopation on step 5
+  if (sub === 0 || sub === 5) {
+    const chord = BGM_CHORDS[bar];
+    const dur = sub === 0 ? stepDur * 4.4 : stepDur * 2.6;
+    const vol = sub === 0 ? 0.042 : 0.026;
+    for (let i = 0; i < chord.length; i++) {
+      const o = ctx.createOscillator();
+      o.type = i === 0 ? "triangle" : "sine";
+      // Subtle lofi tape detune
+      o.frequency.setValueAtTime(chord[i] * (1 + (i - 1.5) * 0.0014), t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.035);
+      g.gain.exponentialRampToValueAtTime(vol * 0.45, t + dur * 0.55);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g);
+      g.connect(dest);
+      o.start(t);
+      o.stop(t + dur + 0.02);
+      o.onended = cityDone([o, g]);
+    }
+  }
+  // 2. Warm round bass on beats 1 and 3 (steps 0 and 4)
+  if (sub === 0 || sub === 4) {
+    const root = BGM_BASS[bar];
+    const f = sub === 4 ? root * 1.498 : root;
+    const o = ctx.createOscillator();
+    o.type = "sine";
+    o.frequency.setValueAtTime(f, t);
+    const g = ctx.createGain();
+    const dur = stepDur * 2.2;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(sub === 0 ? 0.13 : 0.085, t + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g);
+    g.connect(dest);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+    o.onended = cityDone([o, g]);
+  }
+  // 3. Sparse pentatonic bell/epiano lead with soft tape echo
+  const mel = BGM_MELODY[step & 63];
+  if (mel > 0) {
+    for (let e = 0; e < 2; e++) {
+      const dt = e === 0 ? 0 : stepDur * 0.73;
+      const peak = e === 0 ? 0.052 : 0.018;
+      const dur = e === 0 ? stepDur * 1.65 : stepDur * 1.2;
+      const o = ctx.createOscillator();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(mel * (e === 0 ? 1 : 0.9985), t + dt);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t + dt);
+      g.gain.exponentialRampToValueAtTime(peak, t + dt + 0.016);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dt + dur);
+      o.connect(g);
+      g.connect(dest);
+      o.start(t + dt);
+      o.stop(t + dt + dur + 0.02);
+      o.onended = cityDone([o, g]);
+    }
+  }
+  // 4. Soft lofi boom-bap percussion (kick on 0, 3; brush snare on 2, 6; swung hat)
+  if (sub === 0 || sub === 3) {
+    const o = ctx.createOscillator();
+    o.type = "sine";
+    o.frequency.setValueAtTime(92, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.11);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(sub === 0 ? 0.13 : 0.085, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+    o.connect(g);
+    g.connect(dest);
+    o.start(t);
+    o.stop(t + 0.16);
+    o.onended = cityDone([o, g]);
+  }
+  if ((sub === 2 || sub === 6) && rainSound.whiteBuf) {
+    const src = ctx.createBufferSource();
+    src.buffer = rainSound.whiteBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = 1150;
+    bp.Q.value = 0.9;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.048, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.095);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(dest);
+    src.start(t, 0, 0.11);
+    src.onended = cityDone([src, bp, g]);
+  }
+  if (rainSound.dropBuf) {
+    const swing = (sub & 1) ? stepDur * 0.08 : 0;
+    const src = ctx.createBufferSource();
+    src.buffer = rainSound.dropBuf;
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 4600;
+    const g = ctx.createGain();
+    const peak = (sub & 1) ? 0.016 : 0.026;
+    g.gain.setValueAtTime(0.0001, t + swing);
+    g.gain.exponentialRampToValueAtTime(peak, t + swing + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + swing + 0.038);
+    src.connect(hp);
+    hp.connect(g);
+    g.connect(dest);
+    src.start(t + swing, 0, 0.045);
+    src.onended = cityDone([src, hp, g]);
+  }
+}
+function stepBgm(now) {
+  const ctx = rainSound.ctx;
+  if (!ctx || !bgmState.bus || !bgmState.lp) return;
+  const active = !!(bgmState.on && !document.hidden);
+  const sheet = typeof run !== "undefined" && run.sheet;
+  const want = active ? (sheet ? 0.18 : 0.28) : 0;
+  const t = ctx.currentTime;
+  if (Math.abs(bgmState.gainSet - want) > 0.004) {
+    bgmState.gainSet = want;
+    bgmState.bus.gain.setTargetAtTime(want, t, 0.18);
+  }
+  // Under 20s left on the shift timer: gently speed up tempo and brighten the filter.
+  const lowTime = !!(walkMode && typeof run !== "undefined" && run.day && !sheet && run.shift > 0 && run.shift < 20);
+  const urge = lowTime ? Math.max(0, Math.min(1, (20 - run.shift) / 20)) : 0;
+  // Slightly warmer tape filter in rain or at night; brighten smoothly during final 20s
+  const warmCut = 2400 - Math.max(wxNow.rain, darkness * 0.7) * 650 + (lowTime ? (550 + 950 * urge) : 0);
+  if (bgmState.lpSet == null || Math.abs(bgmState.lpSet - warmCut) > 45) {
+    bgmState.lpSet = warmCut;
+    bgmState.lp.frequency.setTargetAtTime(warmCut, t, lowTime ? 0.22 : 0.5);
+  }
+  const qWant = lowTime ? (0.65 + 0.45 * urge) : 0.6;
+  if (bgmState.qSet == null || Math.abs(bgmState.qSet - qWant) > 0.04) {
+    bgmState.qSet = qWant;
+    bgmState.lp.Q.setTargetAtTime(qWant, t, 0.25);
+  }
+  if (!active || ctx.state !== "running") {
+    bgmState.nextStep = 0;
+    return;
+  }
+  const stepDur = lowTime ? (0.395 - (0.018 + 0.037 * urge)) : 0.395;
+  if (!bgmState.nextStep || bgmState.nextStep < t - 0.5) bgmState.nextStep = t + 0.06;
+  let guard = 0;
+  while (bgmState.nextStep < t + 0.14 && guard < 3) {
+    bgmPlayStep(ctx, bgmState.nextStep, bgmState.step, stepDur);
+    bgmState.step = (bgmState.step + 1) & 63;
+    bgmState.nextStep += stepDur;
+    guard++;
+  }
+}
 function stepRainSound(now) {
   if (!rainSound.ctx || !rainSound.master) return;
+  stepBgm(now);
   const alive = !audioPausedNow();
   if (rainSound.thunderGain) {
     const tWant = alive ? 1 : 0;
     if (rainSound.thunderSet !== tWant) {
       rainSound.thunderSet = tWant;
       rainSound.thunderGain.gain.setTargetAtTime(tWant, rainSound.ctx.currentTime, 0.05);
+    }
+  }
+  if (rainSound.sfxGain) {
+    const sWant = alive ? 0.85 : 0;
+    if (rainSound.sfxSet !== sWant) {
+      rainSound.sfxSet = sWant;
+      rainSound.sfxGain.gain.setTargetAtTime(sWant, rainSound.ctx.currentTime, 0.04);
     }
   }
   const wet = alive ? Math.max(0, Math.min(1, wxNow.rain)) : 0;
@@ -31467,8 +31982,8 @@ function stepRainSound(now) {
     rainSound.washGain.gain.setTargetAtTime(wash, t, 0.35);
     rainSound.bodyGain.gain.setTargetAtTime(body, t, 0.35);
   }
-  // Same cutoff as the streaks. Below that the shower is over.
-  if (wet <= 0.02) {
+  // Cutoff raised to 0.06 so lingering transition haze never triggers rain hiss.
+  if (wet <= 0.06) {
     parkRain(now);
     rainSound.nextDrop = now + 0.4;
     stepCityBed(now, alive, 0, low);
@@ -31614,11 +32129,13 @@ function stepLightning(now) {
 }
 stepLightning.white = new THREE.Color(0xd7e4f6);
 function armRainSound(e) {
-  if (!rainSound.on) return;
+  if (!audioAnyOn()) return;
   if (e && e.isTrusted === false) return;
   if (navigator.userActivation && !navigator.userActivation.isActive && !navigator.userActivation.hasBeenActive) return;
   ensureRainSound();
+  if (rainSound.ctx && rainSound.ctx.state === "running") disarmRainSound();
 }
+rainSound.armed = true;
 addEventListener("pointerup", armRainSound, true);
 addEventListener("click", armRainSound, true);
 addEventListener("keydown", armRainSound, true);
@@ -31626,27 +32143,57 @@ document.addEventListener("visibilitychange", function () {
   const ctx = rainSound.ctx;
   if (!ctx) return;
   if (document.hidden) ctx.suspend();
-  else if (rainSound.on) resumeRainSound();
+  else if (audioAnyOn()) resumeRainSound();
 });
-const rainSndBox = document.getElementById("rain-snd");
-if (rainSndBox) rainSndBox.addEventListener("change", function (e) {
-  rainSound.on = e.target.checked;
-  if (rainSound.on) ensureRainSound();
-  else if (rainSound.ctx && rainSound.ctx.state === "running") {
+function syncAudioPower() {
+  if (audioAnyOn()) {
+    ensureRainSound();
+    if (rainSound.ctx && rainSound.ctx.state === "running") disarmRainSound();
+  } else if (rainSound.ctx && rainSound.ctx.state === "running") {
     rainSound.ctx.suspend().catch(function () {});
   }
-});
+}
+const rainSndBox = document.getElementById("rain-snd");
+if (rainSndBox) {
+  rainSndBox.checked = rainSound.on;
+  rainSndBox.addEventListener("change", function (e) {
+    rainSound.on = e.target.checked;
+    saveAudioPref(AUDIO_STORE_SFX, rainSound.on);
+    syncAudioPower();
+  });
+}
+const bgmSndBox = document.getElementById("bgm-snd");
+if (bgmSndBox) {
+  bgmSndBox.checked = bgmState.on;
+  bgmSndBox.addEventListener("change", function (e) {
+    bgmState.on = e.target.checked;
+    saveAudioPref(AUDIO_STORE_BGM, bgmState.on);
+    syncAudioPower();
+  });
+}
 placeSun(stepSky.clock);
 shadowWarm = 2;
 
 function walkPlanX(x, z) {
   return x - SHEAR_K * z;
 }
+function walkSolidHit(b, x, z, pad) {
+  if (b.r > 0) {
+    const cx = b.wcx != null ? b.wcx : (b.wx + b.wx2) * 0.5;
+    const cz = b.cz != null ? b.cz : (b.z + b.z2) * 0.5;
+    const dx = x - cx, dz = z - cz;
+    const rr = b.r + pad;
+    return (dx * dx + dz * dz) < rr * rr;
+  }
+  return x > b.wx - pad && x < b.wx2 + pad && z > b.z - pad && z < b.z2 + pad;
+}
 function walkBlocked(x, z, opts) {
   const pad = opts && opts.pad != null ? opts.pad : WALK_R;
+  const fromX = opts && opts.fromX != null ? opts.fromX : null;
+  const fromZ = opts && opts.fromZ != null ? opts.fromZ : null;
+  const hasFrom = fromX != null && fromZ != null;
   for (let i = 0; i < walkSolids.length; i++) {
-    const b = walkSolids[i];
-    if (x > b.wx - pad && x < b.wx2 + pad && z > b.z - pad && z < b.z2 + pad) return true;
+    if (walkSolidHit(walkSolids[i], x, z, pad)) return true;
   }
   if (clutterGrid && !(opts && opts.clutter === false)) {
     const list = clutterGrid.get(Math.floor(x / 4) + "," + Math.floor(z / 4));
@@ -31654,13 +32201,18 @@ function walkBlocked(x, z, opts) {
       for (let i = 0; i < list.length; i++) {
         const c = list[i];
         if (c.dayOnly && !shopHourOn(1, c.trade)) continue;
-        if (x > c.wx - pad && x < c.wx2 + pad && z > c.z - pad && z < c.z2 + pad) return true;
+        if (!walkSolidHit(c, x, z, pad)) continue;
+        if (hasFrom && walkSolidHit(c, fromX, fromZ, pad)) {
+          const cx = c.wcx != null ? c.wcx : (c.wx + c.wx2) * 0.5;
+          const cz = c.cz != null ? c.cz : (c.z + c.z2) * 0.5;
+          const d2 = (x - cx) * (x - cx) + (z - cz) * (z - cz);
+          const f2 = (fromX - cx) * (fromX - cx) + (fromZ - cz) * (fromZ - cz);
+          if (d2 > f2 + 1e-6) continue;
+        }
+        return true;
       }
     }
   }
-  const fromX = opts && opts.fromX != null ? opts.fromX : null;
-  const fromZ = opts && opts.fromZ != null ? opts.fromZ : null;
-  const hasFrom = fromX != null && fromZ != null;
   function npcHit(bx, bz, r) {
     if (bx == null || bz == null) return false;
     const dx = x - bx, dz = z - bz;
@@ -31922,11 +32474,21 @@ function applyWalkGlide(g, s) {
   camera.near = 0.05;
   camera.updateProjectionMatrix();
 }
-// Shared rooftop obstacle pad so landing, spot scans, player movement, and camera boom agree.
-const ROOF_PAD = 0.24;
+// Shared rooftop obstacle pad & parapet inset so landing, spot scans, player movement, and camera boom agree.
+const ROOF_PAD = 0.14;
+const ROOF_EDGE = 0.24;
+function roofBlockHit(b, x, z, pad) {
+  const p = pad == null ? ROOF_PAD : pad;
+  if (b.r > 0) {
+    const dx = x - b.cx, dz = z - b.cz;
+    const rr = b.r + p;
+    return (dx * dx + dz * dz) < rr * rr;
+  }
+  return x > b.x - p && x < b.x2 + p && z > b.z - p && z < b.z2 + p;
+}
 function roofLanding(door) {
   const deck = door.deck;
-  const m = 0.42;
+  const m = ROOF_EDGE;
   const x0 = deck.x + m, x1 = deck.x + deck.w - m;
   const z0 = deck.z + m, z1 = deck.z + deck.d - m;
   if (x1 - x0 < 0.3 || z1 - z0 < 0.3) return null;
@@ -31934,8 +32496,7 @@ function roofLanding(door) {
     if (x < x0 || x > x1 || z < z0 || z > z1) return false;
     const blocks = deck.blocks;
     for (let i = 0; i < blocks.length; i++) {
-      const b = blocks[i];
-      if (x > b.x - ROOF_PAD && x < b.x2 + ROOF_PAD && z > b.z - ROOF_PAD && z < b.z2 + ROOF_PAD) return false;
+      if (roofBlockHit(blocks[i], x, z, ROOF_PAD)) return false;
     }
     return true;
   }
@@ -31978,15 +32539,24 @@ function roofBlocked(x, z, opts) {
   const s = roofStay;
   if (!s) return true;
   if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) return true;
-  const blocks = s.blocks;
-  for (let i = 0; i < blocks.length; i++) {
-    const b = blocks[i];
-    if (x > b.x - ROOF_PAD && x < b.x2 + ROOF_PAD && z > b.z - ROOF_PAD && z < b.z2 + ROOF_PAD) return true;
-  }
-  if (opts && opts.bodies === false) return false;
   const fromX = opts && opts.fromX != null ? opts.fromX : null;
   const fromZ = opts && opts.fromZ != null ? opts.fromZ : null;
   const hasFrom = fromX != null && fromZ != null;
+  const blocks = s.blocks;
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (!roofBlockHit(b, x, z, ROOF_PAD)) continue;
+    // If already overlapping a prop's margin (e.g. tight landing), allow stepping outward to escape.
+    if (hasFrom && roofBlockHit(b, fromX, fromZ, ROOF_PAD)) {
+      const cx = b.r > 0 ? b.cx : (b.x + b.x2) * 0.5;
+      const cz = b.r > 0 ? b.cz : (b.z + b.z2) * 0.5;
+      const d2 = (x - cx) * (x - cx) + (z - cz) * (z - cz);
+      const f2 = (fromX - cx) * (fromX - cx) + (fromZ - cz) * (fromZ - cz);
+      if (d2 > f2 + 1e-6) continue;
+    }
+    return true;
+  }
+  if (opts && opts.bodies === false) return false;
   function roofNpcHit(bx, bz, r) {
     if (bx == null || bz == null) return false;
     const dx = x - bx, dz = z - bz;
@@ -32025,7 +32595,8 @@ function roofCamBlocked(x, z, cy) {
   const blocks = s.blocks;
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i];
-    if (x > b.x - ROOF_PAD && x < b.x2 + ROOF_PAD && z > b.z - ROOF_PAD && z < b.z2 + ROOF_PAD) return true;
+    if (b.thin) continue;
+    if (roofBlockHit(b, x, z, ROOF_PAD)) return true;
   }
   const camY = cy != null ? cy : s.y + 1.5;
   for (let i = 0; i < roofDecks.length; i++) {
@@ -32038,7 +32609,8 @@ function roofCamBlocked(x, z, cy) {
     if (d.y >= s.y - 1.5 && d.y <= s.y + 1.8 && d.blocks) {
       for (let k = 0; k < d.blocks.length; k++) {
         const b = d.blocks[k];
-        if (x > b.x - ROOF_PAD && x < b.x2 + ROOF_PAD && z > b.z - ROOF_PAD && z < b.z2 + ROOF_PAD) return true;
+        if (b.thin) continue;
+        if (roofBlockHit(b, x, z, ROOF_PAD)) return true;
       }
     }
   }
@@ -32154,13 +32726,12 @@ function roofExitNear() {
   return null;
 }
 function roofDeckSpotClear(deck, x, z) {
-  const x0 = deck.x + 0.42, x1 = deck.x + deck.w - 0.42;
-  const z0 = deck.z + 0.42, z1 = deck.z + deck.d - 0.42;
+  const x0 = deck.x + ROOF_EDGE, x1 = deck.x + deck.w - ROOF_EDGE;
+  const z0 = deck.z + ROOF_EDGE, z1 = deck.z + deck.d - ROOF_EDGE;
   if (x < x0 || x > x1 || z < z0 || z > z1) return false;
   const blocks = deck.blocks || [];
   for (let i = 0; i < blocks.length; i++) {
-    const b = blocks[i];
-    if (x > b.x - ROOF_PAD && x < b.x2 + ROOF_PAD && z > b.z - ROOF_PAD && z < b.z2 + ROOF_PAD) return false;
+    if (roofBlockHit(blocks[i], x, z, ROOF_PAD)) return false;
   }
   return true;
 }
@@ -32169,8 +32740,8 @@ function roofDeckNav(deck) {
   if (!deck) return null;
   if (deck._nav) return deck._nav;
   const step = 0.35;
-  const x0 = deck.x + 0.42, x1 = deck.x + deck.w - 0.42;
-  const z0 = deck.z + 0.42, z1 = deck.z + deck.d - 0.42;
+  const x0 = deck.x + ROOF_EDGE, x1 = deck.x + deck.w - ROOF_EDGE;
+  const z0 = deck.z + ROOF_EDGE, z1 = deck.z + deck.d - ROOF_EDGE;
   if (x1 - x0 < 0.25 || z1 - z0 < 0.25) return null;
   const w = Math.max(1, Math.ceil((x1 - x0) / step));
   const h = Math.max(1, Math.ceil((z1 - z0) / step));
@@ -33105,8 +33676,8 @@ function enterRoof(door) {
   if (!door || !door.live || roofStay) return;
   roofStay = {
     deck: door.deck, door: door, y: door.deck.y, blocks: door.deck.blocks,
-    x0: door.deck.x + 0.42, z0: door.deck.z + 0.42,
-    x1: door.deck.x + door.deck.w - 0.42, z1: door.deck.z + door.deck.d - 0.42
+    x0: door.deck.x + ROOF_EDGE, z0: door.deck.z + ROOF_EDGE,
+    x1: door.deck.x + door.deck.w - ROOF_EDGE, z1: door.deck.z + door.deck.d - ROOF_EDGE
   };
   walkX = door.upX;
   walkZ = door.upZ;
@@ -33418,7 +33989,9 @@ function runSpeed(quicker, push) {
   const roof = !!roofStay;
   const wide = !roof && runLaneWide();
   let v = roof || !wide ? row.walk : row.ride;
-  if (!roof && wide && slots < 2 && wxNow.rain < 0.5 && quicker) v *= 1.15;
+  const wet = wxNow.rain >= 0.45;
+  if (!roof && wide && slots < 2 && !wet && quicker) v *= 1.15;
+  if (wet && !runUnderAwning()) v *= roof ? 0.80 : (wide ? 0.90 : 0.94);
   return v * push;
 }
 function runClearSide(dx, dz) {
@@ -33597,15 +34170,14 @@ function runRoofSight(x0, z0, x1, z1, deck) {
   const dist = Math.hypot(dx, dz);
   if (dist < 0.25) return true;
   const blocks = deck.blocks || [];
-  const pad = 0.22;
+  const pad = ROOF_PAD;
   const n = Math.max(2, Math.ceil(dist / 0.25));
   for (let i = 1; i < n; i++) {
     const t = i / n;
     const px = x0 + dx * t, pz = z0 + dz * t;
-    if (px < deck.x + 0.34 || px > deck.x + deck.w - 0.34 || pz < deck.z + 0.34 || pz > deck.z + deck.d - 0.34) return false;
+    if (px < deck.x + ROOF_EDGE || px > deck.x + deck.w - ROOF_EDGE || pz < deck.z + ROOF_EDGE || pz > deck.z + deck.d - ROOF_EDGE) return false;
     for (let b = 0; b < blocks.length; b++) {
-      const box = blocks[b];
-      if (px > box.x - pad && px < box.x2 + pad && pz > box.z - pad && pz < box.z2 + pad) return false;
+      if (roofBlockHit(blocks[b], px, pz, pad)) return false;
     }
   }
   return true;
@@ -33629,8 +34201,7 @@ function runRoofSpot(door, targetDeck, anchorX, anchorZ) {
         if (stair < minStair) continue;
         let hit = false;
         for (let b = 0; b < blocks.length; b++) {
-          const box = blocks[b];
-          if (x > box.x - 0.4 && x < box.x2 + 0.4 && z > box.z - 0.4 && z < box.z2 + 0.4) { hit = true; break; }
+          if (roofBlockHit(blocks[b], x, z, 0.28)) { hit = true; break; }
         }
         if (hit) continue;
         const sight = runRoofSight(ax, az, x, z, deck);
@@ -33744,12 +34315,11 @@ function runClearAhead(x, z, yaw, roofDoor) {
   for (let s = 0.4; s <= 3.6; s += 0.4) {
     const px = x + fx * s, pz = z + fz * s;
     if (deck) {
-      if (px < deck.x + 0.3 || px > deck.x + deck.w - 0.3) break;
-      if (pz < deck.z + 0.3 || pz > deck.z + deck.d - 0.3) break;
+      if (px < deck.x + ROOF_EDGE || px > deck.x + deck.w - ROOF_EDGE) break;
+      if (pz < deck.z + ROOF_EDGE || pz > deck.z + deck.d - ROOF_EDGE) break;
       let hit = false;
       for (let b = 0; b < blocks.length; b++) {
-        const box = blocks[b];
-        if (px > box.x - 0.25 && px < box.x2 + 0.25 && pz > box.z - 0.25 && pz < box.z2 + 0.25) { hit = true; break; }
+        if (roofBlockHit(blocks[b], px, pz, 0.16)) { hit = true; break; }
       }
       if (hit) break;
     } else if (runOnCarriage(px, pz) || !walkInside(px, pz) || walkBlocked(px, pz, { pad: 0.1, bodies: false })) break;
@@ -34212,6 +34782,7 @@ function runOpenDay(now, restart) {
   run.seeded = false;
   run.intro = 3;
   run.shift = SHIFT_SECS;
+  run.lastTickSec = -1;
   run.earned = 0;
   run.log = [];
   run.t0 = now;
@@ -34521,13 +35092,14 @@ function runClearFx() {
   }
   run.bursts = [];
 }
-function runFail(job) {
+function runFail(job, silent) {
   if (!job || job.state === "failed" || job.state === "done") return;
   job.state = "failed";
   const loss = job.cost || 0;
   const row = runLogOf(job.id);
   if (row) { row.status = "failed"; row.fee = loss ? -loss : 0; }
   if (loss) runPayoff(performance.now() * 0.001, 0, -loss, job);
+  if (!silent) playRunSfx("fail");
   runRemoveBody(job);
   if (run.intro === 1 && job.first) run.intro = 2;
   if (job.second) run.intro = 3;
@@ -34539,6 +35111,7 @@ function runDeliver(job, now) {
   const extra = Math.max(0, Math.floor(left));
   job.fee = (job.base || FARE_BASE.green) + extra;
   runPayoff(now, extra, job.fee, job);
+  playRunSfx("deliver");
   const row = runLogOf(job.id);
   if (row) { row.status = "done"; row.fee = job.fee; }
   if (job.box) { disposeOwned(job.box); job.box = null; }
@@ -34634,6 +35207,7 @@ function runTake(slip, now) {
   if (run.intro === 0) run.intro = 1;
   else if (job.second) run.intro = 25;
   runBegin(now);
+  playRunSfx("pickup");
   run.log.push({
     id: job.id,
     kind: job.kind,
@@ -35038,9 +35612,10 @@ function runUnderAwning() {
 }
 function runWeather(dt) {
   if (runUnderAwning() || wxNow.rain < 0.45) return;
+  const rate = roofStay ? 2.4 : 1.8;
   for (let i = 0; i < run.jobs.length; i++) {
     const j = run.jobs[i];
-    if (j.state === "carried" && j.rain) j.dock = (j.dock || 0) + dt * 1.2;
+    if (j.state === "carried" && j.rain) j.dock = (j.dock || 0) + dt * rate;
   }
 }
 function runBodyNear() {
@@ -35082,7 +35657,9 @@ function runBodyNear() {
   return false;
 }
 function runDropTop(now, hard) {
-  if (Math.random() >= (hard ? 0.08 : 0.10)) return;
+  const wet = wxNow.rain >= 0.45 && !runUnderAwning();
+  const chance = wet ? (hard ? 0.24 : 0.28) : (hard ? 0.08 : 0.10);
+  if (Math.random() >= chance) return;
   for (let i = 0; i < run.jobs.length; i++) {
     const j = run.jobs[i];
     if (j.state !== "carried") continue;
@@ -35092,12 +35669,14 @@ function runDropTop(now, hard) {
       const pen = hard ? 3 : 2;
       j.dock = (j.dock || 0) + pen;
       runNotice("bump", -pen, now);
+      playRunSfx("bump");
       return;
     }
     const fragile = mode === "break";
     const pen = fragile ? (hard ? 10 : 6) : (hard ? 8 : 5);
     j.dock = (j.dock || 0) + pen;
     runNotice("bump", -pen, now);
+    playRunSfx("bump", hard ? mode : "hit");
     if (hard) {
       // Spillable ("spill") or fragile ("break") cargo drops onto the ground/deck on a hard stop.
       j.state = "dropped";
@@ -35123,13 +35702,14 @@ function runBumps(now) {
     else run.wasFast = false;
     return;
   }
-  const near = run.speed > 2 && runBodyNear();
-  const hard = run.wasFast && run.speed < 0.25 && (now - run.fastAt) < 0.15;
+  const wet = wxNow.rain >= 0.45 && !runUnderAwning();
+  const near = run.speed > (wet ? 1.65 : 2) && runBodyNear();
+  const hard = run.wasFast && run.speed < 0.25 && (now - run.fastAt) < (wet ? 0.22 : 0.15);
   if (fast) { run.wasFast = true; run.fastAt = now; }
   else if (run.speed >= 0.25) run.wasFast = false;
   if (now < run.dropCool || (!near && !hard)) return;
-  run.dropCool = now + 3;
-  runDropTop(now, hard && !near);
+  run.dropCool = now + (wet ? 2.0 : 3);
+  runDropTop(now, hard || (near && run.speed > (wet ? 2.1 : 2.6)));
 }
 function runWindows(now) {
   for (let i = 0; i < run.jobs.length; i++) {
@@ -35146,8 +35726,9 @@ function runSettle(now) {
   if (run.sheet || !run.day) return;
   for (let i = 0; i < run.jobs.length; i++) {
     const j = run.jobs[i];
-    if (j.state === "carried" || j.state === "dropped") runFail(j);
+    if (j.state === "carried" || j.state === "dropped") runFail(j, true);
   }
+  playRunSfx("fail");
   run.shift = 0;
   run.day = false;
   run.survivedAt = now;
@@ -35251,6 +35832,7 @@ function runPoint(now) {
 function runLift(job) {
   job.state = "carried";
   if (job.box) { disposeOwned(job.box); job.box = null; }
+  playRunSfx("pickup", "lift");
 }
 // The one action in reach. Take, give, and lift each keep their range, and
 // the nearest of those wins so two prompts never show at once.
@@ -36259,7 +36841,22 @@ function stepRun(now, dt) {
   if (run.day && !run.seeded && !run.sheet && walkMode) runSeed(now);
   if (run.day && !run.sheet && walkMode) {
     run.shift -= dt;
-    if (run.shift <= 0) runSettle(now);
+    if (run.shift <= 0) {
+      runSettle(now);
+    } else {
+      const left = run.shift;
+      const pct = SHIFT_SECS > 0 ? (left / SHIFT_SECS) : 0;
+      const isLow = !(run.timeFlash > now) && (pct < 0.2 || left < 10);
+      if (isLow) {
+        const sec = Math.ceil(left);
+        if (sec !== run.lastTickSec) {
+          run.lastTickSec = sec;
+          playRunSfx("tick", left < 10);
+        }
+      } else {
+        run.lastTickSec = -1;
+      }
+    }
   }
   runWindows(now);
   if (run.day) runWeather(dt);
@@ -36513,12 +37110,22 @@ function miniMapRoofOverlay(ctx, pxPerM, cx, cy) {
     const blks = d.blocks || [];
     for (let k = 0; k < blks.length; k++) {
       const b = blks[k];
-      const bx = (b.x - walkX) * pxPerM;
-      const bz = (b.z - walkZ) * pxPerM;
-      const bw = Math.max(2, (b.x2 - b.x) * pxPerM);
-      const bd = Math.max(2, (b.z2 - b.z) * pxPerM);
-      ctx.fillRect(bx, bz, bw, bd);
-      ctx.strokeRect(bx, bz, bw, bd);
+      if (b.r > 0) {
+        const cx = (b.cx - walkX) * pxPerM;
+        const cz = (b.cz - walkZ) * pxPerM;
+        const cr = Math.max(1.5, b.r * pxPerM);
+        ctx.beginPath();
+        ctx.arc(cx, cz, cr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        const bx = (b.x - walkX) * pxPerM;
+        const bz = (b.z - walkZ) * pxPerM;
+        const bw = Math.max(2, (b.x2 - b.x) * pxPerM);
+        const bd = Math.max(2, (b.z2 - b.z) * pxPerM);
+        ctx.fillRect(bx, bz, bw, bd);
+        ctx.strokeRect(bx, bz, bw, bd);
+      }
     }
   }
   // Draw linked rooftop planks/bridges.
@@ -36839,8 +37446,8 @@ function stepWalk(dt) {
       const next = bw.nextDeck;
       roofStay = {
         deck: next, door: bw.exitDoor, y: next.y, blocks: next.blocks,
-        x0: next.x + 0.42, z0: next.z + 0.42,
-        x1: next.x + next.w - 0.42, z1: next.z + next.d - 0.42,
+        x0: next.x + ROOF_EDGE, z0: next.z + ROOF_EDGE,
+        x1: next.x + next.w - ROOF_EDGE, z1: next.z + next.d - ROOF_EDGE,
         kidsOut: bw.prevKidsOut
       };
       walkX = bw.toX;
@@ -37202,6 +37809,10 @@ function bakeWalk() {
     const dx = SHEAR_K * az;
     b.wx = x + dx;
     b.wx2 = x2 + dx;
+    if (b.r > 0) {
+      b.wcx = (b.wx + b.wx2) * 0.5;
+      b.cz = (b.z + b.z2) * 0.5;
+    }
   }
   clutterGrid = new Map();
   for (let i = 0; i < clutterSolids.length; i++) {
@@ -37210,6 +37821,10 @@ function bakeWalk() {
     const dx = SHEAR_K * az;
     c.wx = c.x + dx;
     c.wx2 = c.x2 + dx;
+    if (c.r > 0) {
+      c.wcx = c.cx != null ? c.cx + dx : (c.wx + c.wx2) * 0.5;
+      c.cz = c.cz != null ? c.cz : (c.z + c.z2) * 0.5;
+    }
     const ix0 = Math.floor((c.wx - 0.3) / 4), ix1 = Math.floor((c.wx2 + 0.3) / 4);
     const iz0 = Math.floor((c.z - 0.3) / 4), iz1 = Math.floor((c.z2 + 0.3) / 4);
     for (let ix = ix0; ix <= ix1; ix++) {
@@ -37226,7 +37841,7 @@ bakeWalk();
 if (streetLamps.posts) {
   streetLamps.posts.forEach(p => {
     const wx = p.x + SHEAR_K * p.z;
-    walkSolids.push({ wx: wx - 0.08, wx2: wx + 0.08, z: p.z - 0.08, z2: p.z + 0.08 });
+    walkSolids.push({ wx: wx - 0.07, wx2: wx + 0.07, z: p.z - 0.07, z2: p.z + 0.07, wcx: wx, cz: p.z, r: 0.07 });
   });
 }
 city.children.forEach(obj => {
@@ -37312,13 +37927,32 @@ function cullFloatingGoods() {
   }
   const drop = new Map();
   let removed = 0;
+  const culledPts = [];
   for (let i = 0; i < goods.length; i++) {
     if (grounded[i] || !goods[i].boxy) continue;
     const g = goods[i];
     let set = drop.get(g.mesh);
     if (!set) drop.set(g.mesh, set = new Set());
     set.add(g.i);
+    culledPts.push(g);
     removed++;
+  }
+  if (culledPts.length && clutterSolids.length) {
+    let pruned = 0;
+    for (let i = clutterSolids.length - 1; i >= 0; i--) {
+      const c = clutterSolids[i];
+      if (c.dayOnly) continue;
+      const cx = c.wcx != null ? c.wcx : (c.wx + c.wx2) * 0.5;
+      const cz = c.cz != null ? c.cz : (c.z + c.z2) * 0.5;
+      for (let k = 0; k < culledPts.length; k++) {
+        if (Math.hypot(cx - culledPts[k].x, cz - culledPts[k].z) < 0.24) {
+          clutterSolids.splice(i, 1);
+          pruned++;
+          break;
+        }
+      }
+    }
+    if (pruned > 0) bakeWalk();
   }
   drop.forEach((set, mesh) => {
     const kept = [];
