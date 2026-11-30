@@ -19406,11 +19406,14 @@ renderer.domElement.addEventListener("pointermove", (ev) => {
   const dy = ev.clientY - lookDrag.y;
   lookDrag.x = ev.clientX;
   lookDrag.y = ev.clientY;
-  walkYaw -= dx * 0.0028;
+  const isTouch = ev.pointerType === "touch" || ev.pointerType === "pen";
+  const narrowBoost = isTouch ? Math.min(1.45, Math.max(1.0, 960 / Math.max(320, innerWidth))) : 1.0;
+  const sens = (isTouch ? 1.85 : 1.0) * narrowBoost;
+  walkYaw -= dx * 0.0028 * sens;
   // Screen y grows downward, and a larger pitch looks down.
-  walkPitch += dy * 0.0022;
-  // Look up the buildings. Down stops before the lens meets the street.
-  walkPitch = Math.max(-1.55, Math.min(0.24, walkPitch));
+  walkPitch += dy * 0.0022 * sens;
+  // Look up the buildings (-1.55 rad) and down toward low shopfronts/steps (+0.58 rad).
+  walkPitch = Math.max(-1.55, Math.min(0.58, walkPitch));
 });
 function endLook(ev) {
   if (lookDrag && ev.pointerId === lookDrag.id) lookDrag = null;
@@ -33565,13 +33568,20 @@ function roofDoorNear() {
   }
   return best;
 }
-function runCamPos(x, z, yaw, pitch) {
+const walkCamState = { yaw: 0, pitch: 0, dist: 3.05, ready: false };
+function walkFovTarget() {
+  const aspect = camera.aspect || (innerWidth / Math.max(1, innerHeight));
+  // Keep 56 deg vertical FOV on landscape; smoothly widen up to 72 deg on portrait screens.
+  const t = Math.min(1, Math.max(0, (1.2 - aspect) / 0.65));
+  return 56 + t * 16;
+}
+function runCamPos(x, z, yaw, pitch, forcedDist) {
   const sin = Math.sin(yaw), cos = Math.cos(yaw);
   const foot = roofStay ? roofStay.y : groundFootAt(x, z);
   // The boom orbits the upper body, so the runner stays in frame. Pitch 0
   // holds the lens just above the crowd and looks along the street. Negative
   // drops the camera and looks up. Positive lifts it and looks down.
-  const p = Math.max(-1.55, Math.min(0.24, pitch));
+  const p = Math.max(-1.55, Math.min(0.58, pitch));
   const pivotY = foot + WALK_EYE * 0.86;
   const minY = foot + 0.32;
   const boom = 3.05;
@@ -33580,18 +33590,19 @@ function runCamPos(x, z, yaw, pitch) {
   const sp = Math.sin(ang), cp = Math.cos(ang);
   let dist = boom;
   if (sp < -0.001) dist = Math.min(dist, Math.max(0.72, (minY - pivotY) / sp));
-  const step = 0.16;
+  const step = 0.12;
   for (let d = 0.55; d <= dist + 1e-4; d += step) {
     const sx = x + sin * cp * d;
     const sz = z + cos * cp * d;
     const blocked = roofStay
       ? roofCamBlocked(sx, sz, pivotY + sp * d)
-      : (!walkInside(sx, sz) || walkBlocked(sx, sz, { pad: 0.05, bodies: false }));
+      : (!walkInside(sx, sz) || walkBlocked(sx, sz, { pad: 0.16, bodies: false }));
     if (blocked) { dist = Math.max(0.72, d - step); break; }
   }
-  const pos = new THREE.Vector3(x + sin * cp * dist, pivotY + sp * dist, z + cos * cp * dist);
+  const useDist = forcedDist != null ? Math.min(dist, forcedDist) : dist;
+  const pos = new THREE.Vector3(x + sin * cp * useDist, pivotY + sp * useDist, z + cos * cp * useDist);
   const look = new THREE.Vector3(x, pivotY, z);
-  return { pos: pos, look: look, dist: dist };
+  return { pos: pos, look: look, dist: dist, useDist: useDist };
 }
 function runLookQuat(pos, look) {
   // A camera looks down its local −Z. An ordinary object's lookAt aims +Z, so
@@ -33603,13 +33614,35 @@ function runLookQuat(pos, look) {
   o.lookAt(look);
   return o.quaternion.clone();
 }
-function placeWalkEye() {
-  const frame = runCamPos(walkX, walkZ, walkYaw, walkPitch);
-  camera.position.copy(frame.pos);
-  camera.up.set(0, 1, 0);
-  camera.lookAt(frame.look);
-  if (camera.fov !== 56) {
-    camera.fov = 56;
+function placeWalkEye(dt, snap) {
+  const stepDt = dt > 0 ? Math.min(dt, 0.08) : 0;
+  if (snap || !walkCamState.ready || stepDt <= 0) {
+    walkCamState.yaw = walkYaw;
+    walkCamState.pitch = walkPitch;
+    const initFrame = runCamPos(walkX, walkZ, walkCamState.yaw, walkCamState.pitch);
+    walkCamState.dist = initFrame.dist;
+    walkCamState.ready = true;
+    camera.position.copy(initFrame.pos);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(initFrame.look);
+  } else {
+    const rotK = 1 - Math.exp(-18 * stepDt);
+    const dYaw = Math.atan2(Math.sin(walkYaw - walkCamState.yaw), Math.cos(walkYaw - walkCamState.yaw));
+    walkCamState.yaw += dYaw * rotK;
+    walkCamState.pitch += (walkPitch - walkCamState.pitch) * rotK;
+    const targetFrame = runCamPos(walkX, walkZ, walkCamState.yaw, walkCamState.pitch);
+    const boomK = targetFrame.dist < walkCamState.dist
+      ? (1 - Math.exp(-26 * stepDt))
+      : (1 - Math.exp(-7.5 * stepDt));
+    walkCamState.dist += (targetFrame.dist - walkCamState.dist) * boomK;
+    const frame = runCamPos(walkX, walkZ, walkCamState.yaw, walkCamState.pitch, walkCamState.dist);
+    camera.position.copy(frame.pos);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(frame.look);
+  }
+  const targetFov = walkFovTarget();
+  if (Math.abs(camera.fov - targetFov) > 0.05 || camera.near !== 0.05) {
+    camera.fov = targetFov;
     camera.near = 0.05;
     camera.updateProjectionMatrix();
   }
@@ -34062,7 +34095,7 @@ function enterRoof(door) {
   walkYaw = door.upYaw != null ? door.upYaw : door.inYaw;
   const need = door.deck.y + 4.5;
   if (floorPlane.constant < need) floorPlane.constant = need;
-  placeWalkEye();
+  placeWalkEye(0, true);
   spawnRoofVisit();
   playRunSfx("stair", "up");
 }
@@ -34077,7 +34110,7 @@ function leaveRoof(keepEye, exitDoor) {
   walkYaw = door.outYaw;
   setFloor(14);
   if (!keepEye) playRunSfx("stair", "down");
-  if (!keepEye && walkMode && !walkGlide) placeWalkEye();
+  if (!keepEye && walkMode && !walkGlide) placeWalkEye(0, true);
 }
 function placeRoofExit() {
   const btn = document.getElementById("roof-go");
@@ -35132,7 +35165,7 @@ function runPlaceAtEntry() {
   run.strideAmp = 0;
   run.riderPhase = 0;
   run.riderFace = walkYaw + Math.PI;
-  placeWalkEye();
+  placeWalkEye(0, true);
   runPlaceRider(0, false, 0);
 }
 function runResetCast() {
@@ -37881,10 +37914,7 @@ function stepWalk(dt) {
       const fov = walkGlide.toFov;
       const end = walkGlide.toPos;
       walkGlide = null;
-      placeWalkEye();
-      camera.fov = fov;
-      camera.near = 0.05;
-      camera.updateProjectionMatrix();
+      placeWalkEye(0, true);
       runPlaceRider(dt, false, 0);
     } else runPlaceRider(dt, false, 0);
     return;
@@ -37928,7 +37958,7 @@ function stepWalk(dt) {
       if (bw.prevCluster < 0 || bw.prevCluster !== next.cluster || (roofKidsOut() && !roofVisit.length)) spawnRoofVisit();
     }
     runNoteMove(travel, dt);
-    placeWalkEye();
+    placeWalkEye(dt);
     runPlaceRider(dt, travel > 1e-5, travel, ux, uz);
     return;
   }
@@ -37982,7 +38012,7 @@ function stepWalk(dt) {
   }
   runNoteMove(travel, dt);
   {
-    placeWalkEye();
+    placeWalkEye(dt);
     runPlaceRider(dt, len > 0, travel, ux, uz);
   }
 }
