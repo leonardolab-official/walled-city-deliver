@@ -18748,7 +18748,14 @@ let sheetPortrait = null;
 // Keep the delivery HUD inside the frame. The arrow icons stay on the slot
 // line, and the row moves into the gap beside the map when centering would
 // cover the board. Called on resize and when the buttons or the arrow count change.
+let hudLayoutGen = 1;
+const canvasRectCache = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+function invalidateHudLayout() {
+  uiBounds.cache = null;
+  hudLayoutGen++;
+}
 function uiBounds() {
+  if (uiBounds.cache) return uiBounds.cache;
   const ui = document.getElementById("ui");
   if (!ui) {
     return {
@@ -18759,7 +18766,7 @@ function uiBounds() {
   }
   const r = ui.getBoundingClientRect();
   const cs = getComputedStyle(ui);
-  return {
+  const res = {
     left: r.left, top: r.top, right: r.right, bottom: r.bottom,
     width: r.width || window.innerWidth, height: r.height || window.innerHeight,
     padL: parseFloat(cs.paddingLeft) || 16,
@@ -18767,6 +18774,8 @@ function uiBounds() {
     padT: parseFloat(cs.paddingTop) || 16,
     padB: parseFloat(cs.paddingBottom) || 16
   };
+  uiBounds.cache = res;
+  return res;
 }
 function syncWxRef() {
   const refHour = document.getElementById("wx-ref-hour");
@@ -19113,10 +19122,16 @@ function fitRunHub() {
     if (fxEl && fxEl.children.length && typeof runPlaceFx === "function") runPlaceFx();
   } finally {
     fitRunHub.busy = false;
+    invalidateHudLayout();
   }
 }
 function fit() {
   const r = renderer.domElement.getBoundingClientRect();
+  canvasRectCache.left = r.left;
+  canvasRectCache.top = r.top;
+  canvasRectCache.width = r.width || window.innerWidth;
+  canvasRectCache.height = r.height || window.innerHeight;
+  invalidateHudLayout();
   const cssW = Math.max(1, Math.round(r.width));
   const cssH = Math.max(1, Math.round(r.height));
   camera.aspect = cssW / cssH;
@@ -34424,6 +34439,7 @@ function syncRoofButton() {
     btn.style.left = "";
     btn.style.top = "";
     btn.style.bottom = "";
+    btn._lastX = btn._lastY = null;
   }
   if (!show) hide();
   else {
@@ -34438,12 +34454,8 @@ function syncRoofButton() {
       btn.classList.remove("enter");
       btn.classList.add("on", "exit");
       btn.hidden = false;
-      const mapDock = document.getElementById("map-dock");
-      const mapEl = document.getElementById("minimap");
-      const mr = (mapDock && mapEl && !mapEl.hidden) ? mapDock.getBoundingClientRect() : null;
-      const stackSig = mr ? (Math.round(mr.left) + ":" + Math.round(mr.top) + ":" + Math.round(mr.width) + ":" + Math.round(mr.height)) : "";
-      if (enteringExit || stackSig !== syncRoofButton.stackSig) {
-        syncRoofButton.stackSig = stackSig;
+      if (enteringExit || syncRoofButton.layoutGen !== hudLayoutGen) {
+        syncRoofButton.layoutGen = hudLayoutGen;
         placeRoofExit();
       }
     } else {
@@ -36672,6 +36684,33 @@ function runPromptTarget() {
   }
   return best;
 }
+function getHudObstacleRects(nowMs) {
+  const c = getHudObstacleRects.cache || (getHudObstacleRects.cache = { gen: -1, at: 0, els: null, rects: [] });
+  if (!c.els) {
+    const els = [];
+    const head = document.querySelector("header.panel");
+    if (head) els.push(head);
+    const ids = ["walk-stick", "run-clock", "run-arrows", "run-fx", "wx-purse", "run-cash", "tools", "run-order", "run-board", "wx-loc", "minimap", "run-prompt", "roof-go"];
+    for (let i = 0; i < ids.length; i++) {
+      const el = document.getElementById(ids[i]);
+      if (el) els.push(el);
+    }
+    c.els = els;
+  }
+  if (c.gen !== hudLayoutGen || nowMs - c.at > 350) {
+    c.gen = hudLayoutGen;
+    c.at = nowMs;
+    c.rects.length = 0;
+    for (let i = 0; i < c.els.length; i++) {
+      const el = c.els[i];
+      if (el.hidden) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      c.rects.push({ el: el, left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    }
+  }
+  return c.rects;
+}
 function placeFloatingPrompt(btn, x, y, z, span) {
   camera.updateMatrixWorld();
   const v = placeFloatingPrompt.v || (placeFloatingPrompt.v = new THREE.Vector3());
@@ -36682,56 +36721,50 @@ function placeFloatingPrompt(btn, x, y, z, span) {
   const facing = cz < 0 && v.x > -1.15 && v.x < 1.15 && v.y > -1.15 && v.y < 1.15;
   if (!facing) return false;
   const right = camera.matrixWorld.elements;
+  const box = canvasRectCache;
   function pin(sign) {
     v.set(x + right[0] * span * sign, y, z + right[2] * span * sign);
     v.project(camera);
-    const box = renderer.domElement.getBoundingClientRect();
     return {
       x: box.left + (v.x * 0.5 + 0.5) * box.width,
       y: box.top + (-v.y * 0.5 + 0.5) * box.height
     };
   }
-  const w = Math.max(42, btn.offsetWidth || 0);
-  const h = Math.max(42, btn.offsetHeight || 0);
-  function overlaps(p, r) {
-    return p.x - w / 2 < r.right && p.x + w / 2 > r.left && p.y - h / 2 < r.bottom && p.y + h / 2 > r.top;
+  const dimSig = hudLayoutGen + "|" + btn.className + "|" + (btn.getAttribute("aria-label") || "");
+  if (!btn._dim || btn._dim.sig !== dimSig) {
+    btn._dim = {
+      sig: dimSig,
+      w: Math.max(42, btn.offsetWidth || 0),
+      h: Math.max(42, btn.offsetHeight || 0)
+    };
   }
+  const w = btn._dim.w;
+  const h = btn._dim.h;
+  const halfW = w * 0.5, halfH = h * 0.5;
   const ub = uiBounds();
-  const minX = ub.left + ub.padL + w / 2;
-  const maxX = ub.right - ub.padR - w / 2;
-  const minY = ub.top + ub.padT + h / 2;
-  const maxY = ub.bottom - ub.padB - h / 2;
+  const minX = ub.left + ub.padL + halfW;
+  const maxX = ub.right - ub.padR - halfW;
+  const minY = ub.top + ub.padT + halfH;
+  const maxY = ub.bottom - ub.padB - halfH;
   function clampPt(pt) {
     return {
       x: Math.max(minX, Math.min(maxX, pt.x)),
       y: Math.max(minY, Math.min(maxY, pt.y))
     };
   }
-  function panels() {
-    const list = [];
-    const head = document.querySelector("header.panel");
-    if (head) list.push(head);
-    const ids = ["walk-stick", "run-clock", "run-arrows", "run-fx", "wx-purse", "run-cash", "tools", "run-order", "run-board", "wx-loc", "minimap", "run-prompt", "roof-go"];
-    for (let i = 0; i < ids.length; i++) {
-      const el = document.getElementById(ids[i]);
-      if (el && el !== btn) list.push(el);
+  const rects = getHudObstacleRects(performance.now());
+  function hits(pt) {
+    const l = pt.x - halfW, r = pt.x + halfW, t = pt.y - halfH, b = pt.y + halfH;
+    for (let i = 0; i < rects.length; i++) {
+      const o = rects[i];
+      if (o.el === btn || o.el.hidden) continue;
+      if (l < o.right && r > o.left && t < o.bottom && b > o.top) return o;
     }
-    return list;
+    return null;
   }
   // Beside the entrance, on the side that misses the HUD. If that point is
   // behind a panel, pick the nearest clamped edge that clears other HUD elements.
   let p = clampPt(pin(1));
-  const hud = panels();
-  function hits(pt) {
-    for (let i = 0; i < hud.length; i++) {
-      const el = hud[i];
-      if (el.hidden) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width < 1 || r.height < 1) continue;
-      if (overlaps(pt, r)) return r;
-    }
-    return null;
-  }
   if (hits(p)) {
     const other = clampPt(pin(-1));
     if (!hits(other)) p = other;
@@ -36741,25 +36774,29 @@ function placeFloatingPrompt(btn, x, y, z, span) {
     if (!hit) break;
     const gap = 8;
     const options = [
-      clampPt({ x: hit.left - w / 2 - gap, y: p.y }),
-      clampPt({ x: hit.right + w / 2 + gap, y: p.y }),
-      clampPt({ x: p.x, y: hit.top - h / 2 - gap }),
-      clampPt({ x: p.x, y: hit.bottom + h / 2 + gap })
+      clampPt({ x: hit.left - halfW - gap, y: p.y }),
+      clampPt({ x: hit.right + halfW + gap, y: p.y }),
+      clampPt({ x: p.x, y: hit.top - halfH - gap }),
+      clampPt({ x: p.x, y: hit.bottom + halfH + gap })
     ];
     let best = options[0], bestScore = Infinity;
     for (let i = 0; i < options.length; i++) {
       const cand = options[i];
-      const dist2 = (cand.x - p.x) * (cand.x - p.x) + (cand.y - p.y) * (cand.y - p.y);
-      const penalty = hits(cand) ? 1e6 : 0;
-      const score = dist2 + penalty;
+      const dx = cand.x - p.x, dy = cand.y - p.y;
+      const score = dx * dx + dy * dy + (hits(cand) ? 1e6 : 0);
       if (score < bestScore) { bestScore = score; best = cand; }
     }
-    p = { x: best.x, y: best.y };
+    p = best;
   }
   p = clampPt(p);
-  btn.style.left = p.x + "px";
-  btn.style.top = p.y + "px";
-  btn.style.bottom = "";
+  const rx = Math.round(p.x), ry = Math.round(p.y);
+  if (btn._lastX !== rx || btn._lastY !== ry) {
+    btn._lastX = rx;
+    btn._lastY = ry;
+    btn.style.left = rx + "px";
+    btn.style.top = ry + "px";
+    if (btn.style.bottom) btn.style.bottom = "";
+  }
   return true;
 }
 function runPlacePrompt(target) {
@@ -36769,6 +36806,7 @@ function runPlacePrompt(target) {
     if (!btn.hidden || btn.classList.contains("on")) {
       btn.hidden = true;
       btn.classList.remove("on", "take", "give", "lift", "green", "yellow", "red");
+      btn._lastX = btn._lastY = null;
     }
     return;
   }
@@ -42300,7 +42338,7 @@ function fillBodyLights(now, dt) {
     };
   }));
   const lampList = fillBodyLights.lamps || (fillBodyLights.lamps = lamps.map(function (lamp, idx) {
-    return { id: "l" + idx, lamp: lamp, w: lamp.getWorldPosition(new THREE.Vector3()) };
+    return { id: "l" + idx, lamp: lamp, w: lamp.userData.worldPos ? lamp.userData.worldPos.clone() : lamp.getWorldPosition(new THREE.Vector3()) };
   }));
   if (!fillBodyLights.shopGrid) {
     const grid = Object.create(null);
@@ -42518,30 +42556,32 @@ function fillBodyLights(now, dt) {
       if (candWins.length > 1) candWins.sort(cmpScore);
     }
 
-    // Balanced quota: up to 3 lamps, 4 storefronts, 3 apartment windows, then backfill to 10.
+    // Cap active local lights around the camera (4 on low tier, 6 on mid/high) so
+    // unused shader slots early-out via `if (reach > 0.001)` on every fragment.
+    const activeLightCap = Math.min(BODY_LIGHT_N, pace.tier === 0 ? 4 : 6);
     const desired = fillBodyLights.desired || (fillBodyLights.desired = []);
     desired.length = 0;
     const picked = Object.create(null);
     function takeFrom(list, cap) {
       let n = 0;
-      for (let i = 0; i < list.length && n < cap && desired.length < BODY_LIGHT_N; i++) {
+      for (let i = 0; i < list.length && n < cap && desired.length < activeLightCap; i++) {
         if (picked[list[i].id]) continue;
         picked[list[i].id] = 1;
         desired.push(list[i]);
         n++;
       }
     }
-    takeFrom(candLamps, inAlley ? 3 : 6);
-    takeFrom(candShops, inAlley ? 4 : 2);
-    takeFrom(candWins, inAlley ? 3 : 2);
-    if (desired.length < BODY_LIGHT_N) {
+    takeFrom(candLamps, inAlley ? 2 : 4);
+    takeFrom(candShops, inAlley ? 3 : 1);
+    takeFrom(candWins, inAlley ? 1 : 1);
+    if (desired.length < activeLightCap) {
       const rest = fillBodyLights.rest || (fillBodyLights.rest = []);
       rest.length = 0;
       for (let i = 0; i < candLamps.length; i++) if (!picked[candLamps[i].id]) rest.push(candLamps[i]);
       for (let i = 0; i < candShops.length; i++) if (!picked[candShops[i].id]) rest.push(candShops[i]);
       for (let i = 0; i < candWins.length; i++) if (!picked[candWins[i].id]) rest.push(candWins[i]);
       if (rest.length > 1) rest.sort(cmpScore);
-      takeFrom(rest, BODY_LIGHT_N - desired.length);
+      takeFrom(rest, activeLightCap - desired.length);
     }
 
     // Keep existing slot assignments so lights stay stable and cross-fade cleanly.
@@ -42675,9 +42715,15 @@ if (addMass.roofMat) {
 }
 separateInstColorMaterials(scene);
 markQuiet(scene);
-// The punctual lamps stay as data for the soft wraps. Keeping them out of
-// the camera's layers drops the point and spot loops from every material.
-lamps.forEach(function (lamp) { lamp.layers.set(1); });
+// Bake each lamp's static world position and detach the PointLight nodes from
+// the scene graph so no render pass traverses 14 unused light objects.
+scene.updateMatrixWorld(true);
+lamps.forEach(function (lamp) {
+  lamp.userData.worldPos = lamp.getWorldPosition(new THREE.Vector3());
+  lamp.layers.set(1);
+  lamp.matrixAutoUpdate = false;
+  if (lamp.parent) lamp.parent.remove(lamp);
+});
 function syncPace() {
   const t = pace.tier;
   pace.reflScaleHi = t === 0 ? 0.18 : t === 1 ? 0.24 : 0.28;
@@ -42891,7 +42937,32 @@ function flushFigure(fig) {
     s.scale.setScalar((6 - wxNow.clear * 1.5) + rise * 0.5);
   });
   const lit = lightAmount();
-  lamps.forEach((lamp, i) => {
+  const lampCap = pace.tier === 0 ? 4 : 5;
+  const lampRank = tick.lampRank || (tick.lampRank = []);
+  lampRank.length = 0;
+  const lcx = camera.position.x, lcz = camera.position.z;
+  for (let i = 0; i < lamps.length; i++) {
+    const wp = lamps[i].userData.worldPos || lamps[i].position;
+    const dx = wp.x - lcx, dz = wp.z - lcz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 <= 68 * 68) lampRank.push({ i: i, d2: d2 });
+  }
+  if (lampRank.length > lampCap) {
+    lampRank.sort(function (a, b) { return a.d2 - b.d2; });
+    lampRank.length = lampCap;
+  }
+  const lampActive = tick.lampActive || (tick.lampActive = new Uint8Array(lamps.length));
+  lampActive.fill(0);
+  for (let j = 0; j < lampRank.length; j++) lampActive[lampRank[j].i] = 1;
+  let maxLampI = 0;
+  for (let i = 0; i < lamps.length; i++) {
+    const lamp = lamps[i];
+    if (!lampActive[i]) {
+      lamp.intensity = 0;
+      const bulb = lampBulbs[i];
+      if (bulb) bulb.material.color.copy(bulb.userData.tint).multiplyScalar(0.18);
+      continue;
+    }
     let level = 0.05 + lit * 0.95;
     if (wxNow.rain > 0) level = Math.max(level, wxNow.rain * (0.32 + lit * 0.4));
     if (wxNow.market > 0) level = Math.max(level, wxNow.market * 0.7);
@@ -42904,9 +42975,10 @@ function flushFigure(fig) {
     const k = level * pulse * dip * (1 + darkness * 0.7) * gain * on;
     lamp.intensity = k;
     lamp.distance = reach + lit * grow + wxNow.rain * (6 + darkness * 10);
+    if (k > maxLampI) maxLampI = k;
     const bulb = lampBulbs[i];
     if (bulb) bulb.material.color.copy(bulb.userData.tint).multiplyScalar(Math.min(1, k / 0.7));
-  });
+  }
   if (streetLamps.bulbMat) {
     const on = Math.max(darkness, wxNow.rain * 0.85, wxNow.market * 0.45);
     uStreetOn.value = on;
@@ -42916,7 +42988,7 @@ function flushFigure(fig) {
     if (streetLamps.haloMat) streetLamps.haloMat.opacity = Math.min(0.62, on * (0.44 + wxNow.rain * 0.14));
   } else uStreetOn.value = 0;
   // Dynamic local light gathering runs after walk/camera update below.
-  stepSky.lamp = lamps[0] ? lamps[0].intensity : 0;
+  stepSky.lamp = maxLampI;
   if (windows) {
     // The pane shader discards every fragment until the glow clears about
     // 0.12, so the mesh stays out of the frame until a room can actually show.
