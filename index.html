@@ -2228,7 +2228,13 @@ const pace = {
   reflMax: tier === 0 ? 300 : tier === 1 ? 400 : 480,
   reflMove: tier === 0 ? 2 : tier === 1 ? 2 : 1,
   reflRest: tier === 0 ? 10 : tier === 1 ? 8 : 5,
-  roofHigh: 220,
+  roofHigh: 155,
+  wetDistFade0: 140,
+  wetDistFade1: 185,
+  wetMaxAbove: 110,
+  roofDistFade0: 130,
+  roofDistFade1: 175,
+  roofMaxAbove: 115,
   roofScale: tier === 0 ? 0.18 : tier === 1 ? 0.26 : 0.34,
   roofMax: tier === 0 ? 240 : tier === 1 ? 340 : 420,
   roofMove: tier === 0 ? 3 : tier === 1 ? 2 : 1
@@ -2985,12 +2991,18 @@ function wetSurfaceChunk(xzVarying, scale) {
     "    float puddleRough = mix(0.06, 0.26, clamp(uWetNight, 0.0, 1.0));",
     "    roughnessFactor = mix(roughnessFactor, mix(0.32, puddleRough, wetPud), wetMask);",
     "    metalnessFactor = mix(metalnessFactor, mix(metalnessFactor, 0.08, wetPud), wetMask);",
-    "    vec2 rp = wetRipple(gw * " + ring + ", uWetTime);",
-    "    if (uFxGrade > 0.75) rp += 0.7 * wetRipple(gw * " + ring2 + " + vec2(7.3, 2.1), uWetTime * 1.17);",
-    "    wetRp = rp;",
-    "    wetRip = clamp(length(rp) * 1.8, 0.0, 1.0);",
-    "    float amp = (0.028 + wetPud * 0.2) * wetMask;",
-    "    normal = normalize(normal + mat3(viewMatrix) * vec3(-rp.x * amp, 0.0, -rp.y * amp));",
+    "    float ripMax = uFxWalk > 0.5 ? 42.0 : 85.0;",
+    "    float ripDist = length(vWetV);",
+    "    if (ripDist < ripMax) {",
+    "      float ripFade = 1.0 - smoothstep(ripMax * 0.65, ripMax, ripDist);",
+    "      vec2 rp = wetRipple(gw * " + ring + ", uWetTime);",
+    "      if (uFxGrade > 0.75 && ripDist < ripMax * 0.65) rp += 0.7 * wetRipple(gw * " + ring2 + " + vec2(7.3, 2.1), uWetTime * 1.17);",
+    "      rp *= ripFade;",
+    "      wetRp = rp;",
+    "      wetRip = clamp(length(rp) * 1.8, 0.0, 1.0);",
+    "      float amp = (0.028 + wetPud * 0.2) * wetMask;",
+    "      normal = normalize(normal + mat3(viewMatrix) * vec3(-rp.x * amp, 0.0, -rp.y * amp));",
+    "    }",
     "  } else {",
     "    diffuseColor.rgb *= mix(1.0, 0.62, wetK);",
     "    roughnessFactor = mix(roughnessFactor, 0.38, wetK);",
@@ -3012,8 +3024,9 @@ const WET_GLINT = [
   "float face = smoothstep(0.2, 0.75, wetN.y);",
   // Same weights as the night-street mirror: a puddle reflects even when
   // you are looking down, and a graze picks up still more of the street.
+  "float wetDistFade = 1.0 - smoothstep(uFxWalk > 0.5 ? 55.0 : 120.0, uFxWalk > 0.5 ? 125.0 : 185.0, length(vWetV));",
   "float cover = mix(0.22, 0.92, wetPud) * (0.35 + 0.65 * fres + 0.25);",
-  "cover *= face * clamp(uWet, 0.0, 1.0) * clamp(uWetReflOn, 0.0, 1.0) * lotKeep * fxSpec;",
+  "cover *= face * clamp(uWet, 0.0, 1.0) * clamp(uWetReflOn, 0.0, 1.0) * lotKeep * fxSpec * wetDistFade;",
   "if (cover > 0.001) {",
   // The mirror was sampled with the screen pixel, so the picture rode with
   // the lens. Project this point of the pavement through the mirrored camera
@@ -3133,15 +3146,19 @@ const ROOF_GLINT = [
   "  vec3 nrm = normalize(vec3(wetRp.x, 1.0, wetRp.y));",
   "  vec3 refl = roofSky(reflect(-normalize(wetV), nrm));",
   "  if (uRoofReflOn > 0.01) {",
-  "    float band = (1.0 - smoothstep(0.8, 4.0, abs(vWetWorld.y - uRoofPlane))) * clamp(uRoofReflOn, 0.0, 1.0);",
+  "    float roofDistFade = 1.0 - smoothstep(uFxWalk > 0.5 ? 45.0 : 115.0, uFxWalk > 0.5 ? 115.0 : 175.0, length(vWetV));",
+  "    float band = (1.0 - smoothstep(0.8, 4.0, abs(vWetWorld.y - uRoofPlane))) * clamp(uRoofReflOn, 0.0, 1.0) * roofDistFade;",
   "    vec4 mirrorCoord = uRoofMatrix * vec4(vWetWorld, 1.0);",
   "    if (band > 0.04 && mirrorCoord.w > 0.001) {",
-      "      vec2 bend = clamp(wetRp, vec2(-1.4), vec2(1.4)) * (0.0016 + wetPud * 0.003);",
-      "      vec2 suv = mirrorCoord.xy / mirrorCoord.w + bend;",
-      "      float bl = mix(0.0022, 0.0006, wetPud);",
-  "      vec3 mirror = texture2D(uRoofRefl, suv).rgb * 0.5;",
-  "      mirror += texture2D(uRoofRefl, suv + vec2(0.0, bl)).rgb * 0.25;",
-  "      mirror += texture2D(uRoofRefl, suv - vec2(0.0, bl)).rgb * 0.25;",
+  "      vec2 bend = clamp(wetRp, vec2(-1.4), vec2(1.4)) * (0.0016 + wetPud * 0.003);",
+  "      vec2 suv = mirrorCoord.xy / mirrorCoord.w + bend;",
+  "      float bl = mix(0.0022, 0.0006, wetPud);",
+  "      vec3 mirror = texture2D(uRoofRefl, suv).rgb;",
+  "      if (uFxGrade > 0.75) {",
+  "        mirror *= 0.5;",
+  "        mirror += texture2D(uRoofRefl, suv + vec2(0.0, bl)).rgb * 0.25;",
+  "        mirror += texture2D(uRoofRefl, suv - vec2(0.0, bl)).rgb * 0.25;",
+  "      }",
   "      vec3 wetRef = pow(max(uWetCol, vec3(0.001)), vec3(mix(0.48, 0.55, wetNight)));",
       "      mirror = mix(mirror, wetRef, 0.12 * wetNight);",
       "      refl = mix(refl, mirror, band);",
@@ -4163,7 +4180,8 @@ function paneSheen(gain, overlay) {
     gain === "0.30"
       ? "vec3 lit = mix(vec3(0.40, 0.46, 0.52), vec3(0.94, 0.97, 1.0), paneBead * paneBead * (0.4 + fres * 0.6));"
       : "vec3 lit = mix(vec3(0.72, 0.80, 0.86), vec3(0.96, 0.98, 1.0), paneBead * (0.22 + fres * 0.78));",
-    "float cover = (paneTrail * 0.1 + paneBead * 0.34) * (0.4 + fres * 0.6) * paneK * gain;",
+    "float paneDistFade = 1.0 - smoothstep(24.0, 58.0, length(vWetV));",
+    "float cover = (paneTrail * 0.1 + paneBead * 0.34) * (0.4 + fres * 0.6) * paneK * gain * paneDistFade;",
     "if (cover > 0.03 && uWetReflOn > 0.01) {",
     "  vec4 mirrorCoord = uWetMatrix * vec4(vWetWorld, 1.0);",
     "  if (mirrorCoord.w > 0.001) {",
@@ -15453,6 +15471,7 @@ if (bridgeSpans.length) {
   });
   spBodyMesh.instanceMatrix.needsUpdate = true;
   spTrimMesh.instanceMatrix.needsUpdate = true;
+  spBodyMesh.userData.northKerb = spTrimMesh.userData.northKerb = 1;
   city.add(spBodyMesh, spTrimMesh);
 
   // 2. Five authentic 1980s Hong Kong British-colonial red cast-iron pillar fire hydrants.
@@ -15536,6 +15555,7 @@ if (bridgeSpans.length) {
   });
   hyBodyMesh.instanceMatrix.needsUpdate = true;
   hyTrimMesh.instanceMatrix.needsUpdate = true;
+  hyBodyMesh.userData.northKerb = hyTrimMesh.userData.northKerb = 1;
   city.add(hyBodyMesh, hyTrimMesh);
 })();
 // Wet asphalt throws the real lamps away at a grazing angle, and the mirror
@@ -17854,13 +17874,42 @@ const traffic = [];
     lorry.reg = nextPlate();
     return lorry(n % 2 ? lorryGreen : lorryBlue, n % 2 === 1);
   }
-  function park(made, z, x, dir, lane, free) {
+  const vehiclePool = Object.create(null);
+  const VEHICLE_SHOW_DIST = 88;
+  const VEHICLE_HIDE_DIST = 98;
+  function releaseVehicle(root) {
+    if (!root || root.userData._inVehiclePool) return;
+    if (root.parent) root.parent.remove(root);
+    root.visible = false;
+    root.userData._inVehiclePool = true;
+    const key = root.userData._vehicleType || "car";
+    const bucket = vehiclePool[key] || (vehiclePool[key] = []);
+    bucket.push(root);
+  }
+  function acquireVehicle(root) {
+    if (!root || !root.userData._inVehiclePool) return;
+    const key = root.userData._vehicleType || "car";
+    const bucket = vehiclePool[key];
+    if (bucket) {
+      const idx = bucket.indexOf(root);
+      if (idx >= 0) bucket.splice(idx, 1);
+    }
+    root.userData._inVehiclePool = false;
+    if (!root.parent) roads.add(root);
+    root.visible = true;
+  }
+  traffic.pool = vehiclePool;
+  traffic.releaseVehicle = releaseVehicle;
+  traffic.acquireVehicle = acquireVehicle;
+  function park(made, z, x, dir, lane, free, type) {
     const root = made.root;
     const ride = made.ride;
     root.position.set(x, 0.085, z);
     root.rotation.y = dir > 0 ? 0 : Math.PI;
     root.userData.live = 1;
     root.userData.ride = ride;
+    root.userData._vehicleType = type || (free ? "bike" : "car");
+    root.userData._inVehiclePool = false;
     root.traverse(obj => { obj.castShadow = false; });
     roads.add(root);
     traffic.push(root);
@@ -17884,9 +17933,9 @@ const traffic = [];
     traffic.lanes.push(group);
     const step = (x1 - x0 - 30) / lane.row.length;
     lane.row.forEach((type, i) => {
-      park(makeVehicle(type), lane.z, x0 + 16 + i * step + (li % 2) * 7, lane.dir, group, false);
+      park(makeVehicle(type), lane.z, x0 + 16 + i * step + (li % 2) * 7, lane.dir, group, false, type);
     });
-    park(bike(), lane.bikeZ, x0 + 16 + step * 0.48 + li * 4, lane.dir, null, true);
+    park(bike(), lane.bikeZ, x0 + 16 + step * 0.48 + li * 4, lane.dir, null, true, "bike");
   });
   traffic.fadeSolid = fadeSolid;
   traffic.beams = new Array(ROAD_BEAMS);
@@ -17973,6 +18022,20 @@ const traffic = [];
       root.position.x = ride.x;
       const weave = Math.sin(now * ride.weave + ride.phase) * ride.amp;
       root.position.z = ride.z0 + weave;
+      if (walkMode) {
+        const vDist = Math.hypot(root.position.x - camera.position.x, root.position.z - camera.position.z);
+        const pooled = !!root.userData._inVehiclePool;
+        if (!pooled && vDist > VEHICLE_HIDE_DIST) {
+          releaseVehicle(root);
+          continue;
+        }
+        if (pooled) {
+          if (vDist > VEHICLE_SHOW_DIST) continue;
+          acquireVehicle(root);
+        }
+      } else if (root.userData._inVehiclePool) {
+        acquireVehicle(root);
+      }
       const showPerson = !walkMode || !npcAway(root.position.x, root.position.z) || figureRemember(ride, root.position.x, root.position.y + 1.1, root.position.z);
       // Keep outdoor cyclists always visible alongside their bicycle so riderless ghost bikes never appear.
       if (ride.rider) ride.rider.visible = true;
@@ -18015,7 +18078,9 @@ const traffic = [];
     // including dimmed bike headlamps and bumper-matched tail spans.
     if (!traffic.rank) traffic.rank = [];
     traffic.rank.length = 0;
-    for (let i = 0; i < traffic.length; i++) traffic.rank.push(traffic[i]);
+    for (let i = 0; i < traffic.length; i++) {
+      if (!traffic[i].userData._inVehiclePool) traffic.rank.push(traffic[i]);
+    }
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
     traffic.rank.sort((a, b) => {
       const ap = a.position, bp = b.position;
@@ -20024,6 +20089,7 @@ const streetLamps = { bulbMat: null, count: 0 };
     mesh.frustumCulled = false;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
+    mesh.userData.northKerb = 2;
     mesh.instanceMatrix.needsUpdate = true;
     mesh.userData.keepShear = true;
     vfx.add(mesh);
@@ -26531,7 +26597,7 @@ function poseStudioCast(now, dt) {
     if (!fig || !fig.studio) return;
     const ud = fig.userData;
     let dozing = !!(ud && ud.doze);
-    if (fig.visible && dozing) {
+    if (fig.visible && (dozing || fig.updateMatrixWorld === stillMatrixWorld)) {
       wakeFigure(fig);
       dozing = false;
     }
@@ -26710,9 +26776,10 @@ function resetCitizenRig(fig, wear) {
   fig.rotation.set(0, 0, 0);
   fig.scale.setScalar(FIG_SCALE);
   fig.matrixAutoUpdate = true;
+  fig.updateMatrixWorld = THREE.Object3D.prototype.updateMatrixWorld;
   for (let i = 0; i < fig.children.length; i++) {
     const ch = fig.children[i];
-    if (ch && ch.name === "figContact") ch.visible = true;
+    if (ch && (ch.name === "figContact" || (ch.isMesh && ch.position.y < 0.05))) ch.visible = true;
   }
   const pack = fig.studio;
   if (pack) {
@@ -26722,6 +26789,12 @@ function resetCitizenRig(fig, wear) {
       if (pack.joints.umbrellaProp) pack.joints.umbrellaProp.visible = false;
       if (pack.joints.cargoHolder) pack.joints.cargoHolder.visible = false;
     }
+    if (pack.stool) pack.stool.visible = false;
+    if (pack.goodsBike) pack.goodsBike.visible = false;
+    if (pack.umbrellaProp) pack.umbrellaProp.visible = false;
+    if (pack.cargoHolder) pack.cargoHolder.visible = false;
+    if (pack.leftProp) pack.leftProp.visible = true;
+    if (pack.rightProp) pack.rightProp.visible = true;
     if (pack.cargoAnchor) {
       while (pack.cargoAnchor.children.length) {
         pack.cargoAnchor.remove(pack.cargoAnchor.children[pack.cargoAnchor.children.length - 1]);
@@ -26729,18 +26802,25 @@ function resetCitizenRig(fig, wear) {
     }
     pack.showProps = true;
     pack.showCargo = false;
+    pack.bike = 0;
     pack.carryCount = 1;
     pack.carrySubMode = "walk";
     pack.asleep = 0;
     pack.wave = 0;
+    pack.doze = 0;
+    pack.stepX = null;
+    pack.stepZ = null;
     pack.stepDist = 0;
+    pack.gaitCycle = 0;
     pack.gaitPhase = 0;
     pack.stepPhase = null;
+    pack.plantW = 0;
     pack.gestureW = 0;
     pack._gesture = "";
     pack._gestureHold = "";
     pack.look = 0;
     pack.lookFresh = -1e9;
+    pack.clip = "idle";
     pack.prevClip = null;
     pack.phaseOffset = Math.random() * Math.PI * 2;
     pack.blinkTimer = Math.random() * 3;
@@ -26751,7 +26831,10 @@ function resetCitizenRig(fig, wear) {
     if (rig.hip) rig.hip.position.set(0, 0, 0);
     pack.rig = rig;
     fig.userData = pack;
+    wakeFigure(fig);
     updateCharacterAnimation(fig, "idle", 0, 1);
+  } else {
+    wakeFigure(fig);
   }
 }
 function releaseCitizen(fig) {
@@ -26759,6 +26842,13 @@ function releaseCitizen(fig) {
   if (fig._inCitizenPool) return true;
   if (fig.parent) fig.parent.remove(fig);
   fig.visible = false;
+  fig.updateMatrixWorld = THREE.Object3D.prototype.updateMatrixWorld;
+  if (fig.userData) fig.userData.doze = 0;
+  if (fig.studio) {
+    fig.studio.doze = 0;
+    fig.studio.stepX = null;
+    fig.studio.stepZ = null;
+  }
   const id = fig._poolSpecId;
   const bucket = citizenPool[id] || (citizenPool[id] = []);
   if (bucket.length >= CITIZEN_POOL_PER_ID) {
@@ -28266,6 +28356,7 @@ function spawnKeeper(post, now) {
   // (rig.stool) — no overlapping secondary chair mesh to clip or leak into roof mirrors.
   if (fig.userData.stance === "sit") seatKeeper(fig.userData.rig);
   else fig.userData.rig.hip.position.y = THIGH_L + SHIN_L + 0.04;
+  wakeFigure(fig);
   vfx.add(fig);
   keepers.push(fig);
   post.fig = fig;
@@ -28772,6 +28863,7 @@ function spawnFolk(ud) {
   ud.fig = fig;
   fig.position.set(ud.x || 0, ud.y == null ? GROUND_Y : ud.y, ud.z || 0);
   fig.rotation.y = ud.yaw || 0;
+  wakeFigure(fig);
   city.add(fig);
   walkers.push(fig);
   renderWetReflection.figs = null;
@@ -28846,6 +28938,8 @@ function syncCityFolk(now) {
     }
   }
 }
+const PAVEMENT_VIEW_SHOW = 42;
+const PAVEMENT_VIEW_HIDE = 46;
 function syncPavement(now) {
   const onStreet = walkMode && !roofStay && camera.position.y < 14;
   refreshFigureView();
@@ -28862,13 +28956,15 @@ function syncPavement(now) {
       dozeFigure(fig);
       continue;
     }
-    if (figureRemember(ud, px, py, pz)) {
+    const pDist = Math.hypot(px - walkX, pz - walkZ);
+    const pCap = fig.visible ? PAVEMENT_VIEW_HIDE : PAVEMENT_VIEW_SHOW;
+    if (!home && pDist <= pCap && figureRemember(ud, px, py, pz)) {
       fig.visible = true;
       wakeFigure(fig);
       stepWalker(fig, now);
       continue;
     }
-    if (npcAway(px, pz) || home) {
+    if (pDist > pCap || npcAway(px, pz) || home) {
       if (fig.visible) fig.visible = false;
       dozeFigure(fig);
       if (!home) {
@@ -28999,6 +29095,7 @@ function attachHeat(rec) {
   const localX = rec.x - SHEAR_K * rec.z;
   fig.position.set(localX, footY, rec.z);
   fig.rotation.y = rec.yaw || 0;
+  wakeFigure(fig);
   city.add(fig);
   renderWetReflection.figs = null;
 }
@@ -29719,6 +29816,7 @@ function attachGang(rec) {
   rec.yaw = frame.yaw;
   fig.position.set(rec.x - SHEAR_K * rec.z, rec.y, rec.z);
   fig.rotation.y = rec.yaw || 0;
+  wakeFigure(fig);
   city.add(fig);
   renderWetReflection.figs = null;
 }
@@ -30166,6 +30264,7 @@ function attachSleep(rec) {
     const ch = fig.children[i];
     if (ch.isMesh && ch.position.y < 0.05) ch.visible = false;
   }
+  wakeFigure(fig);
   city.add(fig);
   seatSleep(fig, rec);
   renderWetReflection.figs = null;
@@ -35773,13 +35872,16 @@ function runForgetJobs() {
 }
 // After the handoff the receiver stays at the door on the standing idle.
 // They leave the scene once the player is NPC_AWAY from that spot, like every other NPC.
+const RECEIVER_VIEW_MAX = 48;
+const RECEIVER_DROP_DIST = 54;
 function runHoldReceiver(job) {
   const fig = job.fig;
   if (!fig) return;
   if (!walkMode) { runRemoveBody(job); return; }
   refreshFigureView();
   const foot = job.roof ? job.y : groundFootAt(job.x, job.z);
-  if (!figurePlaying(job.x, foot + 0.85, job.z)) { runRemoveBody(job); return; }
+  const dist = Math.hypot(walkX - job.x, walkZ - job.z);
+  if (dist > RECEIVER_VIEW_MAX || !figurePlaying(job.x, foot + 0.85, job.z)) { runRemoveBody(job); return; }
   fig.visible = true;
   const ud = fig.userData;
   ud.act = "gaze";
@@ -35872,7 +35974,7 @@ function runPerson(job) {
   const targetDeck = job.roof ? roofJobDeck(job) : null;
   const onDeck = !!(job.roof && roofStay && roofSameCluster(roofStay.deck, targetDeck));
   const foot = job.roof ? job.y : groundFootAt(job.x, job.z);
-  const viewed = figurePlaying(job.x, foot + 0.85, job.z);
+  const viewed = here <= RECEIVER_VIEW_MAX && figurePlaying(job.x, foot + 0.85, job.z);
   if (!walkMode || (here > NPC_AWAY && !onDeck && !viewed)) return;
   const wear = wearCopy(studioPick(STUDIO_STREET, job.id), { gait: "walk", role: null, prop: null });
   if (job.sit && (wear.hair === "bob" || wear.hair === "bun")) wear.skirt = false;
@@ -36059,7 +36161,10 @@ function runFaceReceiver(job, now, dt, live) {
     const left = Math.abs(Math.atan2(Math.sin(who.home - fig.rotation.y), Math.cos(who.home - fig.rotation.y)));
     if (left < 0.05) job.facing = 0;
   }
-  if (live && fig.visible) runShowArrow(job, fig, now);
+  const aDist = Math.hypot(dx, dz);
+  const onDeck = !!(job.roof && roofStay);
+  if (live && fig.visible && (aDist <= RECEIVER_VIEW_MAX || onDeck)) runShowArrow(job, fig, now);
+  else if (aDist > RECEIVER_DROP_DIST && !onDeck) runDropArrow(job);
   else runParkArrow(job);
 }
 function runSpotReceivers(now, dt) {
@@ -36068,7 +36173,7 @@ function runSpotReceivers(now, dt) {
     const job = jobs[i];
     const live = job.state === "carried" || job.state === "dropped";
     if (!walkMode) {
-      runParkArrow(job);
+      runDropArrow(job);
       continue;
     }
     if (live) job.facing = 1;
@@ -36183,13 +36288,17 @@ function runShowHolo(shop, now) {
   shop.holoRipple.material.opacity = (1 - rip) * 0.5;
   g.visible = true;
 }
+const HOLO_SHOW_DIST = 40;
+const HOLO_PARK_DIST = 46;
 function runSpotHolos(now) {
   const shops = run.shops;
   if (!shops) return;
   const show = walkMode && !roofStay && !run.sheet && !run.ended && !runCarrying();
   for (let i = 0; i < shops.length; i++) {
     const shop = shops[i];
-    if (!show || !shop.slip || !shopOpenNow(shop.kind)) {
+    const limit = shop.holo ? HOLO_PARK_DIST : HOLO_SHOW_DIST;
+    const dist = show ? Math.hypot(walkX - shop.x, walkZ - shop.z) : 1e9;
+    if (!show || !shop.slip || !shopOpenNow(shop.kind) || dist > limit) {
       runParkHolo(shop);
       continue;
     }
@@ -36213,16 +36322,40 @@ function runPosePeople(now, dt) {
     }
     runStepOutOfShop(job);
     const show = walkMode;
+    if (job.state === "dropped") {
+      const bDist = Math.hypot(walkX - (job.dx || 0), walkZ - (job.dz || 0));
+      const sameLevel = job.onRoof
+        ? !!(roofStay && roofSameCluster(roofStay.deck, job.roofDeck))
+        : !roofStay;
+      const wantBox = show && sameLevel && bDist <= (job.box ? 46 : 40);
+      if (!wantBox) {
+        if (job.box) { releaseGroundProp(job.box); job.box = null; }
+      } else if (!job.box) {
+        const box = runGroundProp(job.item);
+        const bFoot = job.dy != null ? job.dy : (job.onRoof && roofStay ? roofStay.y : groundFootAt(job.dx, job.dz));
+        box.position.set(job.dx - SHEAR_K * job.dz, bFoot + (box.userData.foot || 0.14), job.dz);
+        box.rotation.y = job.boxYaw || 0;
+        city.add(box);
+        job.box = box;
+      }
+    }
     if (!show) {
-      if (job.fig) job.fig.visible = false;
+      if (job.fig) { disposeOwned(job.fig); job.fig = null; }
+      runDropArrow(job);
+      continue;
+    }
+    const here = Math.hypot(walkX - job.x, walkZ - job.z);
+    const targetDeck = job.roof ? roofJobDeck(job) : null;
+    const onDeck = !!(job.roof && roofStay && roofSameCluster(roofStay.deck, targetDeck));
+    if (job.fig && !onDeck && here > RECEIVER_DROP_DIST) {
+      disposeOwned(job.fig);
+      job.fig = null;
+      runDropArrow(job);
       continue;
     }
     runPerson(job);
     if (!job.fig) continue;
-    const here = Math.hypot(walkX - job.x, walkZ - job.z);
-    const targetDeck = job.roof ? roofJobDeck(job) : null;
-    const onDeck = !!(job.roof && roofStay && roofSameCluster(roofStay.deck, targetDeck));
-    job.fig.visible = here <= NPC_AWAY || onDeck || figurePlaying(job.x, (job.roof ? job.y : GROUND_Y) + 0.85, job.z);
+    job.fig.visible = here <= NPC_AWAY || onDeck || (here <= RECEIVER_VIEW_MAX && figurePlaying(job.x, (job.roof ? job.y : GROUND_Y) + 0.85, job.z));
     if (!job.fig.visible) continue;
     const ud = job.fig.userData;
     if (job.pointUntil && now < job.pointUntil) ud.act = "point";
@@ -36322,8 +36455,10 @@ function runDropTop(now, hard) {
       j.roofDoor = roofStay ? roofStay.door : null;
       const box = runGroundProp(j.item);
       const foot = roofStay ? roofStay.y : groundFootAt(walkX, walkZ);
+      j.dy = foot;
+      j.boxYaw = (run.riderFace || 0) + 0.35;
       box.position.set(walkX - SHEAR_K * walkZ, foot + (box.userData.foot || 0.14), walkZ);
-      box.rotation.y = (run.riderFace || 0) + 0.35;
+      box.rotation.y = j.boxYaw;
       city.add(box);
       j.box = box;
     }
@@ -39142,6 +39277,8 @@ function initViewCull() {
       mesh: obj,
       sphere: worldSphere,
       reach: reach,
+      isKit: !!u.kit,
+      northKerb: u.northKerb || 0,
       cast: !!obj.castShadow
     });
   });
@@ -39149,7 +39286,8 @@ function initViewCull() {
 }
 
 function stepDetailChunks() {
-  const street = walkMode && camera.position.y < 36;
+  const street = walkMode && camera.position.y < 48;
+  const streetLow = walkMode && !roofStay && camera.position.y < 14;
   const shadowPass = !!(renderer.shadowMap && renderer.shadowMap.needsUpdate);
   const cx = camera.position.x, cz = camera.position.z;
   viewCullProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -39163,9 +39301,15 @@ function stepDetailChunks() {
     let show = true;
     if (!(shadowPass && it.cast)) {
       if (street) {
-        const dx = s.center.x - cx, dz = s.center.z - cz;
-        const maxD = it.reach + s.radius;
-        if (dx * dx + dz * dz > maxD * maxD) show = false;
+        if (it.northKerb) {
+          const maxKerbZ = it.northKerb === 2 ? 56 : 42;
+          if (cz > maxKerbZ) show = false;
+        } else {
+          const reach = (streetLow && it.isKit) ? 42 : it.reach;
+          const dx = s.center.x - cx, dz = s.center.z - cz;
+          const maxD = reach + s.radius;
+          if (dx * dx + dz * dz > maxD * maxD) show = false;
+        }
       }
       if (show && !viewCullFrustum.intersectsSphere(s)) show = false;
     }
@@ -39191,7 +39335,7 @@ function stepDetailChunks() {
   if (typeof traffic !== "undefined" && traffic) {
     for (let i = 0; i < traffic.length; i++) {
       const root = traffic[i];
-      if (!root) continue;
+      if (!root || root.userData._inVehiclePool) continue;
       viewCullTmpSphere.center.set(root.position.x, root.position.y + 1.4, root.position.z);
       viewCullTmpSphere.radius = 6.5;
       let show = true;
@@ -41023,6 +41167,7 @@ function spawnRoofVisit() {
     const playStyle = spec.play === "sit" ? "wave" : (spec.play || (i % 2 ? "wave" : "work"));
     fig.userData.play = playStyle;
     fig.position.set(home.x, home.y, home.z);
+    wakeFigure(fig);
     vfx.add(fig);
     roofKids.push(fig);
     roofVisit.push(fig);
@@ -41197,6 +41342,22 @@ function renderWetReflection() {
     uWetReflOn.value = 0;
     return;
   }
+  // Align planar reflection height to the active pavement: 0.285 m inside alleys, 0.085 m on Tung Tau Tsuen Rd & aerial outer roads.
+  const reflY = walkMode
+    ? (pourTopAt(walkX, walkZ) >= 0.24 ? 0.285 : (walkZ <= 0.10 && walkZ >= -3.24 ? NORTH_WALK_Y : (walkZ < -3.24 ? 0.085 : 0.015)))
+    : 0.085;
+  // Distance-based toggle: disable the costly offscreen planar reflection pass when zoomed out or high above the street.
+  const above = Math.max(0, camera.position.y - reflY);
+  const viewDist = walkMode ? above : camera.position.distanceTo(controls.target);
+  const distFade = walkMode
+    ? 1
+    : (1 - THREE.MathUtils.smoothstep(viewDist, pace.wetDistFade0, pace.wetDistFade1)) *
+      (1 - THREE.MathUtils.smoothstep(above, pace.wetMaxAbove - 25, pace.wetMaxAbove));
+  const wetOn = reflFade * distFade;
+  if (wetOn <= 0.001) {
+    uWetReflOn.value = 0;
+    return;
+  }
   wetReflBuf.set(renderer.domElement.width || 1, renderer.domElement.height || 1);
   uWetRes.value.copy(wetReflBuf);
   // Rebuild the mirror on the frame the eye moves. A resting view can
@@ -41216,13 +41377,9 @@ function renderWetReflection() {
   const reflSkip = (drs.scale <= 0.50 || drs.avg > 0.028) ? 2 : ((drs.scale <= 0.625 || drs.avg > 0.020) ? 1 : 0);
   const moveN = ((!walkMode && high) ? Math.max(2, pace.reflMove) : pace.reflMove) + reflSkip;
   const restN = (high ? pace.reflRest + 4 : pace.reflMove) + reflSkip * 2;
-  // Align planar reflection height to the active pavement: 0.285 m inside alleys, 0.085 m on Tung Tau Tsuen Rd & aerial outer roads.
-  const reflY = walkMode
-    ? (pourTopAt(walkX, walkZ) >= 0.24 ? 0.285 : (walkZ <= 0.10 && walkZ >= -3.24 ? NORTH_WALK_Y : (walkZ < -3.24 ? 0.085 : 0.015)))
-    : 0.085;
   const samePlane = renderWetReflection.planeY != null && Math.abs(renderWetReflection.planeY - reflY) < 0.02;
   if (uWetReflOn.value > 0.001 && samePlane && ((resting && (renderWetReflection.n % restN) !== 0) || (!resting && moveN > 1 && (renderWetReflection.n % moveN) !== 0))) {
-    uWetReflOn.value = reflFade;
+    uWetReflOn.value = wetOn;
     return;
   }
   if (!updateWetReflCamera(Math.min(camera.far, high ? (pace.tier === 0 ? 220 : 420) : (pace.tier === 0 ? 140 : 190)), reflY, 0.04)) {
@@ -41357,7 +41514,7 @@ function renderWetReflection() {
     splash.visible = showSplash;
   }
   if (rendered) {
-    uWetReflOn.value = reflFade;
+    uWetReflOn.value = wetOn;
     renderWetReflection.planeY = reflY;
     renderWetReflection.anchor.copy(camera.position);
     renderWetReflection.quat.copy(camera.quaternion);
@@ -41399,8 +41556,7 @@ function roofMirrorY() {
   return hit;
 }
 function renderRoofReflection() {
-  // The sky fill covers a roof the mirror was not drawn for. The mirror itself
-  // stays on through the aerial view, and a slow machine redraws it less often.
+  // The sky fill covers roofs when the planar mirror is toggled off at far viewing distances.
   const reflFade = THREE.MathUtils.smoothstep(uWet.value, 0.03, 0.16);
   const atStreetLevel = (!roofStay && (walkMode || camera.position.y < 14));
   if (reflFade <= 0.001 || atStreetLevel || camera.position.y < 6 || camera.position.y > pace.roofHigh) {
@@ -41409,6 +41565,17 @@ function renderRoofReflection() {
   }
   const planeY = roofMirrorY();
   uRoofPlane.value = planeY;
+  const above = Math.max(0, camera.position.y - planeY);
+  const viewDist = walkMode ? above : camera.position.distanceTo(controls.target);
+  const distFade = walkMode
+    ? 1
+    : (1 - THREE.MathUtils.smoothstep(viewDist, pace.roofDistFade0, pace.roofDistFade1)) *
+      (1 - THREE.MathUtils.smoothstep(above, pace.roofMaxAbove - 25, pace.roofMaxAbove));
+  const roofOn = reflFade * distFade;
+  if (roofOn <= 0.001) {
+    uRoofReflOn.value = 0;
+    return;
+  }
   if (!renderRoofReflection.anchor) {
     renderRoofReflection.anchor = new THREE.Vector3();
     renderRoofReflection.quat = new THREE.Quaternion();
@@ -41426,7 +41593,7 @@ function renderRoofReflection() {
   const moveN = (walkMode ? pace.roofMove : Math.max(2, pace.roofMove)) + roofSkip;
   const samePlane = Math.abs(renderRoofReflection.plane - planeY) < 0.2;
   if (uRoofReflOn.value > 0.001 && samePlane && ((resting && (renderRoofReflection.n % restN) !== 0) || (!resting && moveN > 1 && (renderRoofReflection.n % moveN) !== 0))) {
-    uRoofReflOn.value = reflFade;
+    uRoofReflOn.value = roofOn;
     return;
   }
   if (!updateWetReflCamera(Math.min(camera.far, pace.tier === 0 ? 420 : 640), planeY, 0.45)) {
@@ -41447,7 +41614,6 @@ function renderRoofReflection() {
   renderRoofReflection.tex.multiply(wetReflCam.matrixWorldInverse);
   uRoofMatrix.value.copy(renderRoofReflection.tex);
   wetReflBuf.set(renderer.domElement.width || 1, renderer.domElement.height || 1);
-  const above = camera.position.y - planeY;
   const nearRoof = above < 80;
   const scale = nearRoof ? 0.72 : Math.max(pace.roofScale, 0.34);
   const roofMax = nearRoof ? Math.max(pace.roofMax, 560) : Math.max(pace.roofMax, 360);
@@ -41560,7 +41726,7 @@ function renderRoofReflection() {
     for (let wi = 0; wi < hiddenWalkers.length; wi++) hiddenWalkers[wi].visible = true;
   }
   if (rendered) {
-    uRoofReflOn.value = reflFade;
+    uRoofReflOn.value = roofOn;
     renderRoofReflection.plane = planeY;
     renderRoofReflection.anchor.copy(camera.position);
     renderRoofReflection.quat.copy(camera.quaternion);
@@ -41976,7 +42142,8 @@ function streetGradeReflect(kind) {
     "float sgGloss = 1.0 - clamp(roughnessFactor, 0.0, 1.0);",
     "float sgGleam = pow(sgFres, 1.55) * sgRain * (0.1 + 0.7 * sgNight) * (0.28 + 0.72 * sgGloss);",
     "gl_FragColor.rgb += vec3(0.8, 0.88, 0.94) * sgGleam * " + gleam + ";",
-    "if (sgRain > 0.02 && uWetReflOn > 0.01) {",
+    "float sgDistFade = 1.0 - smoothstep(60.0, 140.0, length(cameraPosition - vBodyWorld));",
+    "if (sgRain > 0.02 && uWetReflOn > 0.01 && sgDistFade > 0.01) {",
     "  vec4 sgMirror = uWetMatrix * vec4(vBodyWorld, 1.0);",
     "  if (sgMirror.w > 0.001) {",
     "    vec2 sgSuv = sgMirror.xy / sgMirror.w;",
@@ -41988,7 +42155,7 @@ function streetGradeReflect(kind) {
     "      vec3 sgWet = pow(max(uWetCol, vec3(0.001)), vec3(0.5));",
     "      sgRefl = mix(sgRefl, sgWet, 0.12 * sgNight);",
     "      float sgFace = smoothstep(0.04, 0.7, sgUp);",
-    "      float sgMix = sgRain * clamp(uWetReflOn, 0.0, 1.0) * (sgFres * " + fresW + " + sgFace * " + upW + ") * (0.42 + 0.58 * sgGloss) * sgIn;",
+    "      float sgMix = sgRain * clamp(uWetReflOn, 0.0, 1.0) * sgDistFade * (sgFres * " + fresW + " + sgFace * " + upW + ") * (0.42 + 0.58 * sgGloss) * sgIn;",
     "      gl_FragColor.rgb = mix(gl_FragColor.rgb, sgRefl, clamp(sgMix, 0.0, " + cap + "));",
     "    }",
     "  }",
@@ -42518,7 +42685,7 @@ function syncPace() {
   pace.reflMax = t === 0 ? 300 : t === 1 ? 400 : 480;
   pace.reflMove = t === 0 ? 2 : t === 1 ? 2 : 1;
   pace.reflRest = t === 0 ? 10 : t === 1 ? 8 : 5;
-  pace.roofHigh = 220;
+  pace.roofHigh = 155;
   pace.roofScale = t === 0 ? 0.18 : t === 1 ? 0.26 : 0.34;
   pace.roofMax = t === 0 ? 240 : t === 1 ? 340 : 420;
   pace.roofMove = t === 0 ? 3 : t === 1 ? 2 : 1;
