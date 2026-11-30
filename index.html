@@ -2342,18 +2342,19 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8b9094);
 scene.fog = new THREE.Fog(0x8b9094, 280, 900);
 
-const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.4, 8000);
-camera.position.set(160, 78, -110);
+const ISO_AIR_FOV = 28;
+const camera = new THREE.PerspectiveCamera(ISO_AIR_FOV, innerWidth / innerHeight, 0.4, 8000);
+camera.position.set(336, 221, -159);
 // Roof tanks and aerials live on layer 2 so a roof puddle can draw them
 // without also drawing the rooms the mirrored eye is sitting inside.
 camera.layers.enable(2);
 
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
-controls.target.set(104, 1, 46);
+controls.target.set(119, 3, 58);
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.49;
 controls.minDistance = 8;
-controls.maxDistance = 520;
+controls.maxDistance = 1600;
 // Pavement tops out near 0.3. A pan can carry the eye under that slab.
 // The lens stays above it, and the point it looks at comes with it.
 const CAM_FLOOR = 0.45;
@@ -18536,37 +18537,80 @@ const views = {
 // Still on the opening aerial. An orbit or a zoom leaves it, so a resize
 // does not pull the eye back.
 let airHeld = true;
-function landscapeAir() {
-  const pos = views.air.pos, tgt = views.air.tgt;
+// True 45 deg azimuth / 35.264 deg elevation telephoto isometric fit (~90% of viewport)
+// over the full 210x120x35 m Walled City bounding box on both landscape and portrait screens.
+function isoAir() {
   const aspect = camera.aspect > 0 ? camera.aspect : innerWidth / Math.max(1, innerHeight);
-  const wide = 1900 / 871;
-  const pull = Math.max(1, wide / aspect);
+  const fill = 0.90;
+  const azim = Math.PI * 0.25;
+  const elev = Math.atan(1 / Math.SQRT2);
+  const ce = Math.cos(elev), se = Math.sin(elev);
+  const dx = ce * Math.sin(azim), dy = se, dz = -ce * Math.cos(azim);
+  const fx = -dx, fy = -dy, fz = -dz;
+  const rl = Math.hypot(-fz, fx);
+  const rx = -fz / rl, ry = 0, rz = fx / rl;
+  const ux = ry * fz - rz * fy;
+  const uy = rz * fx - rx * fz;
+  const uz = rx * fy - ry * fx;
+  const xs = [-2, SITE_W + 2], ys = [0, ROOF_H + 3], zs = [-2, SITE_D + 2];
+  const corners = [];
+  for (let i = 0; i < 2; i++) {
+    for (let j = 0; j < 2; j++) {
+      for (let k = 0; k < 2; k++) corners.push([xs[i], ys[j], zs[k]]);
+    }
+  }
+  const tanV = Math.tan(ISO_AIR_FOV * Math.PI / 360);
+  const tanH = tanV * aspect;
+  let tx = SITE_W * 0.5, ty = (ROOF_H + 3) * 0.5, tz = SITE_D * 0.5;
+  let dist = 380;
+  for (let pass = 0; pass < 4; pass++) {
+    let lo = 120, hi = 2200;
+    for (let it = 0; it < 26; it++) {
+      const mid = (lo + hi) * 0.5;
+      const px = tx + dx * mid, py = ty + dy * mid, pz = tz + dz * mid;
+      let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+      for (let c = 0; c < corners.length; c++) {
+        const vx = corners[c][0] - px, vy = corners[c][1] - py, vz = corners[c][2] - pz;
+        const cz = vx * fx + vy * fy + vz * fz;
+        const nx = (vx * rx + vy * ry + vz * rz) / (cz * tanH);
+        const ny = (vx * ux + vy * uy + vz * uz) / (cz * tanV);
+        if (nx < minX) minX = nx;
+        if (nx > maxX) maxX = nx;
+        if (ny < minY) minY = ny;
+        if (ny > maxY) maxY = ny;
+      }
+      if (Math.max((maxX - minX) * 0.5, (maxY - minY) * 0.5) > fill) lo = mid;
+      else hi = mid;
+    }
+    dist = hi;
+    const px = tx + dx * dist, py = ty + dy * dist, pz = tz + dz * dist;
+    let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (let c = 0; c < corners.length; c++) {
+      const vx = corners[c][0] - px, vy = corners[c][1] - py, vz = corners[c][2] - pz;
+      const cz = vx * fx + vy * fy + vz * fz;
+      const nx = (vx * rx + vy * ry + vz * rz) / (cz * tanH);
+      const ny = (vx * ux + vy * uy + vz * uz) / (cz * tanV);
+      if (nx < minX) minX = nx;
+      if (nx > maxX) maxX = nx;
+      if (ny < minY) minY = ny;
+      if (ny > maxY) maxY = ny;
+    }
+    const offR = 0.5 * (minX + maxX) * dist * tanH;
+    const offU = 0.5 * (minY + maxY) * dist * tanV;
+    tx += rx * offR + ux * offU;
+    ty += ry * offR + uy * offU;
+    tz += rz * offR + uz * offU;
+  }
   return {
-    pos: [
-      tgt[0] + (pos[0] - tgt[0]) * pull,
-      tgt[1] + (pos[1] - tgt[1]) * pull,
-      tgt[2] + (pos[2] - tgt[2]) * pull
-    ],
-    tgt: tgt
+    pos: [tx + dx * dist, ty + dy * dist, tz + dz * dist],
+    tgt: [tx, ty, tz],
+    fov: ISO_AIR_FOV,
+    dist: dist
   };
 }
-function portraitAir() {
-  const pos = views.airPhone.pos, tgt = views.airPhone.tgt;
-  const aspect = camera.aspect > 0 ? camera.aspect : innerWidth / Math.max(1, innerHeight);
-  const sheet = 605 / 859;
-  const pull = Math.max(1, sheet / aspect);
-  return {
-    pos: [
-      tgt[0] + (pos[0] - tgt[0]) * pull,
-      tgt[1] + (pos[1] - tgt[1]) * pull,
-      tgt[2] + (pos[2] - tgt[2]) * pull
-    ],
-    tgt: tgt
-  };
-}
-function viewDefault() {
-  return portraitSheet() ? portraitAir() : landscapeAir();
-}
+function landscapeAir() { return isoAir(); }
+function portraitAir() { return isoAir(); }
+function viewDefault() { return isoAir(); }
 function go(name) {
   if (deliveryOn) return;
   const v = name === "air" ? viewDefault() : views[name];
@@ -18575,6 +18619,13 @@ function go(name) {
   airHeld = true;
   activeZone = null;
   activePick = null;
+  if (v.fov != null && Math.abs(camera.fov - v.fov) > 0.05) {
+    camera.fov = v.fov;
+    camera.updateProjectionMatrix();
+  }
+  if (v.dist != null && controls.maxDistance < v.dist + 200) {
+    controls.maxDistance = v.dist + 200;
+  }
   aim(v.pos, v.tgt);
   document.querySelectorAll("[data-zone]").forEach(b => b.classList.remove("on"));
   document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === name));
@@ -19009,6 +19060,13 @@ function fit() {
   } else if (crossed && !walkMode && !activeZone) go("air");
   else if (!walkMode && !activeZone && airHeld && !viewGlide) {
     const v = viewDefault();
+    if (v.fov != null && Math.abs(camera.fov - v.fov) > 0.05) {
+      camera.fov = v.fov;
+      camera.updateProjectionMatrix();
+    }
+    if (v.dist != null && controls.maxDistance < v.dist + 200) {
+      controls.maxDistance = v.dist + 200;
+    }
     aim(v.pos, v.tgt);
   }
   fitCard();
@@ -30716,6 +30774,14 @@ function applyFogReach() {
       near = near + (Math.min(near, 42) - near) * eye;
       far = far + (Math.min(far, 115) - far) * eye;
       clip = 8000 + (150 - 8000) * eye;
+    }
+  } else {
+    // Telephoto isometric aerial camera sits further back; scale aerial fog with distance so clarity matches the 42 deg view.
+    const airDist = camera.position.distanceTo(controls.target);
+    if (airDist > 225) {
+      const airScale = airDist / 225;
+      near *= airScale;
+      far *= airScale;
     }
   }
   scene.fog.near = near;
