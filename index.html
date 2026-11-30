@@ -1769,6 +1769,14 @@
     background: rgba(16, 14, 12, 0.02);
   }
   #crt.glass-kick { --scan: 0.151; }
+  /* Lighten full-screen CRT compositor overhead on mobile handsets. */
+  body.handset #crt {
+    background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.24) 100%);
+  }
+  body.handset #crt::after {
+    border: 1px solid rgba(196, 206, 184, 0.18);
+    box-shadow: 0 0 0 12px #100e0c;
+  }
 </style>
 </head>
 <body>
@@ -2111,6 +2119,7 @@ function handsetNow() {
   return touch && shortSide > 0 && shortSide <= 900;
 }
 const handset = handsetNow();
+if (handset && document.body) document.body.classList.add("handset");
 const glOpts = {
   canvas: document.getElementById("c"),
   antialias: false,
@@ -2131,25 +2140,23 @@ function glProfile() {
     const dbg = gl.getExtension("WEBGL_debug_renderer_info");
     name = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "") : "";
   } catch (e) {}
-  // 0 software, 1 integrated, 2 a discrete card. Frame time can step down later.
-  // A phone stays on the tier its GPU already earned. The picture settings
-  // (shadow size, drop count, mirrors) are not lowered just because it is a phone.
+  // 0 software, 1 integrated / mobile (including iOS Apple GPU), 2 desktop discrete.
   let tier = 2;
   if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name)) tier = 0;
-  else if (/mali|adreno|powervr|videocore/i.test(name) || (/intel/i.test(name) && !/arc/i.test(name))) tier = 1;
+  else if (handset || /mali|adreno|powervr|videocore|apple gpu/i.test(name) || (/intel/i.test(name) && !/arc/i.test(name))) tier = 1;
   return { name: name, tier: tier };
 }
 const glInfo = glProfile();
 let tier = glInfo.tier;
 // The drawing buffer tracks the screen, then gives way when the frames do.
 // drs.scale is a fraction of the device pixel ratio. Capped at 0.75
-// (75% of native) for performance. Floor is 0.35.
+// (75% of native) for performance, and 1.5x max DPR on mobile handsets.
 function screenRatio() {
   const native = window.devicePixelRatio || 1;
   const base = native > 0 ? native : 1;
   const scale = drs.scale > 0 ? drs.scale : 1;
-  // Cap at 75% of native device resolution.
-  return Math.max(0.35, base * Math.min(0.75, scale));
+  const raw = Math.max(0.35, base * Math.min(0.75, scale));
+  return handset ? Math.min(1.5, raw) : raw;
 }
 function fitBuffer(cssW, cssH) {
   if (cssW != null && cssH != null) {
@@ -2159,7 +2166,8 @@ function fitBuffer(cssW, cssH) {
   if (drs.scale > drs.ceiling) drs.scale = drs.ceiling;
   if (drs.scale < drs.floor) drs.scale = drs.floor;
   const native = window.devicePixelRatio || 1;
-  const cap = native > 0 ? native : 1;
+  const baseCap = native > 0 ? native : 1;
+  const cap = handset ? Math.min(1.5, baseCap) : baseCap;
   let ratio = Math.round(screenRatio() * 8) / 8;
   if (ratio > cap) ratio = cap;
   const prevW = renderer.domElement.width;
@@ -2253,7 +2261,7 @@ const drs = {
 };
 fitBuffer(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = handset ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 let shadowWarm = 2;
 renderer.localClippingEnabled = true;
@@ -38424,22 +38432,32 @@ const stickEl = document.getElementById("walk-stick");
 const stickKnob = stickEl.querySelector("i");
 const stickVec = { x: 0, y: 0 };
 let stickPointer = null;
+let stickRect = null;
+function readStickRect() {
+  const r = stickEl.getBoundingClientRect();
+  if (r && r.width > 1) {
+    stickRect = { left: r.left, top: r.top, width: r.width, height: r.height };
+  }
+  return stickRect;
+}
 function placeStick(x, y) {
   const len = Math.hypot(x, y);
   if (len > 1) { x /= len; y /= len; }
   stickVec.x = x;
   stickVec.y = y;
-  const box = stickEl.getBoundingClientRect();
-  const travel = Math.max(16, box.width * 0.28);
+  const box = stickRect || readStickRect();
+  const travel = Math.max(16, (box ? box.width : 96) * 0.28);
   stickKnob.style.transform = "translate(calc(-50% + " + (x * travel) + "px), calc(-50% + " + (y * travel) + "px))";
   stickEl.classList.toggle("on", len > 0.12);
 }
 function releaseStick() {
   stickPointer = null;
   placeStick(0, 0);
+  stickRect = null;
 }
 function stickFromEvent(ev) {
-  const box = stickEl.getBoundingClientRect();
+  const box = stickRect || readStickRect();
+  if (!box || !(box.width > 1)) return;
   const radius = box.width * 0.36;
   placeStick((ev.clientX - (box.left + box.width / 2)) / radius, (ev.clientY - (box.top + box.height / 2)) / radius);
 }
@@ -38449,6 +38467,7 @@ stickEl.addEventListener("pointerdown", (ev) => {
   ev.stopPropagation();
   stickPointer = ev.pointerId;
   stickEl.setPointerCapture(ev.pointerId);
+  readStickRect();
   stickFromEvent(ev);
 });
 stickEl.addEventListener("pointermove", (ev) => {
@@ -38463,6 +38482,7 @@ function stickUp(ev) {
 stickEl.addEventListener("pointerup", stickUp);
 stickEl.addEventListener("pointercancel", stickUp);
 addEventListener("blur", releaseStick);
+addEventListener("resize", () => { stickRect = null; });
 
 // The Kai Fong sheet is a rectangle, so the city matrix does not lean.
 // The counter-shear stays in place and is a no-op while SHEAR is 0.
