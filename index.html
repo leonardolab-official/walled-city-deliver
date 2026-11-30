@@ -15614,7 +15614,7 @@ const ROAD_STREET = (function () {
     );
   }
   lines.push(
-    "vec3 poolCol = vec3(1.0, 0.97, 0.90) * streetPool * uStreetOn * roadUp * 0.62;",
+    "vec3 poolCol = vec3(1.0, 0.78, 0.46) * streetPool * uStreetOn * roadUp * 0.68;",
     "gl_FragColor.rgb += poolCol / (1.0 + poolCol * 0.7);"
   );
   return lines.join("\n");
@@ -19802,34 +19802,110 @@ function mountFitting(x, y, z) {
   lampBulbs.push(bulb);
 });
 // Keep fittingWalls until eave drips seat against real wall faces below.
-// Tung Tau Tsuen Road only. A slim galvanised pole on the north pavement, a
-// short arm, and a white head just past the kerb. On at night and in the rain.
-// Not a surveyed lamp map, and not repeated along the south edge.
+// Tung Tau Tsuen Road only. 1980s Hong Kong galvanised stepped column on the
+// north kerb (z = -2.55), angled outreach bracket, and side-entry sodium lantern
+// projecting over the near carriageway lane. On at night and in the rain.
 const streetLamps = { bulbMat: null, count: 0 };
 (function addCarriageLamps() {
   const posts = [];
-  for (let x = -16; x <= 236; x += 36) posts.push({ x: x, z: -1.7, aim: -1 });
-  // The head stops about a metre into the carriageway. The old arm reached
-  // the middle of the road.
-  const REACH = 2.7;
-  const POLE_H = 7.6;
-  const TOP = 0.1 + POLE_H;
-  const poleGeo = new THREE.CylinderGeometry(0.042, 0.068, POLE_H, 7);
-  const armGeo = new THREE.BoxGeometry(0.055, 0.042, REACH);
-  const headGeo = new THREE.BoxGeometry(0.2, 0.1, 0.48);
-  const bulbGeo = new THREE.BoxGeometry(0.12, 0.03, 0.3);
-  const haloGeo = new THREE.BoxGeometry(0.32, 0.1, 0.62);
-  const metal = new THREE.MeshStandardMaterial({ color: 0xb7bcc0, roughness: 0.4, metalness: 0.64 });
-  const housing = new THREE.MeshStandardMaterial({ color: 0x8e9499, roughness: 0.46, metalness: 0.52 });
-  const bulbMat = new THREE.MeshBasicMaterial({ color: 0x141618 });
+  for (let x = -16; x <= 236; x += 36) posts.push({ x: x, z: -2.55, aim: -1 });
+  const REACH = 2.05;
+  const POLE_H = 7.45;
+  const ARM_RISE = 0.52;
+  const HEAD_Y = POLE_H + ARM_RISE;
+
+  // Build merged galvanised column + stepped base + inspection door + angled outreach bracket (1 draw call).
+  const colParts = [];
+  const basePlinth = new THREE.CylinderGeometry(0.105, 0.118, 0.18, 8);
+  basePlinth.translate(0, 0.09, 0);
+  colParts.push(basePlinth);
+  const lowerShaft = new THREE.CylinderGeometry(0.088, 0.102, 1.25, 8);
+  lowerShaft.translate(0, 0.18 + 0.625, 0);
+  colParts.push(lowerShaft);
+  const doorPlate = new THREE.BoxGeometry(0.082, 0.44, 0.03);
+  doorPlate.translate(0, 0.78, 0.092);
+  colParts.push(doorPlate);
+  const collar = new THREE.CylinderGeometry(0.068, 0.092, 0.12, 8);
+  collar.translate(0, 1.49, 0);
+  colParts.push(collar);
+  const upperShaftH = POLE_H - 1.55;
+  const upperShaft = new THREE.CylinderGeometry(0.044, 0.066, upperShaftH, 8);
+  upperShaft.translate(0, 1.55 + upperShaftH * 0.5, 0);
+  colParts.push(upperShaft);
+  const topCap = new THREE.CylinderGeometry(0.052, 0.048, 0.08, 8);
+  topCap.translate(0, POLE_H + 0.02, 0);
+  colParts.push(topCap);
+  // Two-segment curved outreach bracket reaching toward -Z (carriageway)
+  const arm1Len = Math.hypot(REACH * 0.56, ARM_RISE * 0.78);
+  const arm1 = new THREE.CylinderGeometry(0.028, 0.034, arm1Len, 7);
+  arm1.rotateX(Math.PI * 0.5 - Math.atan2(ARM_RISE * 0.78, REACH * 0.56));
+  arm1.translate(0, POLE_H - 0.04 + ARM_RISE * 0.39, -REACH * 0.28);
+  colParts.push(arm1);
+  const arm2Len = Math.hypot(REACH * 0.48, ARM_RISE * 0.22);
+  const arm2 = new THREE.CylinderGeometry(0.025, 0.028, arm2Len, 7);
+  arm2.rotateX(Math.PI * 0.5 - Math.atan2(ARM_RISE * 0.22, REACH * 0.48));
+  arm2.translate(0, POLE_H - 0.04 + ARM_RISE * 0.89, -REACH * 0.76);
+  colParts.push(arm2);
+  // Diagonal stay brace under bracket root
+  const brace = new THREE.CylinderGeometry(0.015, 0.015, 0.76, 6);
+  brace.rotateX(Math.PI * 0.26);
+  brace.translate(0, POLE_H - 0.22, -0.32);
+  colParts.push(brace);
+  const columnGeo = mergeGeos(colParts);
+
+  // Side-entry 1980s HK lantern hood + spigot sleeve joined directly onto the arm tip (zero gap).
+  const headParts = [];
+  const spigot = new THREE.CylinderGeometry(0.036, 0.038, 0.16, 7);
+  spigot.rotateX(Math.PI * 0.5);
+  spigot.translate(0, 0.0, 0.24);
+  headParts.push(spigot);
+  const hoodBack = new THREE.BoxGeometry(0.21, 0.095, 0.32);
+  hoodBack.translate(0, 0.02, 0.04);
+  headParts.push(hoodBack);
+  const hoodNose = new THREE.BoxGeometry(0.24, 0.08, 0.26);
+  hoodNose.translate(0, 0.012, -0.18);
+  headParts.push(hoodNose);
+  const hoodCrown = new THREE.BoxGeometry(0.18, 0.04, 0.46);
+  hoodCrown.translate(0, 0.068, -0.06);
+  headParts.push(hoodCrown);
+  const headGeo = mergeGeos(headParts);
+
+  // Curved translucent acrylic diffuser bowl seated flush under the lantern hood.
+  const bulbGeo = new THREE.SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, Math.PI * 0.48, Math.PI * 0.52);
+  bulbGeo.scale(0.92, 0.62, 1.95);
+  bulbGeo.translate(0, -0.028, -0.12);
+
+  // Soft radial-gradient crossed-plane halo (no boxy edges).
+  const haloCanvas = document.createElement("canvas");
+  haloCanvas.width = 64;
+  haloCanvas.height = 64;
+  const hg = haloCanvas.getContext("2d");
+  const grad = hg.createRadialGradient(32, 32, 2, 32, 32, 30);
+  grad.addColorStop(0.0, "rgba(255, 226, 170, 0.95)");
+  grad.addColorStop(0.35, "rgba(255, 188, 104, 0.42)");
+  grad.addColorStop(1.0, "rgba(255, 160, 72, 0.0)");
+  hg.fillStyle = grad;
+  hg.fillRect(0, 0, 64, 64);
+  const haloTex = new THREE.CanvasTexture(haloCanvas);
+  haloTex.encoding = THREE.sRGBEncoding;
+  const hPlane1 = new THREE.PlaneGeometry(1.15, 0.85);
+  const hPlane2 = new THREE.PlaneGeometry(1.15, 0.85);
+  hPlane2.rotateY(Math.PI * 0.5);
+  const haloGeo = mergeGeos([hPlane1, hPlane2]);
+
+  const metal = new THREE.MeshStandardMaterial({ color: 0xaab0b4, roughness: 0.48, metalness: 0.58 });
+  attachWetFilm(metal);
+  const housing = new THREE.MeshStandardMaterial({ color: 0x7e858a, roughness: 0.52, metalness: 0.46 });
+  attachWetFilm(housing);
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0x161412 });
   const haloMat = new THREE.MeshBasicMaterial({
-    color: 0xfff4e4, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending
+    map: haloTex, color: 0xffd28a, transparent: true, opacity: 0,
+    depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
   });
   streetLamps.bulbMat = bulbMat;
   streetLamps.haloMat = haloMat;
   const count = posts.length;
-  const pole = new THREE.InstancedMesh(poleGeo, metal, count);
-  const arm = new THREE.InstancedMesh(armGeo, metal, count);
+  const column = new THREE.InstancedMesh(columnGeo, metal, count);
   const head = new THREE.InstancedMesh(headGeo, housing, count);
   const bulb = new THREE.InstancedMesh(bulbGeo, bulbMat, count);
   const halo = new THREE.InstancedMesh(haloGeo, haloMat, count);
@@ -19837,41 +19913,40 @@ const streetLamps = { bulbMat: null, count: 0 };
   posts.forEach((post, n) => {
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(1, 1, 1);
-    dummy.position.set(post.x, 0.1 + POLE_H * 0.5, post.z);
+    dummy.position.set(post.x, 0, post.z);
     dummy.updateMatrix();
-    pole.setMatrixAt(n, dummy.matrix);
-    dummy.position.set(post.x, TOP - 0.06, post.z + post.aim * REACH * 0.5);
-    dummy.updateMatrix();
-    arm.setMatrixAt(n, dummy.matrix);
+    column.setMatrixAt(n, dummy.matrix);
+
     const hz = post.z + post.aim * REACH;
-    dummy.rotation.x = post.aim * 0.42;
-    dummy.position.set(post.x, TOP - 0.22, hz);
+    dummy.rotation.set(post.aim * 0.14, 0, 0);
+    dummy.position.set(post.x, HEAD_Y - 0.02, hz - 0.14);
     dummy.updateMatrix();
     head.setMatrixAt(n, dummy.matrix);
-    dummy.position.set(post.x, TOP - 0.34, hz + post.aim * 0.05);
-    dummy.updateMatrix();
     bulb.setMatrixAt(n, dummy.matrix);
-    dummy.position.set(post.x, TOP - 0.46, hz + post.aim * 0.06);
+
+    dummy.rotation.set(0, 0, 0);
+    dummy.position.set(post.x, HEAD_Y - 0.12, hz - 0.24);
     dummy.updateMatrix();
     halo.setMatrixAt(n, dummy.matrix);
-    dummy.rotation.set(0, 0, 0);
-    const light = new THREE.PointLight(0xfff6ee, 0, 22, 2);
-    light.position.set(post.x, TOP - 0.5, hz);
+
+    const lx = post.x;
+    const ly = HEAD_Y - 0.28;
+    const lz = hz - 0.24;
     if (n < roadCast.streetPos.value.length) {
-      roadCast.streetPos.value[n].set(
-        light.position.x + SHEAR_K * light.position.z,
-        light.position.y,
-        light.position.z
-      );
+      roadCast.streetPos.value[n].set(lx + SHEAR_K * lz, ly, lz);
     }
-    light.userData.gain = 4.2;
-    light.userData.reach = 18;
-    light.userData.reachGrow = 6;
-    light.userData.nightOnly = 1;
-    vfx.add(light);
-    lamps.push(light);
+    if (tier > 0) {
+      const light = new THREE.PointLight(0xffc982, 0, 22, 2);
+      light.position.set(lx, ly, lz);
+      light.userData.gain = 4.0;
+      light.userData.reach = 18;
+      light.userData.reachGrow = 6;
+      light.userData.nightOnly = 1;
+      vfx.add(light);
+      lamps.push(light);
+    }
   });
-  streetLamps.meshes = [pole, arm, head, bulb, halo];
+  streetLamps.meshes = [column, head, bulb, halo];
   streetLamps.meshes.forEach(mesh => {
     mesh.frustumCulled = false;
     mesh.castShadow = false;
@@ -38344,7 +38419,7 @@ bakeWalk();
 if (streetLamps.posts) {
   streetLamps.posts.forEach(p => {
     const wx = p.x + SHEAR_K * p.z;
-    walkSolids.push({ wx: wx - 0.07, wx2: wx + 0.07, z: p.z - 0.07, z2: p.z + 0.07, wcx: wx, cz: p.z, r: 0.07 });
+    walkSolids.push({ wx: wx - 0.11, wx2: wx + 0.11, z: p.z - 0.11, z2: p.z + 0.11, wcx: wx, cz: p.z, r: 0.11 });
   });
 }
 city.children.forEach(obj => {
@@ -42449,11 +42524,10 @@ function flushFigure(fig) {
   if (streetLamps.bulbMat) {
     const on = Math.max(darkness, wxNow.rain * 0.85, wxNow.market * 0.45);
     uStreetOn.value = on;
-    // White, like the carriageway lamp in the street photograph. Past 1 the
-    // bulb becomes a flat disk in the wet mirror.
-    const hot = on * (0.9 + wxNow.rain * 0.08);
-    streetLamps.bulbMat.color.setRGB(0.08 + hot * 0.92, 0.08 + hot * 0.9, 0.07 + hot * 0.84);
-    if (streetLamps.haloMat) streetLamps.haloMat.opacity = Math.min(0.42, on * (0.28 + wxNow.rain * 0.08));
+    // Warm 1980s HK high-pressure sodium glow on Tung Tau Tsuen Road.
+    const hot = on * (0.92 + wxNow.rain * 0.08);
+    streetLamps.bulbMat.color.setRGB(0.09 + hot * 0.91, 0.08 + hot * 0.76, 0.07 + hot * 0.49);
+    if (streetLamps.haloMat) streetLamps.haloMat.opacity = Math.min(0.62, on * (0.44 + wxNow.rain * 0.14));
   } else uStreetOn.value = 0;
   // Dynamic local light gathering runs after walk/camera update below.
   stepSky.lamp = lamps[0] ? lamps[0].intensity : 0;
