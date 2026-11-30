@@ -471,7 +471,7 @@
     pointer-events: none;
     font-size: 11px;
   }
-  #run-fx:empty { display: none; }
+  #run-fx:empty, #run-fx[hidden] { display: none !important; }
   body:has(#boot) #run-fx { display: none; }
   #run-fx .run-pop { align-items: flex-start; text-align: left; animation-name: run-pop-cash; }
   #run-fx .run-pop em { font-size: 1em; letter-spacing: 0.12em; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92); }
@@ -490,7 +490,7 @@
     pointer-events: none;
     font-size: 11px;
   }
-  #run-cash:empty { display: none; }
+  #run-cash:empty, #run-cash[hidden] { display: none !important; }
   body:has(#boot) #run-cash { display: none; }
   #run-cash .run-pop { align-items: flex-end; text-align: right; animation-name: run-pop-cash; }
   #run-cash .run-pop em { font-size: 1em; letter-spacing: 0.12em; }
@@ -18990,6 +18990,13 @@ document.getElementById("toggle-settings").onclick = () => {
 document.getElementById("settings-scrim").onclick = () => setSettings(false);
 document.getElementById("settings-back").onclick = () => setSettings(false);
 document.getElementById("close-card").onclick = () => closeCard();
+document.addEventListener("click", function (e) {
+  const el = e.target && e.target.closest ? e.target.closest("#tools button, #settings-panel button, #settings-panel .switch, #legend-layer button, #card .close, #run-sheet button") : null;
+  if (!el || el.disabled) return;
+  if (el.classList.contains("switch") && el.querySelector("#rain-snd")) return;
+  const isBack = el.id === "settings-back" || el.id === "close-card" || el.id === "run-sheet-menu";
+  playRunSfx("ui", isBack ? "back" : "tap");
+});
 const I18N = {
   zh: {
     title: "九龍城寨",
@@ -24638,6 +24645,49 @@ function createKowloonGoodsBicycle(cargoType = 'kerosene_tins') {
 // ============================================================================
 // 5. DYNAMIC 1-TO-5 CARRY STACK MANAGER
 // ============================================================================
+const carryPropPool = Object.create(null);
+const carryPivotPool = [];
+function acquireCarryProp(type) {
+    const bucket = carryPropPool[type];
+    if (bucket && bucket.length) {
+        const p = bucket.pop();
+        p.visible = true;
+        p.position.set(0, 0, 0);
+        p.rotation.set(0, 0, 0);
+        return p;
+    }
+    const prop = createHeavyCarryCargoProp(type);
+    prop.userData._carryType = type;
+    return prop;
+}
+function releaseCarryTier(tierPivot) {
+    if (!tierPivot) return;
+    while (tierPivot.children.length > 0) {
+        const prop = tierPivot.children[tierPivot.children.length - 1];
+        tierPivot.remove(prop);
+        const type = prop.userData && prop.userData._carryType;
+        if (type) {
+            const bucket = carryPropPool[type] || (carryPropPool[type] = []);
+            if (bucket.length < 5) {
+                prop.visible = false;
+                bucket.push(prop);
+                continue;
+            }
+        }
+        prop.traverse(obj => {
+            if (obj.isMesh && obj.geometry && obj.geometry !== unitBoxGeo && !(obj.geometry.userData && obj.geometry.userData.voxelSharedGeo)) {
+                obj.geometry.dispose();
+            }
+        });
+    }
+    if (tierPivot.parent) tierPivot.parent.remove(tierPivot);
+    if (carryPivotPool.length < 8) {
+        tierPivot.position.set(0, 0, 0);
+        tierPivot.rotation.set(0, 0, 0);
+        carryPivotPool.push(tierPivot);
+    }
+}
+
 class CarryStackManager {
     constructor(holderGroup, defaultCargoType = 'market_crate') {
         this.holder = holderGroup;
@@ -24649,26 +24699,20 @@ class CarryStackManager {
 
     rebuild(slotTypes) {
         while (this.holder.children.length > 0) {
-            const ch = this.holder.children[0];
-            ch.traverse(obj => {
-                if (obj.isMesh && obj.geometry && obj.geometry !== unitBoxGeo && !(obj.geometry.userData && obj.geometry.userData.voxelSharedGeo)) {
-                    obj.geometry.dispose();
-                }
-            });
-            this.holder.remove(ch);
+            releaseCarryTier(this.holder.children[0]);
         }
         this.tiers = [];
         let curY = 0;
         slotTypes.forEach((rawType, idx) => {
             const resolvedType = rawType === 'auto' ? this.defaultCargoType : rawType;
-            const tierPivot = new THREE.Group();
-            const prop = createHeavyCarryCargoProp(resolvedType);
+            const tierPivot = carryPivotPool.pop() || new THREE.Group();
+            const prop = acquireCarryProp(resolvedType);
             // Authentic slightly imperfect hand-stacked offsets for higher tiers
             const ox = idx === 0 ? 0 : Math.sin(idx * 2.7) * 0.016;
             const oz = idx === 0 ? 0 : Math.cos(idx * 1.9) * 0.012;
             const oyRot = idx === 0 ? 0 : Math.sin(idx * 3.1) * 0.06;
             tierPivot.position.set(ox, curY, oz);
-            tierPivot.rotation.y = oyRot;
+            tierPivot.rotation.set(0, oyRot, 0);
             tierPivot.add(prop);
             this.holder.add(tierPivot);
             this.tiers.push({
@@ -26351,8 +26395,8 @@ function bakeTree(group) {
 }
 const citizenPool = Object.create(null);
 const citizenPoolOrder = [];
-const CITIZEN_POOL_MAX = 48;
-const CITIZEN_POOL_PER_ID = 4;
+const CITIZEN_POOL_MAX = 64;
+const CITIZEN_POOL_PER_ID = 6;
 function resetCitizenRig(fig, wear) {
   fig.visible = true;
   fig.position.set(0, 0, 0);
@@ -26393,10 +26437,11 @@ function resetCitizenRig(fig, wear) {
     pack.prevClip = null;
     pack.phaseOffset = Math.random() * Math.PI * 2;
     pack.blinkTimer = Math.random() * 3;
-    const rig = legacyRig(pack.cargoAnchor);
+    const rig = pack.rig || legacyRig(pack.cargoAnchor);
     rig.gait = (wear && wear.gait) || "walk";
     rig.prop = (wear && wear.prop) || null;
     rig.skirted = !!(wear && (wear.skirt || wear.hair === "bob" || wear.hair === "bun"));
+    if (rig.hip) rig.hip.position.set(0, 0, 0);
     pack.rig = rig;
     fig.userData = pack;
     updateCharacterAnimation(fig, "idle", 0, 1);
@@ -31018,6 +31063,8 @@ function ensureRainSound() {
   murmurGain.connect(cityGain);
   cityGain.connect(cityComp);
   cityComp.connect(mix);
+  rainSound.cityComp = cityComp;
+  rainSound.cityLinked = true;
   // Night is a different room. A low wash and a fluorescent hum, not the
   // daytime rumble turned down.
   const nightSrc = ctx.createBufferSource();
@@ -31045,6 +31092,7 @@ function ensureRainSound() {
   hum2.connect(humGain);
   humGain.connect(nightBus);
   nightBus.connect(mix);
+  rainSound.nightLinked = true;
   rainSound.nightBus = nightBus;
   rainSound.nightSrc = nightSrc;
   rainSound.hum = hum;
@@ -31113,9 +31161,13 @@ function ensureRainSound() {
   }
   return true;
 }
+function ambientVoiceCap() {
+  return (handset || tier === 0) ? 18 : 24;
+}
 function dropRain() {
   const ctx = rainSound.ctx;
   if (!ctx || ctx.state !== "running") return;
+  if ((rainSound.voices || 0) >= ambientVoiceCap()) return;
   const t = ctx.currentTime;
   const src = ctx.createBufferSource();
   src.buffer = rainSound.dropBuf;
@@ -31134,11 +31186,7 @@ function dropRain() {
   g.connect(rainSound.master);
   src.start(t);
   src.stop(t + 0.12);
-  src.onended = function () {
-    src.disconnect();
-    bp.disconnect();
-    g.disconnect();
-  };
+  src.onended = cityDone([src, bp, g]);
 }
 function cityPan(ctx, node, where) {
   if (!ctx.createStereoPanner) {
@@ -31152,7 +31200,13 @@ function cityPan(ctx, node, where) {
   return pan;
 }
 function cityDone(nodes) {
+  rainSound.voices = (rainSound.voices || 0) + 1;
+  let done = false;
   return function () {
+    if (!done) {
+      done = true;
+      rainSound.voices = Math.max(0, (rainSound.voices || 1) - 1);
+    }
     for (let i = 0; i < nodes.length; i++) {
       try { nodes[i].disconnect(); } catch (err) {}
     }
@@ -31568,11 +31622,12 @@ function chaseFootstep(att, wet) {
   src.onended = cityDone([src, flt, g, pan].filter(Boolean));
 }
 function playRunSfx(kind, opt) {
-  if (audioPausedNow()) return;
+  const allowPaused = (kind === "ui" || kind === "shiftEnd" || kind === "shiftStart");
+  if (allowPaused ? (!rainSound.on || document.hidden) : audioPausedNow()) return;
   if (!rainSound.ctx) ensureRainSound();
   const ctx = rainSound.ctx;
   if (!ctx || ctx.state !== "running" || !rainSound.sfxGain) return;
-  const out = rainSound.sfxGain;
+  const out = (kind === "ui" || kind === "shiftEnd") ? ctx.destination : rainSound.sfxGain;
   const t = ctx.currentTime;
   function tone(type, f0, f1, delay, dur, peak, lpFreq) {
     const o = ctx.createOscillator();
@@ -31630,15 +31685,53 @@ function playRunSfx(kind, opt) {
     tone("sine", 1046.5, 1046.5, 0.165, 0.24, 0.18);
     tone("sine", 2093.0, 2093.0, 0.165, 0.18, 0.06);
   } else if (kind === "bump") {
+    const isObj = !!(opt && typeof opt === "object");
+    const mode = isObj ? opt.mode : opt;
+    const dropped = isObj ? !!opt.dropped : (opt === "break" || opt === "spill");
+    const isHit = isObj ? !!opt.hit : (opt === "hit");
+    const wetDrop = isObj ? !!opt.wet : (wxNow.rain > 0.15);
+    const onRoof = isObj ? !!opt.roof : !!roofStay;
+    // Initial shoulder/body collision thud
     tone("sine", 148, 52, 0, 0.11, 0.24);
     noise(rainSound.dropBuf, "lowpass", 340, 140, 0.8, 0, 0.10, 0.22);
-    if (opt === "break") {
-      noise(rainSound.whiteBuf, "highpass", 2400, 1400, 1.0, 0.01, 0.18, 0.16);
-      tone("triangle", 1980, 1520, 0.01, 0.12, 0.10);
-      tone("sine", 2860, 2240, 0.025, 0.14, 0.08);
-    } else if (opt === "spill") {
-      noise(rainSound.whiteBuf, "bandpass", 1500, 420, 1.6, 0.015, 0.22, 0.17);
-      tone("sine", 340, 125, 0.02, 0.15, 0.12);
+    if (dropped) {
+      // Delayed ground impact (d0) + secondary box bounce/settle (d1)
+      const d0 = 0.135;
+      const d1 = 0.245;
+      tone("sine", onRoof ? 116 : 132, onRoof ? 42 : 48, d0, 0.10, 0.22);
+      noise(rainSound.dropBuf, "bandpass", onRoof ? 680 : 820, 290, 1.1, d0, 0.09, 0.19);
+      tone("triangle", 168, 78, d1, 0.065, 0.11, 560);
+      noise(rainSound.dropBuf, "bandpass", 960, 440, 1.3, d1, 0.06, 0.11);
+      if (wetDrop) {
+        // Puddle splash + rain spray on wet ground impact
+        noise(rainSound.dropBuf, "bandpass", 1480, 560, 1.1, d0 + 0.005, 0.14, 0.15);
+        noise(rainSound.whiteBuf, "highpass", 2500, 1300, 0.85, d0 + 0.01, 0.11, 0.075);
+      }
+      if (mode === "break") {
+        // Brief jolt clink on collision + full shatter on ground impact
+        tone("triangle", 2040, 1780, 0.015, 0.055, 0.06);
+        noise(rainSound.whiteBuf, "highpass", 2400, 1400, 1.0, d0 + 0.006, 0.19, 0.17);
+        tone("triangle", 1980, 1520, d0 + 0.006, 0.12, 0.11);
+        tone("sine", 2860, 2240, d0 + 0.02, 0.14, 0.085);
+        tone("sine", 3320, 2740, d1 + 0.01, 0.08, 0.045);
+      } else if (mode === "spill") {
+        // Initial jolt slosh + full wet splash on ground impact
+        noise(rainSound.whiteBuf, "bandpass", 1100, 520, 1.8, 0.015, 0.08, 0.07);
+        noise(rainSound.whiteBuf, "bandpass", 1500, 420, 1.6, d0 + 0.008, 0.22, 0.18);
+        tone("sine", 340, 125, d0 + 0.012, 0.16, 0.13);
+      }
+    } else if (isHit) {
+      // Soft-bump near-drop warning: ceramic/glass rattle for fragile, container slosh for spillable
+      if (mode === "break") {
+        tone("triangle", 1840, 1620, 0.025, 0.055, 0.075);
+        tone("sine", 2360, 1980, 0.08, 0.065, 0.06);
+        noise(rainSound.whiteBuf, "highpass", 2600, 1800, 1.2, 0.025, 0.055, 0.06);
+      } else if (mode === "spill") {
+        noise(rainSound.whiteBuf, "bandpass", 940, 380, 1.8, 0.025, 0.14, 0.11);
+        tone("sine", 280, 162, 0.03, 0.11, 0.08);
+      } else {
+        noise(rainSound.dropBuf, "bandpass", 920, 460, 1.4, 0.03, 0.065, 0.08);
+      }
     }
   } else if (kind === "fail") {
     tone("sawtooth", 311.1, 290, 0.00, 0.14, 0.11, 920);
@@ -31647,6 +31740,64 @@ function playRunSfx(kind, opt) {
     const late = !!opt;
     const f = late ? (Math.ceil(run.shift) % 2 === 0 ? 1560 : 1240) : 1080;
     tone(late ? "triangle" : "sine", f, f * 0.92, 0, late ? 0.045 : 0.032, late ? 0.13 : 0.075);
+  } else if (kind === "step") {
+    const surface = (opt && opt.surface) || "dry";
+    const fast = !!(opt && opt.fast);
+    const k = (fast ? 1.25 : 0.92) * (0.9 + Math.random() * 0.2);
+    if (surface === "plank") {
+      tone("triangle", 175 + Math.random() * 28, 108, 0, 0.075, 0.075 * k, 520);
+      noise(rainSound.dropBuf, "bandpass", 460 + Math.random() * 140, 280, 1.8, 0, 0.055, 0.07 * k);
+    } else if (surface === "wet") {
+      tone("sine", 105 + Math.random() * 18, 52, 0, 0.045, 0.05 * k);
+      noise(rainSound.dropBuf, "bandpass", 1250 + Math.random() * 480, 680, 1.1, 0, 0.068, 0.085 * k);
+      noise(rainSound.whiteBuf, "highpass", 2100 + Math.random() * 500, 1200, 0.8, 0.004, 0.05, 0.032 * k);
+    } else if (surface === "roof") {
+      tone("sine", 92 + Math.random() * 16, 46, 0, 0.05, 0.06 * k);
+      noise(rainSound.dropBuf, "bandpass", 700 + Math.random() * 220, 420, 1.2, 0, 0.052, 0.072 * k);
+      noise(rainSound.whiteBuf, "bandpass", 1900 + Math.random() * 450, 1100, 1.4, 0, 0.036, 0.025 * k);
+    } else {
+      tone("sine", 112 + Math.random() * 18, 56, 0, 0.042, 0.055 * k);
+      noise(rainSound.dropBuf, "lowpass", 360 + Math.random() * 120, 180, 0.9, 0, 0.048, 0.075 * k);
+    }
+  } else if (kind === "stair") {
+    const up = opt !== "down";
+    // Iron gate latch click + 3 quick concrete stair steps
+    tone("triangle", up ? 880 : 660, up ? 620 : 480, 0, 0.045, 0.075);
+    noise(rainSound.whiteBuf, "bandpass", 2100, 1200, 2.6, 0, 0.04, 0.055);
+    for (let i = 0; i < 3; i++) {
+      const d = 0.055 + i * 0.082;
+      const f = up ? (115 + i * 16) : (148 - i * 16);
+      tone("sine", f, f * 0.55, d, 0.05, 0.07);
+      noise(rainSound.dropBuf, "lowpass", 420 + i * 40, 200, 0.9, d, 0.048, 0.08);
+    }
+  } else if (kind === "plank") {
+    // Wooden rooftop plank creak + hollow settle
+    tone("sawtooth", 245 + Math.random() * 35, 165, 0, 0.14, 0.055, 620);
+    tone("triangle", 140, 92, 0.02, 0.09, 0.08, 420);
+    noise(rainSound.dropBuf, "bandpass", 520, 310, 2.0, 0, 0.075, 0.07);
+  } else if (kind === "shiftStart") {
+    tone("triangle", 587.33, 587.33, 0.00, 0.10, 0.10);
+    tone("triangle", 739.99, 739.99, 0.065, 0.11, 0.11);
+    tone("sine", 880.00, 880.00, 0.13, 0.22, 0.13);
+    tone("sine", 1760.0, 1760.0, 0.13, 0.16, 0.04);
+  } else if (kind === "shiftEnd") {
+    const good = (opt || 0) > 0;
+    if (good) {
+      tone("triangle", 659.25, 659.25, 0.00, 0.14, 0.12);
+      tone("sine", 987.77, 987.77, 0.09, 0.28, 0.14);
+      tone("sine", 1975.5, 1975.5, 0.09, 0.22, 0.05);
+      tone("sine", 2637.0, 2637.0, 0.11, 0.18, 0.035);
+    } else {
+      tone("triangle", 587.33, 554.37, 0.00, 0.16, 0.10, 1200);
+      tone("triangle", 440.00, 392.00, 0.14, 0.26, 0.11, 980);
+    }
+  } else if (kind === "offer") {
+    tone("sine", 1318.5, 1318.5, 0.00, 0.15, 0.06);
+    tone("sine", 2637.0, 2637.0, 0.00, 0.10, 0.025);
+  } else if (kind === "ui") {
+    const back = opt === "back";
+    tone("triangle", back ? 520 : 840, back ? 340 : 560, 0, 0.028, 0.06);
+    noise(rainSound.dropBuf, "bandpass", back ? 1400 : 2200, 900, 2.0, 0, 0.018, 0.035);
   }
 }
 function stepCityBed(now, alive, wet, low) {
@@ -31663,16 +31814,50 @@ function stepCityBed(now, alive, wet, low) {
   const k = 1 - Math.exp(-dt / (want > rainSound.cityLevel ? 0.55 : 0.35));
   rainSound.cityLevel += (want - rainSound.cityLevel) * k;
   if (rainSound.cityLevel < 0.0005) rainSound.cityLevel = 0;
+  if (want > 0.0005) {
+    rainSound.cityParkAt = 0;
+    if (!rainSound.cityLinked && rainSound.cityComp) {
+      rainSound.cityGain.connect(rainSound.cityComp);
+      rainSound.cityLinked = true;
+    }
+  }
   if (rainSound.citySet == null || Math.abs(rainSound.citySet - rainSound.cityLevel) > 0.002) {
     rainSound.citySet = rainSound.cityLevel;
     rainSound.cityGain.gain.setTargetAtTime(rainSound.cityLevel, audioNow, 0.08);
   }
+  if (want <= 0.0005 && rainSound.cityLinked) {
+    if (!rainSound.cityParkAt) rainSound.cityParkAt = now;
+    if (rainSound.cityLevel < 0.002 || now - rainSound.cityParkAt > 0.25) {
+      rainSound.cityGain.gain.cancelScheduledValues(audioNow);
+      rainSound.cityGain.gain.setValueAtTime(0, audioNow);
+      try { rainSound.cityGain.disconnect(); } catch (err) {}
+      rainSound.cityLinked = false;
+      rainSound.cityParkAt = 0;
+    }
+  }
   if (rainSound.nightBus) {
+    if (nightWant > 0.0005) {
+      rainSound.nightParkAt = 0;
+      if (!rainSound.nightLinked && rainSound.mix) {
+        rainSound.nightBus.connect(rainSound.mix);
+        rainSound.nightLinked = true;
+      }
+    }
     rainSound.nightLevel = (rainSound.nightLevel || 0) + (nightWant - (rainSound.nightLevel || 0)) * k;
     if (rainSound.nightLevel < 0.0005) rainSound.nightLevel = 0;
     if (rainSound.nightSet == null || Math.abs(rainSound.nightSet - rainSound.nightLevel) > 0.002) {
       rainSound.nightSet = rainSound.nightLevel;
       rainSound.nightBus.gain.setTargetAtTime(rainSound.nightLevel, audioNow, 0.08);
+    }
+    if (nightWant <= 0.0005 && rainSound.nightLinked) {
+      if (!rainSound.nightParkAt) rainSound.nightParkAt = now;
+      if (rainSound.nightLevel < 0.002 || now - rainSound.nightParkAt > 0.25) {
+        rainSound.nightBus.gain.cancelScheduledValues(audioNow);
+        rainSound.nightBus.gain.setValueAtTime(0, audioNow);
+        try { rainSound.nightBus.disconnect(); } catch (err) {}
+        rainSound.nightLinked = false;
+        rainSound.nightParkAt = 0;
+      }
     }
   }
   const heatTalk = walkMode && (heat.phase === "scuffle" || heat.phase === "chase") ? 0.032 : 0;
@@ -31687,6 +31872,7 @@ function stepCityBed(now, alive, wet, low) {
     rainSound.rumbleGain.gain.setTargetAtTime(rumble, audioNow, 0.6);
   }
   if (!alive || ctx.state !== "running" || (rainSound.cityLevel < 0.02 && (rainSound.nightLevel || 0) < 0.02)) return;
+  if ((rainSound.voices || 0) >= ambientVoiceCap()) return;
   if (!rainSound.eventsArmed) {
     rainSound.eventsArmed = true;
     rainSound.nextHorn = now + 2.2 + Math.random() * 2.5;
@@ -32001,9 +32187,11 @@ function stepRainSound(now) {
   writeRainGain(rainSound.level);
   if (rainSound.ctx.state !== "running") rainSound.nextDrop = now + 0.15;
   else {
-    const gap = (low ? 0.09 : 0.15) / Math.max(0.25, wet);
+    const thin = (handset || tier === 0);
+    const gap = ((low ? 0.09 : 0.15) * (thin ? 1.5 : 1)) / Math.max(0.25, wet);
+    const maxBurst = thin ? 2 : 3;
     let burst = 0;
-    while (now + 0.001 >= rainSound.nextDrop && burst < 3) {
+    while (now + 0.001 >= rainSound.nextDrop && burst < maxBurst) {
       dropRain();
       rainSound.nextDrop += gap * (0.55 + Math.random() * 0.7);
       burst++;
@@ -33194,6 +33382,7 @@ function tryRoofCross(nx, nz, ux, uz) {
     };
     const need = Math.max(next.y, bridgeTop) + 4.5;
     if (floorPlane.constant < need) floorPlane.constant = need;
+    playRunSfx("plank");
     return true;
   }
   return false;
@@ -33377,17 +33566,47 @@ function runMakeProp(item) {
   }
   return g;
 }
+const groundPropPool = Object.create(null);
 function runGroundProp(item) {
-  if (item !== "water") return runMakeProp(item);
-  const g = new THREE.Group();
-  const a = runBucketProp(0xb4b8b4);
-  const b = runBucketProp(0x8a3030);
-  a.position.x = -0.12;
-  b.position.x = 0.12;
-  g.add(a);
-  g.add(b);
-  g.userData.foot = 0.18;
+  const key = item || "default";
+  const bucket = groundPropPool[key];
+  if (bucket && bucket.length) {
+    const reused = bucket.pop();
+    reused.visible = true;
+    reused.position.set(0, 0, 0);
+    reused.rotation.set(0, 0, 0);
+    reused.scale.set(1, 1, 1);
+    return reused;
+  }
+  let g;
+  if (item !== "water") {
+    g = runMakeProp(item);
+  } else {
+    g = new THREE.Group();
+    const a = runBucketProp(0xb4b8b4);
+    const b = runBucketProp(0x8a3030);
+    a.position.x = -0.12;
+    b.position.x = 0.12;
+    g.add(a);
+    g.add(b);
+    g.userData.foot = 0.18;
+  }
+  g.userData._groundPropKey = key;
   return g;
+}
+function releaseGroundProp(box) {
+  if (!box) return;
+  if (box.parent) box.parent.remove(box);
+  const key = box.userData && box.userData._groundPropKey;
+  if (key) {
+    const bucket = groundPropPool[key] || (groundPropPool[key] = []);
+    if (bucket.length < 4) {
+      box.visible = false;
+      bucket.push(box);
+      return;
+    }
+  }
+  disposeOwned(box);
 }
 function runCarriedJobs() {
   const list = [];
@@ -33505,19 +33724,12 @@ function runCargoKey(item) {
 }
 function disposeCarryStack(holder) {
   if (!holder) return;
-  while (holder.children.length) {
-    const ch = holder.children[0];
-    ch.traverse(function (obj) {
-      if (obj.isMesh && obj.geometry && obj.geometry !== unitBoxGeo && !(obj.geometry.userData && obj.geometry.userData.voxelSharedGeo)) {
-        obj.geometry.dispose();
-      }
-    });
-    holder.remove(ch);
-  }
+  while (holder.children.length) releaseCarryTier(holder.children[0]);
 }
 function dressCarryStack(holder) {
   holder.traverse(function (obj) {
-    if (!obj.isMesh) return;
+    if (!obj.isMesh || obj.userData._carryDressed) return;
+    obj.userData._carryDressed = 1;
     obj.castShadow = false;
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     let glassy = false;
@@ -33563,6 +33775,11 @@ function runPlaceRider(dt, moving, travel, ux, uz) {
   if (!run.rider) {
     const fig = makeCitizen(playerWear());
     const rig = fig.userData.rig;
+    if (fig.studio) {
+      fig.studio.showProps = false;
+      if (fig.studio.leftProp) fig.studio.leftProp.visible = false;
+      if (fig.studio.rightProp) fig.studio.rightProp.visible = false;
+    }
     fig.userData = { errand: true, rider: true, act: null, offset: 0.4, bias: 0, scale: 1, rig: rig };
     city.add(fig);
     wakeFigure(fig);
@@ -33686,6 +33903,7 @@ function enterRoof(door) {
   if (floorPlane.constant < need) floorPlane.constant = need;
   placeWalkEye();
   spawnRoofVisit();
+  playRunSfx("stair", "up");
 }
 function leaveRoof(keepEye, exitDoor) {
   roofBridgeWalk = null;
@@ -33697,6 +33915,7 @@ function leaveRoof(keepEye, exitDoor) {
   walkZ = door.z;
   walkYaw = door.outYaw;
   setFloor(14);
+  if (!keepEye) playRunSfx("stair", "down");
   if (!keepEye && walkMode && !walkGlide) placeWalkEye();
 }
 function placeRoofExit() {
@@ -34009,6 +34228,20 @@ function runLaneWide() {
 }
 function runNoteMove(travel, dt) {
   run.speed = dt > 1e-4 ? travel / dt : 0;
+  if (!walkMode || walkGlide) return;
+  const fast = run.speed > 3.1;
+  const stride = roofBridgeWalk ? 0.52 : (fast ? 0.88 : 0.72);
+  if (travel > 1e-4) {
+    run.stepDist = (run.stepDist || 0) + travel;
+    if (run.stepDist >= stride) {
+      run.stepDist %= stride;
+      const wet = wxNow.rain > 0.15;
+      const surface = roofBridgeWalk ? "plank" : (roofStay ? (wet ? "wet" : "roof") : (wet ? "wet" : "dry"));
+      playRunSfx("step", { surface: surface, fast: fast });
+    }
+  } else {
+    run.stepDist = Math.min(run.stepDist || 0, stride * 0.55);
+  }
 }
 function runBellSlow(ud, speed) {
   if (!run.day || !walkMode || !ud || ud.heat || ud.x == null) return speed;
@@ -34813,6 +35046,7 @@ function runOpenDay(now, restart) {
     runResetCast();
     runPlaceAtEntry();
     miniMapReset();
+    playRunSfx("shiftStart");
   }
   todLock = null;
   markAir("tod-seg", "auto");
@@ -34932,7 +35166,7 @@ function runStepBursts(now) {
 }
 function runPlaceFx() {
   const root = document.getElementById("run-fx");
-  if (!root || !root.children.length) return;
+  if (!root || root.hidden || !root.children.length) return;
   const clock = document.getElementById("run-clock");
   if (!clock || clock.hidden || getComputedStyle(clock).display === "none") return;
   const ub = uiBounds();
@@ -34965,13 +35199,13 @@ function runPlaceFx() {
   const room = Math.floor(rightEdge - leftX);
   if (!(room > 32)) return;
   let need = 0;
-  for (let i = 0; i < root.children.length; i++) need = Math.max(need, root.children[i].scrollWidth);
+  for (let i = 0; i < root.children.length; i++) if (!root.children[i].hidden) need = Math.max(need, root.children[i].scrollWidth);
   if (need > room + 1) root.style.fontSize = Math.max(9, 11 * room / need).toFixed(2) + "px";
   root.style.maxWidth = room + "px";
 }
 function runPlaceCash() {
   const root = document.getElementById("run-cash");
-  if (!root || !root.children.length) return;
+  if (!root || root.hidden || !root.children.length) return;
   const purse = document.getElementById("wx-purse");
   const purseVal = document.getElementById("wx-purse-val") || purse;
   if (!purse || purse.hidden || !purseVal || !purseVal.textContent || getComputedStyle(purse).display === "none") return;
@@ -35018,63 +35252,106 @@ function runPlaceCash() {
   const room = Math.floor(rightEdge - leftEdge);
   if (!(room > 32)) return;
   let need = 0;
-  for (let i = 0; i < root.children.length; i++) need = Math.max(need, root.children[i].scrollWidth);
+  for (let i = 0; i < root.children.length; i++) if (!root.children[i].hidden) need = Math.max(need, root.children[i].scrollWidth);
   if (need > room + 1) root.style.fontSize = Math.max(9, 11 * room / need).toFixed(2) + "px";
   root.style.maxWidth = room + "px";
+}
+const runFxDomPool = { time: null, cash: null };
+function runEnsureFxPool(key, root) {
+  if (!root) return null;
+  if (runFxDomPool[key]) return runFxDomPool[key];
+  const pool = [];
+  for (let i = 0; i < 6; i++) {
+    const el = document.createElement("b");
+    const em = document.createElement("em");
+    const sp = document.createElement("span");
+    el.appendChild(em);
+    el.appendChild(sp);
+    el.hidden = true;
+    root.appendChild(el);
+    pool.push({ el: el, em: em, sp: sp, id: 0 });
+  }
+  root.hidden = true;
+  return (runFxDomPool[key] = pool);
 }
 function runSyncFx(now) {
   const timeRoot = document.getElementById("run-fx");
   const cashRoot = document.getElementById("run-cash");
   if (!timeRoot && !cashRoot) return;
   const notes = run.notices || [];
-  if (!notes.length && (!timeRoot || !timeRoot.children.length) && (!cashRoot || !cashRoot.children.length)) return;
+  if (!notes.length && (!timeRoot || timeRoot.hidden) && (!cashRoot || cashRoot.hidden)) return;
   const keep = [];
-  const seen = {};
+  const seen = Object.create(null);
   let changedTime = false, changedCash = false;
   for (let i = 0; i < notes.length; i++) {
     const n = notes[i];
     if (now >= n.t0 + n.life) continue;
     keep.push(n);
     seen[n.id] = true;
-    const root = n.kind === "cash" ? cashRoot : timeRoot;
-    if (!root || root.querySelector('[data-id="' + n.id + '"]')) continue;
-    const el = document.createElement("b");
+    const isCash = n.kind === "cash";
+    const root = isCash ? cashRoot : timeRoot;
+    const pool = runEnsureFxPool(isCash ? "cash" : "time", root);
+    if (!pool) continue;
+    let found = false;
+    let slot = null;
+    for (let k = 0; k < pool.length; k++) {
+      if (pool[k].id === n.id) { found = true; break; }
+      if (!slot && pool[k].id === 0) slot = pool[k];
+    }
+    if (found) continue;
+    if (!slot) slot = pool[0];
     const down = n.delta < 0;
-    el.className = "run-pop " + n.kind + (down ? " down" : " up");
-    el.dataset.id = String(n.id);
     const label = n.kind === "bump" ? runText("bumped") : n.kind === "time" ? runText("plusTime") : (down ? runText("minusCash") : runText("plusCash"));
     const value = (n.kind === "time" || n.kind === "bump") ? runDeltaClock(n.delta) : runDeltaCash(n.delta);
-    el.innerHTML = "<em>" + runEsc(label) + "</em><span>" + runEsc(value) + "</span>";
-    root.appendChild(el);
-    if (n.kind === "cash") changedCash = true;
+    slot.id = n.id;
+    slot.em.textContent = label;
+    slot.sp.textContent = value;
+    slot.el.className = "run-pop " + n.kind + (down ? " down" : " up");
+    slot.el.style.animation = "none";
+    slot.el.hidden = false;
+    void slot.el.offsetWidth;
+    slot.el.style.animation = "";
+    if (isCash) changedCash = true;
     else changedTime = true;
   }
   run.notices = keep;
-  const roots = [timeRoot, cashRoot];
-  for (let r = 0; r < roots.length; r++) {
-    const root = roots[r];
-    if (!root) continue;
-    const kids = root.children;
-    for (let i = kids.length - 1; i >= 0; i--) {
-      if (!seen[kids[i].dataset.id]) {
-        root.removeChild(kids[i]);
-        if (r === 1) changedCash = true;
+  const pairs = [[runFxDomPool.time, timeRoot, 0], [runFxDomPool.cash, cashRoot, 1]];
+  for (let p = 0; p < pairs.length; p++) {
+    const pool = pairs[p][0], root = pairs[p][1], isCash = pairs[p][2];
+    if (!pool || !root) continue;
+    let live = 0;
+    for (let k = 0; k < pool.length; k++) {
+      const slot = pool[k];
+      if (slot.id && !seen[slot.id]) {
+        slot.id = 0;
+        slot.el.hidden = true;
+        if (isCash) changedCash = true;
         else changedTime = true;
+      } else if (slot.id) {
+        live++;
       }
     }
+    root.hidden = live === 0;
   }
-  if (changedTime && timeRoot && timeRoot.children.length) runPlaceFx();
-  if (changedCash && cashRoot && cashRoot.children.length) runPlaceCash();
+  if (changedTime && timeRoot && !timeRoot.hidden) runPlaceFx();
+  if (changedCash && cashRoot && !cashRoot.hidden) runPlaceCash();
 }
 function runClearFx() {
   run.notices = [];
   run.timeFlash = 0;
   run.cashFlash = 0;
   run.cashDown = false;
-  const root = document.getElementById("run-fx");
-  if (root) root.textContent = "";
-  const cash = document.getElementById("run-cash");
-  if (cash) cash.textContent = "";
+  const pairs = [[runFxDomPool.time, document.getElementById("run-fx")], [runFxDomPool.cash, document.getElementById("run-cash")]];
+  for (let p = 0; p < pairs.length; p++) {
+    const pool = pairs[p][0], root = pairs[p][1];
+    if (pool) {
+      for (let k = 0; k < pool.length; k++) {
+        pool[k].id = 0;
+        pool[k].el.hidden = true;
+      }
+    }
+    if (root) root.hidden = true;
+  }
   const purse = document.getElementById("wx-purse");
   if (purse) {
     purse.classList.remove("up", "down");
@@ -35114,7 +35391,7 @@ function runDeliver(job, now) {
   playRunSfx("deliver");
   const row = runLogOf(job.id);
   if (row) { row.status = "done"; row.fee = job.fee; }
-  if (job.box) { disposeOwned(job.box); job.box = null; }
+  if (job.box) { releaseGroundProp(job.box); job.box = null; }
   if (job.fig && job.fig.studio) job.fig.studio.wave = 0;
   if (job.first && run.intro === 1) run.intro = 2;
   if (job.second) run.intro = 3;
@@ -35129,7 +35406,7 @@ function runRemoveBody(job) {
     job.fig = null;
   }
   if (job.box) {
-    disposeOwned(job.box);
+    releaseGroundProp(job.box);
     job.box = null;
   }
   runDropArrow(job);
@@ -35676,7 +35953,7 @@ function runDropTop(now, hard) {
     const pen = fragile ? (hard ? 10 : 6) : (hard ? 8 : 5);
     j.dock = (j.dock || 0) + pen;
     runNotice("bump", -pen, now);
-    playRunSfx("bump", hard ? mode : "hit");
+    playRunSfx("bump", { mode: mode, dropped: !!hard, hit: !hard, wet: wxNow.rain > 0.15, roof: !!roofStay });
     if (hard) {
       // Spillable ("spill") or fragile ("break") cargo drops onto the ground/deck on a hard stop.
       j.state = "dropped";
@@ -35728,7 +36005,7 @@ function runSettle(now) {
     const j = run.jobs[i];
     if (j.state === "carried" || j.state === "dropped") runFail(j, true);
   }
-  playRunSfx("fail");
+  playRunSfx("shiftEnd", run.earned);
   run.shift = 0;
   run.day = false;
   run.survivedAt = now;
@@ -35831,7 +36108,7 @@ function runPoint(now) {
 }
 function runLift(job) {
   job.state = "carried";
-  if (job.box) { disposeOwned(job.box); job.box = null; }
+  if (job.box) { releaseGroundProp(job.box); job.box = null; }
   playRunSfx("pickup", "lift");
 }
 // The one action in reach. Take, give, and lift each keep their range, and
@@ -36215,6 +36492,14 @@ function runPaint() {
   }
   const prompt = show && !run.sheet ? runPromptTarget() : null;
   const orderShop = prompt && prompt.kind === "take" ? prompt.shop : null;
+  if (orderShop && orderShop !== run.lastOfferShop) {
+    const pNow = performance.now() * 0.001;
+    if (pNow >= (run.offerPingAt || 0)) {
+      playRunSfx("offer");
+      run.offerPingAt = pNow + 1.2;
+    }
+  }
+  run.lastOfferShop = orderShop;
   const nearTxt = document.getElementById("run-near-txt");
   let nearText = "";
   if (near) {
@@ -36771,6 +37056,27 @@ function runRouteDist(pts) {
   }
   return dist;
 }
+let runArrowDomPool = null;
+function runEnsureArrowDomPool(root, need) {
+  if (!runArrowDomPool) runArrowDomPool = [];
+  const cap = Math.max(5, need || 0);
+  while (runArrowDomPool.length < cap) {
+    const el = document.createElement("div");
+    el.className = "run-arrow";
+    el.innerHTML = "<svg viewBox='0 0 24 24' aria-hidden='true'><path fill='currentColor' d='M12 2 L20 20 L12 15 L4 20 Z'/></svg><b></b>";
+    el.hidden = true;
+    root.appendChild(el);
+    runArrowDomPool.push({
+      el: el,
+      svg: el.firstChild,
+      distEl: el.lastChild,
+      hue: "",
+      ang: "",
+      dist: ""
+    });
+  }
+  return runArrowDomPool;
+}
 function runGuides(now) {
   const root = document.getElementById("run-arrows");
   if (!root) return;
@@ -36783,34 +37089,34 @@ function runGuides(now) {
     }
   }
   root.hidden = jobs.length === 0;
-  while (root.children.length < jobs.length) {
-    const el = document.createElement("div");
-    el.className = "run-arrow";
-    el.innerHTML = "<svg viewBox='0 0 24 24' aria-hidden='true'><path fill='currentColor' d='M12 2 L20 20 L12 15 L4 20 Z'/></svg><b></b>";
-    root.appendChild(el);
-  }
-  for (let i = 0; i < root.children.length; i++) {
-    const el = root.children[i];
-    if (i >= jobs.length) { el.hidden = true; continue; }
-    el.hidden = false;
+  const pool = runEnsureArrowDomPool(root, jobs.length);
+  for (let i = 0; i < pool.length; i++) {
+    const slot = pool[i];
+    if (i >= jobs.length) {
+      if (!slot.el.hidden) slot.el.hidden = true;
+      continue;
+    }
+    if (slot.el.hidden) slot.el.hidden = false;
     const j = jobs[i];
     const pts = runJobRoute(j);
     const aim = runAim(j);
-    const ang = runBearing(aim.x, aim.z) * 180 / Math.PI;
-    const svg = el.querySelector("svg");
-    if (svg) svg.style.transform = "rotate(" + ang.toFixed(1) + "deg)";
-    const hue = runFareHue(j, now);
-    if (el.dataset.hue !== hue) {
-      el.dataset.hue = hue;
-      el.classList.remove("ok", "warm", "hot", "late");
-      el.classList.add(hue);
+    const angStr = (runBearing(aim.x, aim.z) * 180 / Math.PI).toFixed(1);
+    if (slot.ang !== angStr && slot.svg) {
+      slot.ang = angStr;
+      slot.svg.style.transform = "rotate(" + angStr + "deg)";
     }
-    const distEl = el.querySelector("b");
+    const hue = runFareHue(j, now);
+    if (slot.hue !== hue) {
+      slot.hue = hue;
+      slot.el.className = "run-arrow " + hue;
+    }
     const distTxt = Math.max(0, Math.round(runRouteDist(pts))) + "m";
-    if (distEl && distEl.textContent !== distTxt) distEl.textContent = distTxt;
+    if (slot.dist !== distTxt && slot.distEl) {
+      slot.dist = distTxt;
+      slot.distEl.textContent = distTxt;
+    }
   }
-  let n = 0;
-  for (let i = 0; i < root.children.length; i++) if (!root.children[i].hidden) n++;
+  const n = jobs.length;
   const sig = (root.hidden ? "0" : "1") + ":" + n;
   if (sig !== runGuides.hub) {
     runGuides.hub = sig;
@@ -37522,6 +37828,7 @@ function beginDelivery() {
   if (toolsEl) toolsEl.hidden = true;
   const now = performance.now() * 0.001;
   if (!run.day && !run.sheet) runOpenDay(now);
+  playRunSfx("shiftStart");
   const glide = stepSky.glide;
   if (glide && glide.t1 > now + 0.02) {
     glide.thenWalk = true;
