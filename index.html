@@ -15289,70 +15289,91 @@ placeSlitNets();
   base.userData = { zone: "szkung", street: "社公街", name: "社壇", floors: 0 };
   city.add(base);
   pickables.push(base);
+
+  // Batch static shrine parts per material (15 meshes -> 8 meshes, cutting 7 draw calls).
+  function addBatched(geos, mat) {
+    const g = geos.length === 1 ? geos[0] : mergeGeos(geos);
+    const m = new THREE.Mesh(g, mat);
+    m.position.set(sx, 0, sz);
+    city.add(m);
+  }
+
   // Pitched grey-tile eave cap & ridge over the brick Earth God shrine (top of base = 0.96 m).
   const capMat = mappedMat(greyTileMap(1.2, 1.0), 0.92, 0.65);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.09, 0.88), capMat);
-  roof.position.set(sx + 0.02, 1.005, sz);
-  city.add(roof);
-  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.90), capMat);
-  ridge.position.set(sx - 0.04, 1.09, sz);
-  city.add(ridge);
-  // Framed shrine niche with red "社公" spirit tablet & twin altar candles facing east into Sz Kung Street.
-  const niche = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.40), darkHole);
-  niche.position.set(sx + 0.532, 0.68, sz);
-  niche.rotation.y = Math.PI / 2;
-  city.add(niche);
-  const sFrame = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.44, 0.50), woodMat);
-  sFrame.position.set(sx + 0.522, 0.68, sz);
-  city.add(sFrame);
-  const tablet = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.34, 0.24), signMat("社公", "#6e1814", "#f3e2b0", 0.24, 0.34));
-  tablet.position.set(sx + 0.542, 0.68, sz);
-  city.add(tablet);
+  const roofGeo = new THREE.BoxGeometry(1.18, 0.09, 0.88);
+  roofGeo.translate(0.02, 1.005, 0);
+  const ridgeGeo = new THREE.BoxGeometry(0.14, 0.09, 0.90);
+  ridgeGeo.translate(-0.04, 1.09, 0);
+  addBatched([roofGeo, ridgeGeo], capMat);
+
+  // Framed shrine niche with red "社公" spirit tablet facing east into Sz Kung Street.
+  const nicheGeo = new THREE.PlaneGeometry(0.46, 0.40);
+  nicheGeo.rotateY(Math.PI / 2);
+  nicheGeo.translate(0.532, 0.68, 0);
+  addBatched([nicheGeo], darkHole);
+
+  const woodGeos = [];
+  const sFrameGeo = new THREE.BoxGeometry(0.03, 0.44, 0.50);
+  sFrameGeo.translate(0.522, 0.68, 0);
+  woodGeos.push(sFrameGeo);
+
+  const tabletGeo = new THREE.BoxGeometry(0.024, 0.34, 0.24);
+  tabletGeo.translate(0.542, 0.68, 0);
+  addBatched([tabletGeo], signMat("社公", "#6e1814", "#f3e2b0", 0.24, 0.34));
+
+  const ledgeGeo = new THREE.BoxGeometry(0.16, 0.04, 0.52);
+  ledgeGeo.translate(0.58, 0.46, 0);
+  addBatched([ledgeGeo], yamenStone);
+
   const sFlame = new THREE.MeshStandardMaterial({ color: 0xffb060, emissive: new THREE.Color(0xff7a32), emissiveIntensity: 0.4, roughness: 0.4, clippingPlanes: clips });
   shopGlow.push({ mat: sFlame, day: 0.25, night: 1.25 });
-  const ledge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.52), yamenStone);
-  ledge.position.set(sx + 0.58, 0.46, sz);
-  city.add(ledge);
+  const flameGeos = [];
+  const candleGeos = [];
   [-0.17, 0.17].forEach(dz => {
-    const cdl = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.11, 0.035), doorRed);
-    cdl.position.set(sx + 0.59, 0.535, sz + dz);
-    city.add(cdl);
-    const fl = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.02), sFlame);
-    fl.position.set(sx + 0.59, 0.605, sz + dz);
-    city.add(fl);
+    const cdlGeo = new THREE.BoxGeometry(0.035, 0.11, 0.035);
+    cdlGeo.translate(0.59, 0.535, dz);
+    candleGeos.push(cdlGeo);
+    const flGeo = new THREE.BoxGeometry(0.02, 0.03, 0.02);
+    flGeo.translate(0.59, 0.605, dz);
+    flameGeos.push(flGeo);
   });
+  addBatched(candleGeos, doorRed);
+
   const ash = new THREE.MeshStandardMaterial({ color: 0x2e2c28, roughness: 0.94, metalness: 0.04, clippingPlanes: clips });
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.045, 0.06, 8), ash);
-  cup.position.set(sx + 0.60, 0.315, sz);
-  city.add(cup);
+  const cupGeo = new THREE.CylinderGeometry(0.06, 0.045, 0.06, 8);
+  cupGeo.translate(0.60, 0.315, 0);
+  addBatched([cupGeo], ash);
+
   [-1, 0, 1].forEach(i => {
-    const st = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.20, 0.012), woodMat);
-    st.position.set(sx + 0.60, 0.43, sz + i * 0.022);
-    st.rotation.x = i * 0.10;
-    city.add(st);
-    const tp = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.016, 0.016), sFlame);
-    tp.position.set(sx + 0.60, 0.535, sz + i * 0.032);
-    city.add(tp);
+    const stGeo = new THREE.BoxGeometry(0.012, 0.20, 0.012);
+    stGeo.rotateX(i * 0.10);
+    stGeo.translate(0.60, 0.43, i * 0.022);
+    woodGeos.push(stGeo);
+    const tpGeo = new THREE.BoxGeometry(0.016, 0.016, 0.016);
+    tpGeo.translate(0.60, 0.535, i * 0.032);
+    flameGeos.push(tpGeo);
   });
+  addBatched(woodGeos, woodMat);
+  addBatched(flameGeos, sFlame);
+
   walkSolids.push({ x: sx - 0.56, z: sz - 0.42, x2: sx + 0.64, z2: sz + 0.42 });
   massCount += 1;
 })();
 
 const bridgeMat = new THREE.MeshStandardMaterial({ color: 0x5c564e, roughness: 0.8, clippingPlanes: clips });
 // A link is the clear gap between the two faces, plus a bite into each wall.
-// The old bar was a fixed 2.9 m at the plan centre, so once the rows shifted
-// it stopped short of one building and hung in the slot.
+// Batch all alley skybridges into a single InstancedMesh (15 meshes -> 1 draw call).
+const bridgeSpans = [];
 function seatSpan(ns, cross, along, thick, y) {
   const g = laneSpan(ns, cross, along, thick, 0.5);
   if (!g || g.span < 0.9 || g.span > 6.5) return;
-  const mesh = new THREE.Mesh(
-    ns ? new THREE.BoxGeometry(g.span, 0.28, 0.92) : new THREE.BoxGeometry(0.92, 0.28, g.span),
-    bridgeMat
-  );
-  mesh.position.set(g.x, y, g.z);
-  mesh.userData.street = 1;
-  mesh.userData.squareZ = g.az;
-  city.add(mesh);
+  bridgeSpans.push({
+    x: g.x, y: y, z: g.z,
+    sx: ns ? g.span : 0.92,
+    sy: 0.28,
+    sz: ns ? 0.92 : g.span,
+    az: g.az
+  });
 }
 [[9.75, 1.5, 36, 72], [138.75, 1.5, 42, 74], [180.75, 1.5, 64, 88]].forEach(([sx, width, z0, z1]) => {
   for (let z = z0; z <= z1; z += 14) {
@@ -15361,6 +15382,24 @@ function seatSpan(ns, cross, along, thick, y) {
   }
 });
 for (let x = 24; x <= 42; x += 9) seatSpan(false, 90.75, x, 1.5, 6 * FLOOR_H + 0.5);
+if (bridgeSpans.length) {
+  const bridgeInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), bridgeMat, bridgeSpans.length);
+  bridgeInst.frustumCulled = false;
+  bridgeInst.castShadow = false;
+  bridgeInst.receiveShadow = false;
+  bridgeInst.userData.pipeAz = new Float32Array(bridgeSpans.length);
+  const dummy = new THREE.Object3D();
+  bridgeSpans.forEach((b, idx) => {
+    dummy.position.set(b.x, b.y, b.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(b.sx, b.sy, b.sz);
+    dummy.updateMatrix();
+    bridgeInst.setMatrixAt(idx, dummy.matrix);
+    bridgeInst.userData.pipeAz[idx] = b.az;
+  });
+  bridgeInst.instanceMatrix.needsUpdate = true;
+  city.add(bridgeInst);
+}
 
 // Eight municipal standpipes (街喉) & 1980s Hong Kong red pillar fire hydrants (消防栓)
 // aligned along the Tung Tau Tsuen Road kerbside (z = -2.48), clear of alley mouths and lamp posts.
