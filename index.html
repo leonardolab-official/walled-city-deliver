@@ -33672,7 +33672,7 @@ function runCamPos(x, z, yaw, pitch, forcedDist) {
     const sz = z + cos * cp * d;
     const blocked = roofStay
       ? roofCamBlocked(sx, sz, pivotY + sp * d)
-      : (!walkInside(sx, sz) || walkBlocked(sx, sz, { pad: 0.16, bodies: false }));
+      : walkBlocked(sx, sz, { pad: 0.16, bodies: false, clutter: false, sleepers: false });
     if (blocked) { dist = Math.max(0.72, d - step); break; }
   }
   const useDist = forcedDist != null ? Math.min(dist, forcedDist) : dist;
@@ -38101,6 +38101,7 @@ function beginDelivery() {
   const now = performance.now() * 0.001;
   if (!run.day && !run.sheet) runOpenDay(now);
   playRunSfx("shiftStart");
+  if (typeof cueAirlinerPass === "function") cueAirlinerPass(3.5);
   const glide = stepSky.glide;
   if (glide && glide.t1 > now + 0.02) {
     glide.thenWalk = true;
@@ -40673,31 +40674,52 @@ function stepAirlinerAudio(visible, x, y, z) {
   jetAudio.gain.gain.setTargetAtTime(targetVol, now, 0.12);
   jetAudio.lp.frequency.setTargetAtTime(Math.max(120, cutoff), now, 0.12);
 }
+const airlinerState = {
+  phase: "fly",
+  t: 268 / 42,
+  gap: 34,
+  prev: null
+};
+function nextAirlinerGap() {
+  return 26 + Math.random() * 16;
+}
+function cueAirlinerPass(delaySec) {
+  airlinerState.phase = "wait";
+  airlinerState.t = 0;
+  airlinerState.gap = Math.max(0, delaySec == null ? 3.5 : delaySec);
+  airliner.visible = false;
+  stepAirlinerAudio(false, 0, 0, 0);
+}
 function stepAirliner(now) {
   const x0 = -180, x1 = 400, speed = 42;
   const span = x1 - x0;
   const flight = span / speed;
-  const gap = 52;
-  const cycle = flight + gap;
-  const start = 268 / speed;
   // Frame time, not the page clock. The first draw of this model can stall
   // for several seconds, and that jump was skipping the opening pass.
-  if (stepAirliner.prev == null) {
-    stepAirliner.prev = now;
-    stepAirliner.elapsed = 0;
+  if (airlinerState.prev == null) airlinerState.prev = now;
+  const dt = Math.min(0.05, Math.max(0, now - airlinerState.prev));
+  airlinerState.prev = now;
+  airlinerState.t += dt;
+  if (airlinerState.phase === "wait") {
+    if (airlinerState.t >= airlinerState.gap) {
+      airlinerState.phase = "fly";
+      airlinerState.t -= airlinerState.gap;
+    } else {
+      airliner.visible = false;
+      stepAirlinerAudio(false, 0, 0, 0);
+      return;
+    }
   }
-  const dt = Math.min(0.05, Math.max(0, now - stepAirliner.prev));
-  stepAirliner.prev = now;
-  stepAirliner.elapsed += dt;
-  let tCycle = (start + stepAirliner.elapsed) % cycle;
-  if (tCycle < 0) tCycle += cycle;
-  if (tCycle >= flight) {
+  if (airlinerState.t >= flight) {
+    airlinerState.phase = "wait";
+    airlinerState.t = 0;
+    airlinerState.gap = nextAirlinerGap();
     airliner.visible = false;
     stepAirlinerAudio(false, 0, 0, 0);
     return;
   }
   airliner.visible = true;
-  const u = tCycle * speed;
+  const u = airlinerState.t * speed;
   const t = u / span;
   const x = x0 + u;
   const y = 58 - t * 12;
