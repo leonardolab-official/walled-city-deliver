@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>九龍城寨 — 城寨速遞</title>
+<title>城寨快遞 — Walled City Express</title>
 <style>
   :root {
     --ink: #100e0c; --paper: #ffe7df; --teal: #ffc56a;
@@ -1782,8 +1782,8 @@
 <body>
 <div id="boot" role="status" aria-live="polite" aria-busy="true">
   <div class="boot-card">
-    <h1 id="boot-title">九龍城寨</h1>
-    <p class="boot-sub" id="boot-sub">城寨速遞</p>
+    <h1 id="boot-title">城寨快遞</h1>
+    <p class="boot-sub" id="boot-sub">Walled City Express</p>
   </div>
   <div class="boot-status">
     <p class="boot-line" id="boot-line">載入緊畫面...</p>
@@ -1793,22 +1793,22 @@
 <script>
 var BOOT = {
   zh: {
-    title: "九龍城寨",
-    sub: "城寨速遞",
+    title: "城寨快遞",
+    sub: "Walled City Express",
     load: "載入緊畫面...",
     raise: "起緊模型...",
     fail: "載入唔到畫面，試多次啦"
   },
   en: {
-    title: "Kowloon Walled City",
+    title: "城寨快遞",
     sub: "Walled City Express",
     load: "Loading the picture",
     raise: "Raising the model",
     fail: "The picture did not load. Try again."
   },
   ja: {
-    title: "九龍城砦",
-    sub: "城砦急便",
+    title: "城砦急便",
+    sub: "Walled City Express",
     load: "画面を読み込んでいます",
     raise: "模型を組み立てています",
     fail: "画面を読み込めませんでした。もう一度試してください。"
@@ -19510,8 +19510,8 @@ function applyLang(next) {
   });
   const bootTitle = document.getElementById("boot-title");
   const bootSub = document.getElementById("boot-sub");
-  const placeTitle = (typeof BOOT !== "undefined" && BOOT[next === "ja" ? "ja" : "zh"]) ? BOOT[next === "ja" ? "ja" : "zh"].title : "九龍城寨";
-  const subTitle = (typeof BOOT !== "undefined" && BOOT[next] && BOOT[next].sub) ? BOOT[next].sub : "城寨速遞";
+  const placeTitle = (typeof BOOT !== "undefined" && BOOT[next === "ja" ? "ja" : "zh"]) ? BOOT[next === "ja" ? "ja" : "zh"].title : "城寨快遞";
+  const subTitle = (typeof BOOT !== "undefined" && BOOT[next] && BOOT[next].sub) ? BOOT[next].sub : "Walled City Express";
   if (bootTitle) bootTitle.textContent = placeTitle;
   if (bootSub) bootSub.textContent = subTitle;
   document.title = placeTitle + " — " + subTitle;
