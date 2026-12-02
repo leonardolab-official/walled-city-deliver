@@ -18399,6 +18399,46 @@ const zoneViews = {
 function walkEntryPose() {
   return { x: 158, z: -1.85, yaw: 1.62, pitch: 0, fov: portraitSheet() ? 66 : 62 };
 }
+const ENTRY_NPC_CLEAR_R = 5.5;
+function nearEntrySpot(x, z, r) {
+  if (x == null || z == null) return false;
+  const pose = walkEntryPose();
+  const dx = x - pose.x, dz = z - pose.z;
+  const rad = r == null ? ENTRY_NPC_CLEAR_R : r;
+  return dx * dx + dz * dz < rad * rad;
+}
+function clearNpcsAtEntry(radius) {
+  const rad = radius == null ? 6.5 : radius;
+  if (typeof cityFolk !== "undefined") {
+    for (let i = cityFolk.length - 1; i >= 0; i--) {
+      const ud = cityFolk[i];
+      if (!nearEntrySpot(ud.x, ud.z, rad)) continue;
+      if (ud.fig && typeof dropFolk === "function") dropFolk(ud);
+      if (ud.flow) {
+        cityFolk.splice(i, 1);
+      } else if (ud.path && typeof walkerFrame === "function") {
+        const span = Math.max(0.5, ud.path.b - ud.path.a);
+        ud.along = ((ud.along || 0) + span * 0.5) % span;
+        const fr = walkerFrame(ud.path, ud.along, ud.dir || 1);
+        ud.x = fr.worldX;
+        ud.z = fr.worldZ;
+        ud.yaw = fr.yaw;
+      }
+    }
+  }
+  if (typeof alleyHeat !== "undefined") {
+    for (let i = alleyHeat.length - 1; i >= 0; i--) {
+      const rec = alleyHeat[i];
+      if (rec && nearEntrySpot(rec.x, rec.z, rad) && typeof dropHeatOne === "function") dropHeatOne(rec);
+    }
+  }
+  if (typeof gangFight !== "undefined") {
+    for (let i = gangFight.length - 1; i >= 0; i--) {
+      const rec = gangFight[i];
+      if (rec && nearEntrySpot(rec.x, rec.z, rad) && typeof dropGangOne === "function") dropGangOne(rec);
+    }
+  }
+}
 let walkGlide = null;
 let walkPinned = false;
 let walkHome = null;
@@ -28825,6 +28865,7 @@ function crowdSpawnHidden() {
     const gap = figureViewGap(a.x, foot + 0.85, a.z, FIGURE_LIMB);
     if (gap > -0.45) continue;
     if (d2 < 12 * 12 && gap > -1.05) continue;
+    if (nearEntrySpot(a.x, a.z, ENTRY_NPC_CLEAR_R)) continue;
     if (!flowGapClear(a.x, a.z)) continue;
     const n = occ[a.cell] || 0;
     if (n > bestN) continue;
@@ -29088,7 +29129,7 @@ function syncCityFolk(now) {
         }
         continue;
       }
-      if (!want || away) continue;
+      if (!want || away || nearEntrySpot(ud.x, ud.z, 4.5)) continue;
       const dx = ud.x - walkX;
       const dz = ud.z - walkZ;
       const dist = Math.hypot(dx, dz);
@@ -29105,6 +29146,20 @@ function syncCityFolk(now) {
       advanceWalker(ud, now, ud.fig);
     } else if (doScan && !folkOut(ud)) {
       advanceWalker(ud, now, null);
+    }
+    if (!ud.gang && nearEntrySpot(ud.x, ud.z, 4.2)) {
+      const pose = walkEntryPose();
+      if (ud.path && typeof walkerFrame === "function") {
+        const span = Math.max(0.5, ud.path.b - ud.path.a);
+        const fPos = walkerFrame(ud.path, Math.min(span, (ud.along || 0) + 0.5), 1);
+        const fNeg = walkerFrame(ud.path, Math.max(0, (ud.along || 0) - 0.5), -1);
+        const dPos = Math.hypot(fPos.worldX - pose.x, fPos.worldZ - pose.z);
+        const dNeg = Math.hypot(fNeg.worldX - pose.x, fNeg.worldZ - pose.z);
+        ud.dir = dPos >= dNeg ? 1 : -1;
+      } else {
+        ud.dir = -(ud.dir || 1);
+      }
+      if (ud.flow) ud.retire = 1;
     }
   }
 }
@@ -33191,6 +33246,7 @@ function setStreet(kind, fromPlace) {
       fov = pose.fov;
       walkPinned = false;
       walkHome = { x: x, z: z };
+      clearNpcsAtEntry();
     }
     camera.near = 0.05;
     // Changing the euler order rebuilds the quaternion from the old angles
@@ -35609,6 +35665,7 @@ function runPlaceAtEntry() {
   walkPitch = pose.pitch;
   walkPinned = false;
   walkHome = { x: walkX, z: walkZ };
+  clearNpcsAtEntry();
   walkHeld.clear();
   releaseStick();
   lookDrag = null;
