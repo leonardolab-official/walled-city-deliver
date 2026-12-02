@@ -3244,8 +3244,8 @@ const ROOF_SKY = [
   "  vec3 sunDir = normalize(uSunDir);",
   "  float sunDot = max(dot(dir, sunDir), 0.0);",
   "  float sunVis = smoothstep(-0.02, 0.16, sunDir.y) * (1.0 - rain) * (1.0 - uMarket * 0.8);",
-  "  col += vec3(0.78, 0.84, 0.90) * pow(sunDot, 7.0) * smoothstep(0.04, 0.42, up) * (1.0 - dark) * rain * 0.7;",
-  "  col += mix(vec3(1.0, 0.93, 0.78), vec3(1.0, 0.48, 0.18), smoothstep(0.45, 0.02, sunDir.y)) * pow(sunDot, mix(14.0, 4.0, haze)) * sunVis * mix(0.45, 0.16, haze);",
+  "  col += vec3(0.78, 0.84, 0.90) * pow(sunDot, 22.0) * smoothstep(0.04, 0.42, up) * (1.0 - dark) * rain * 0.38;",
+  "  col += mix(vec3(1.0, 0.93, 0.78), vec3(1.0, 0.48, 0.18), smoothstep(0.45, 0.02, sunDir.y)) * pow(sunDot, mix(48.0, 18.0, haze)) * sunVis * mix(0.32, 0.12, haze);",
   "  col = roofFilm(max(col, 0.0));",
   "  return pow(col, vec3(0.4545));",
   "}"
@@ -42003,7 +42003,7 @@ function renderRoofReflection() {
   renderRoofReflection.n = (renderRoofReflection.n || 0) + 1;
   const roofSkip = (drs.scale <= 0.50 || drs.avg > 0.028) ? 2 : ((drs.scale <= 0.625 || drs.avg > 0.020) ? 1 : 0);
   const restN = pace.reflRest + 2 + roofSkip * 2;
-  const moveN = (walkMode ? pace.roofMove : Math.max(2, pace.roofMove)) + roofSkip;
+  const moveN = (walkMode && roofStay) ? 1 : ((walkMode ? pace.roofMove : Math.max(2, pace.roofMove)) + roofSkip);
   const samePlane = Math.abs(renderRoofReflection.plane - planeY) < 0.2;
   if (uRoofReflOn.value > 0.001 && samePlane && ((resting && (renderRoofReflection.n % restN) !== 0) || (!resting && moveN > 1 && (renderRoofReflection.n % moveN) !== 0))) {
     uRoofReflOn.value = roofOn;
@@ -42737,9 +42737,9 @@ function fillBodyLights(now, dt) {
     fillBodyLights.shopGrid = grid;
     fillBodyLights.shopCell = cell;
   }
-  const fx = (walkMode && !roofStay) ? walkX : camera.position.x;
-  const fy = (walkMode && !roofStay) ? 1.7 : camera.position.y;
-  const fz = (walkMode && !roofStay) ? walkZ : camera.position.z;
+  const fx = walkMode ? walkX : camera.position.x;
+  const fy = walkMode ? (roofStay ? (roofStay.y + 1.7) : 1.7) : camera.position.y;
+  const fz = walkMode ? walkZ : camera.position.z;
   const lit = lightAmount();
   const inAlley = !!walkMode && !roofStay;
   if (!fillBodyLights.tubeGrid) {
