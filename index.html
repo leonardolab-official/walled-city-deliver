@@ -19,15 +19,18 @@
     /* Space reserved at bottom-left for the virtual thumbstick when shown. */
     --stick-clear: 0px;
     --run-left-w: min(276px, calc(100vw - var(--inset-x) - var(--inset-r)));
-    --run-center-max-h: min(46dvh, 320px);
+    --run-center-max-h: min(46vh, 320px);
     --map-size: clamp(86px, 19vmin, 168px);
+  }
+  @supports (height: 100dvh) {
+    :root { --run-center-max-h: min(46dvh, 320px); }
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--ink); color: var(--paper); }
   body { font-family: "PingFang HK", "Heiti TC", "Hiragino Sans GB", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif; overflow: hidden; }
-  canvas { display: block; width: 100%; height: 100%; height: 100dvh; }
+  canvas { display: block; width: 100%; height: 100%; height: 100vh; height: 100dvh; }
   #ui {
-    position: fixed; inset: 0; height: 100dvh; max-height: 100dvh; pointer-events: none;
+    position: fixed; inset: 0; height: 100vh; max-height: 100vh; height: 100dvh; max-height: 100dvh; pointer-events: none;
     display: grid;
     grid-template-columns: fit-content(72vw) minmax(48px, 1fr) minmax(0, min(34vw, 340px));
     grid-template-rows: minmax(0, 1fr) auto auto;
@@ -102,7 +105,7 @@
     background: #090807; border: 1px solid rgba(61, 255, 136, 0.72);
     box-shadow: 0 0 10px rgba(61, 255, 136, 0.28);
   }
-  @media (aspect-ratio <= 1), (max-width: 720px), (max-height: 540px) {
+  @media (max-aspect-ratio: 1/1), (max-width: 720px), (max-height: 540px) {
     :root { --map-size: clamp(82px, 22vmin, 118px); }
   }
   @media (max-width: 430px) {
@@ -710,7 +713,7 @@
   }
   #controls {
     position: relative; left: auto; right: auto; bottom: auto;
-    width: 100%; min-width: 0; max-height: min(46dvh, 320px);
+    width: 100%; min-width: 0; max-height: min(46vh, 320px); max-height: min(46dvh, 320px);
     overflow: auto; overscroll-behavior: contain;
     padding: 8px; display: flex; flex-direction: column; gap: 8px;
     pointer-events: auto;
@@ -758,7 +761,7 @@
     background: #0e2418; border-color: #39e07a;
     box-shadow: 0 0 8px rgba(40, 220, 110, 0.65);
   }
-  @media (pointer: coarse), (aspect-ratio <= 1) {
+  @media (pointer: coarse), (max-aspect-ratio: 1/1) {
     #walk-pad.on { display: flex; }
   }
   /* Settings stays on the right. Start sits at the bottom of the aerial view. */
@@ -935,6 +938,7 @@
     max-width: 100%;
     box-sizing: border-box;
     padding: 8px 10px 10px;
+    max-height: min(36vh, 220px);
     max-height: min(36dvh, 220px);
     overflow-x: hidden;
     overflow-y: auto;
@@ -1334,6 +1338,8 @@
   .btns { display: flex; flex-wrap: wrap; gap: 6px; }
   .btns button { margin: 0; white-space: normal; text-align: center; line-height: 1.25; max-width: 100%; }
   #settings-layer[hidden] { display: none !important; }
+  body.modal-open #ui,
+  body.modal-open #boot:not(.fail) { visibility: hidden; }
   body:has(#settings-layer:not([hidden])) #ui,
   body:has(#settings-layer:not([hidden])) #boot { visibility: hidden; }
   #settings-layer {
@@ -1342,6 +1348,11 @@
     pointer-events: none;
     isolation: isolate;
     transform: translateZ(0);
+    padding:
+      max(var(--frame), env(safe-area-inset-top))
+      max(var(--frame), env(safe-area-inset-right))
+      max(var(--frame), env(safe-area-inset-bottom))
+      max(var(--frame), env(safe-area-inset-left));
   }
   #settings-scrim {
     position: absolute; inset: 0;
@@ -1350,7 +1361,8 @@
   }
   #settings-panel {
     position: relative; z-index: 1;
-    width: min(420px, calc(100vw - 32px));
+    width: min(420px, 100%);
+    max-height: min(78vh, 560px);
     max-height: min(78dvh, 560px);
     overflow: auto; overscroll-behavior: contain;
     padding: 16px 16px 14px;
@@ -1413,6 +1425,7 @@
   #onboard-panel {
     position: relative; z-index: 1;
     width: min(420px, 100%);
+    max-height: min(82vh, 560px);
     max-height: min(82dvh, 560px);
     overflow: auto; overscroll-behavior: contain;
     padding: 16px 16px 14px;
@@ -1535,7 +1548,7 @@
   #card { padding-right: 36px; }
   /* Portrait: height at least the width. The dock stays on the bottom.
      Landscape keeps the side columns. */
-  @media (aspect-ratio <= 1) {
+  @media (max-aspect-ratio: 1/1) {
     #col-left, #col-right { display: contents; }
     #ui { display: flex; flex-direction: column; align-items: stretch; }
     #ui:not(.walk-bare) header.panel { display: none !important; }
@@ -1564,7 +1577,7 @@
     #walk-pad { order: 4; align-self: flex-start; }
     #walk-pad.on { margin-top: auto; }
     #dock-wrap { order: 5; width: 100%; max-width: none; margin-top: auto; align-self: stretch; }
-    #controls { width: 100%; max-width: none; max-height: min(42dvh, 240px); }
+    #controls { width: 100%; max-width: none; max-height: min(42vh, 240px); max-height: min(42dvh, 240px); }
     #ui:has(#walk-pad.on) #dock-wrap { margin-top: 0; }
     #dock-cut.on { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; align-items: end; }
     #dock-cut .row:last-child { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -1572,7 +1585,7 @@
     .tabs button { font-size: 11px; }
     #hint { display: none; }
   }
-  @media (aspect-ratio > 1) and (max-height: 540px) {
+  @media (min-aspect-ratio: 10001/10000) and (max-height: 540px) {
     #col-left, #col-right { display: flex; }
     #ui {
       grid-template-columns: fit-content(42vw) minmax(64px, 1fr) minmax(0, min(42vw, 340px));
@@ -1617,7 +1630,7 @@
       overflow: visible;
     }
     header.panel { padding: 8px 12px; width: max-content; max-width: 100%; }
-    #controls { max-height: min(38dvh, 156px); padding: 6px; gap: 6px; }
+    #controls { max-height: min(38vh, 156px); max-height: min(38dvh, 156px); padding: 6px; gap: 6px; }
     #dock-cut.on { display: flex; }
     #hint { display: none; }
     h1 { font-size: 18px; }
@@ -1635,7 +1648,7 @@
     }
     #roof-go i, #run-prompt i.ico-take, #run-prompt i.ico-give { width: 19px; height: 19px; }
   }
-  @media (aspect-ratio > 1) and (max-height: 540px) and (max-width: 900px) {
+  @media (min-aspect-ratio: 10001/10000) and (max-height: 540px) and (max-width: 900px) {
     #ui { grid-template-columns: minmax(0, min(30vw, 190px)) minmax(64px, 1fr) minmax(0, min(30vw, 190px)); }
     #col-left, #col-right, #col-right:has(#card.open), #col-left:has(#legend.open) { width: 100%; max-width: 100%; }
     header.panel { padding: 6px 8px; width: max-content; max-width: 100%; }
@@ -1676,7 +1689,7 @@
       padding: 0 10px 0 8px;
     }
   }
-  @media (pointer: coarse), (aspect-ratio <= 1) {
+  @media (pointer: coarse), (max-aspect-ratio: 1/1) {
     #ui.walk-bare { --stick-clear: 120px; }
   }
   /* The legend is a centered sheet. Type stays at full size; the sheet scrolls. */
@@ -1705,6 +1718,7 @@
     width: min(420px, 100%);
     max-width: min(420px, 100%);
     height: auto;
+    max-height: min(78vh, 640px);
     max-height: min(78dvh, 640px, 100%);
     overflow: auto;
     overscroll-behavior: contain;
@@ -1832,7 +1846,53 @@
     animation: none; width: 100%; transition: width 0.25s ease;
     background: #f3efe6;
   }
+  #boot.fail {
+    z-index: 65;
+    flex-direction: column;
+    gap: clamp(18px, 3.2dvh, 26px);
+    background: rgba(10, 8, 7, 0.94);
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #boot.fail .boot-status {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    align-items: center;
+    width: min(360px, calc(100vw - 2 * var(--frame)));
+    text-align: center;
+    opacity: 1;
+  }
+  #boot.fail .boot-line {
+    margin: 0 0 10px;
+    font-size: clamp(13px, 2.2vw, 15px);
+    letter-spacing: 0.04em;
+    line-height: 1.5;
+    color: #ffe7df;
+  }
+  #boot.fail .boot-track { margin-bottom: 14px; }
   #boot.fail .boot-track i { animation: none; width: 100%; background: #ff4a38; }
+  #boot .boot-retry[hidden] { display: none !important; }
+  #boot .boot-retry {
+    appearance: none;
+    cursor: pointer;
+    min-height: 38px;
+    padding: 8px 20px;
+    font-family: "PingFang HK", "Heiti TC", "Hiragino Sans GB", sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #120806;
+    background: #ffc56a;
+    border: 1px solid #ffe7a4;
+    box-shadow: 0 0 12px rgba(255, 197, 106, 0.45);
+  }
+  #boot .boot-retry:hover,
+  #boot .boot-retry:focus-visible {
+    background: #ffe09e;
+    outline: 2px solid #3dff88;
+    outline-offset: 2px;
+  }
   @keyframes boot-slide {
     0% { transform: translateX(-130%); }
     100% { transform: translateX(340%); }
@@ -1897,6 +1957,7 @@
   <div class="boot-status">
     <p class="boot-line" id="boot-line">載入緊畫面...</p>
     <div class="boot-track" aria-hidden="true"><i></i></div>
+    <button type="button" class="boot-retry" id="boot-retry" hidden>重新載入</button>
   </div>
 </div>
 <script>
@@ -1906,21 +1967,27 @@ var BOOT = {
     sub: "Walled City Express",
     load: "載入緊畫面...",
     raise: "起緊模型...",
-    fail: "載入唔到畫面，試多次啦"
+    fail: "載入唔到畫面，試多次啦",
+    lost: "顯示卡畫面中斷咗，請重新載入。",
+    retry: "重新載入"
   },
   en: {
     title: "城寨快遞",
     sub: "Walled City Express",
     load: "Loading the picture",
     raise: "Raising the model",
-    fail: "The picture did not load. Try again."
+    fail: "The picture did not load. Try again.",
+    lost: "Graphics context was lost. Reload to restore the city.",
+    retry: "Reload"
   },
   ja: {
     title: "城砦急便",
     sub: "Walled City Express",
     load: "画面を読み込んでいます",
     raise: "模型を組み立てています",
-    fail: "画面を読み込めませんでした。もう一度試してください。"
+    fail: "画面を読み込めませんでした。もう一度試してください。",
+    lost: "描画コンテキストが失われました。再読み込みしてください。",
+    retry: "再読み込み"
   }
 };
 function preferredLang() {
@@ -1932,6 +1999,7 @@ function preferredLang() {
   return "zh";
 }
 var bootLang = preferredLang();
+var bootEl = document.getElementById("boot");
 function bootText(key) {
   var pack = BOOT[bootLang] || BOOT.zh;
   return pack[key] || BOOT.zh[key] || "";
@@ -1940,6 +2008,7 @@ function applyBoot() {
   var title = document.getElementById("boot-title");
   var sub = document.getElementById("boot-sub");
   var line = document.getElementById("boot-line");
+  var retry = document.getElementById("boot-retry");
   var titleLang = bootLang === "ja" ? "ja" : "zh";
   var placeTitle = (BOOT[titleLang] && BOOT[titleLang].title) || BOOT.zh.title;
   var subText = bootText("sub") || BOOT.zh.sub;
@@ -1947,21 +2016,48 @@ function applyBoot() {
   if (sub) sub.textContent = subText;
   document.title = placeTitle + " — " + subText;
   if (line) line.textContent = bootText("load");
+  if (retry) {
+    retry.textContent = bootText("retry");
+    retry.onclick = function () { location.reload(); };
+  }
   document.documentElement.lang = bootLang === "zh" ? "zh-HK" : bootLang;
 }
 function bootStage(key) {
-  var line = document.getElementById("boot-line");
+  var line = (bootEl && bootEl.querySelector("#boot-line")) || document.getElementById("boot-line");
   if (line) line.textContent = bootText(key);
 }
-function bootFail() {
-  bootStage("fail");
-  var boot = document.getElementById("boot");
-  if (boot) {
-    boot.classList.add("fail");
-    boot.setAttribute("aria-busy", "false");
+function bootFail(reasonKey) {
+  if (bootWatchTimer) {
+    clearTimeout(bootWatchTimer);
+    bootWatchTimer = 0;
+  }
+  var boot = bootEl || document.getElementById("boot");
+  if (!boot) return;
+  if (!boot.isConnected && document.body) {
+    var crt = document.getElementById("crt");
+    document.body.insertBefore(boot, crt || null);
+  }
+  boot.classList.remove("done", "rest", "leave");
+  boot.classList.add("fail");
+  boot.setAttribute("role", "alert");
+  boot.setAttribute("aria-live", "assertive");
+  boot.setAttribute("aria-busy", "false");
+  var status = boot.querySelector(".boot-status");
+  if (status) status.removeAttribute("aria-hidden");
+  var key = (typeof reasonKey === "string" && reasonKey) ? reasonKey : "fail";
+  var line = boot.querySelector("#boot-line") || document.getElementById("boot-line");
+  if (line) line.textContent = bootText(key);
+  var retry = boot.querySelector("#boot-retry") || document.getElementById("boot-retry");
+  if (retry) {
+    retry.textContent = bootText("retry");
+    retry.hidden = false;
+    try { retry.focus(); } catch (e) {}
   }
 }
 applyBoot();
+var bootWatchTimer = setTimeout(function () {
+  if (!window.__cityBooted) bootFail();
+}, 25000);
 </script>
 <canvas id="c"></canvas>
 <div id="ui">
@@ -2050,16 +2146,16 @@ applyBoot();
   <div class="panel" id="controls">
     <div class="dock on" id="dock-cut">
       <div class="row">
-        <label><span data-i18n="sectionLabel"></span> <span id="sec-read"></span></label>
+        <label for="section"><span data-i18n="sectionLabel"></span> <span id="sec-read"></span></label>
         <input id="section" type="range" min="0" max="100" value="100" />
       </div>
       <div class="row">
-        <label><span data-i18n="floorLabel"></span> <span id="floor-read">14</span></label>
+        <label for="floor"><span data-i18n="floorLabel"></span> <span id="floor-read">14</span></label>
         <input id="floor" type="range" min="1" max="14" value="14" />
       </div>
       <div class="row">
-        <label data-i18n="cutLabel"></label>
-        <div id="readout"></div>
+        <label id="cut-label" data-i18n="cutLabel"></label>
+        <div id="readout" aria-labelledby="cut-label"></div>
       </div>
     </div>
     <div id="hint" data-i18n="hint"></div>
@@ -2134,8 +2230,8 @@ applyBoot();
 </div>
 <div id="settings-layer" hidden>
   <div id="settings-scrim"></div>
-  <div class="panel" id="settings-panel" role="dialog" aria-modal="true" aria-label="設定">
-    <h2 data-i18n="tabSettings"></h2>
+  <div class="panel" id="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title" aria-label="設定">
+    <h2 id="settings-title" data-i18n="tabSettings"></h2>
     <label class="switch">
       <span data-i18n="sfxBtn"></span>
       <input id="rain-snd" type="checkbox" checked />
@@ -2147,29 +2243,29 @@ applyBoot();
       <i aria-hidden="true"></i>
     </label>
     <div class="row">
-      <label data-i18n="langLabel"></label>
-      <div class="seg">
-        <button type="button" id="lang-zh" class="on" aria-label="廣東話">粵</button>
-        <button type="button" id="lang-en">EN</button>
-        <button type="button" id="lang-ja">日</button>
+      <label id="lang-group-label" data-i18n="langLabel"></label>
+      <div class="seg" role="group" aria-labelledby="lang-group-label">
+        <button type="button" id="lang-zh" class="on" aria-label="廣東話" aria-pressed="true">粵</button>
+        <button type="button" id="lang-en" aria-label="English" aria-pressed="false">EN</button>
+        <button type="button" id="lang-ja" aria-label="日本語" aria-pressed="false">日</button>
       </div>
     </div>
     <div class="row">
-      <label data-i18n="todLabel"></label>
-      <div class="seg" id="tod-seg">
-        <button type="button" data-tod="auto" class="on" data-i18n="todAuto"></button>
-        <button type="button" data-tod="day" data-i18n="todDay"></button>
-        <button type="button" data-tod="sunset" data-i18n="todSunset"></button>
-        <button type="button" data-tod="night" data-i18n="todNight"></button>
+      <label id="tod-group-label" data-i18n="todLabel"></label>
+      <div class="seg" id="tod-seg" role="group" aria-labelledby="tod-group-label">
+        <button type="button" data-tod="auto" class="on" aria-pressed="true" data-i18n="todAuto"></button>
+        <button type="button" data-tod="day" aria-pressed="false" data-i18n="todDay"></button>
+        <button type="button" data-tod="sunset" aria-pressed="false" data-i18n="todSunset"></button>
+        <button type="button" data-tod="night" aria-pressed="false" data-i18n="todNight"></button>
       </div>
     </div>
     <div class="row">
-      <label data-i18n="tabAir"></label>
-      <div class="seg" id="wx-seg">
-        <button type="button" data-wx="auto" class="on" data-i18n="wxAuto"></button>
-        <button type="button" data-wx="clear" data-i18n="wxClear"></button>
-        <button type="button" data-wx="haze" data-i18n="wxHaze"></button>
-        <button type="button" data-wx="rain" data-i18n="wxRain"></button>
+      <label id="wx-group-label" data-i18n="tabAir"></label>
+      <div class="seg" id="wx-seg" role="group" aria-labelledby="wx-group-label">
+        <button type="button" data-wx="auto" class="on" aria-pressed="true" data-i18n="wxAuto"></button>
+        <button type="button" data-wx="clear" aria-pressed="false" data-i18n="wxClear"></button>
+        <button type="button" data-wx="haze" aria-pressed="false" data-i18n="wxHaze"></button>
+        <button type="button" data-wx="rain" aria-pressed="false" data-i18n="wxRain"></button>
       </div>
     </div>
     <p class="note" id="air-note" data-i18n="airNote"></p>
@@ -2194,8 +2290,10 @@ applyBoot();
 </div>
 <div id="glass-wipe" hidden aria-hidden="true"></div>
 <div id="crt" aria-hidden="true"></div>
-<script src="https://unpkg.com/three@0.128.0/build/three.min.js" onerror="bootFail()"></script>
-<script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js" onerror="bootFail()"></script>
+<script src="https://unpkg.com/three@0.128.0/build/three.min.js" crossorigin="anonymous"></script>
+<script>if (!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js" crossorigin="anonymous" onerror="bootFail()">\x3c/script>');</script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js" crossorigin="anonymous"></script>
+<script>if (!window.THREE || !THREE.OrbitControls) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" crossorigin="anonymous" onerror="bootFail()">\x3c/script>');</script>
 <script>
 function raiseCity() {
 // Texture baking reads the same canvas more than once. Without this, each
@@ -2268,6 +2366,28 @@ const glOpts = {
 // plane it never writes, and that plane is bandwidth on every pixel.
 if (handset) glOpts.stencil = false;
 const renderer = new THREE.WebGLRenderer(glOpts);
+let glContextLost = false;
+renderer.domElement.addEventListener("webglcontextlost", (ev) => {
+  ev.preventDefault();
+  glContextLost = true;
+  if (typeof walkHeld !== "undefined" && walkHeld) walkHeld.clear();
+  if (typeof clearLookDrag === "function") clearLookDrag();
+  if (typeof releaseStick === "function") releaseStick();
+  if (typeof releaseCanvasSources === "function" && releaseCanvasSources.done) {
+    bootFail("lost");
+  }
+}, false);
+renderer.domElement.addEventListener("webglcontextrestored", () => {
+  if (typeof releaseCanvasSources === "function" && releaseCanvasSources.done) {
+    bootFail("lost");
+    return;
+  }
+  glContextLost = false;
+  if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
+  if (typeof shadowWarm !== "undefined") shadowWarm = Math.max(shadowWarm, 4);
+  if (typeof uWetReflOn !== "undefined") uWetReflOn.value = 0;
+  if (typeof uRoofReflOn !== "undefined") uRoofReflOn.value = 0;
+}, false);
 if (handset) {
   renderer.autoClearStencil = false;
   renderer.domElement.style.touchAction = "none";
@@ -18663,12 +18783,23 @@ function setCardKicker(chapterId, fallback) {
   else el.textContent = fallback || "";
 }
 function portraitSheet() {
-  return window.matchMedia("(aspect-ratio <= 1)").matches;
+  return window.matchMedia("(max-aspect-ratio: 1/1)").matches;
+}
+function syncModalBody() {
+  if (!document.body) return;
+  const ids = ["settings-layer", "onboard-layer", "run-sheet-layer", "legend-layer"];
+  let anyOpen = false;
+  for (let i = 0; i < ids.length; i++) {
+    const el = document.getElementById(ids[i]);
+    if (el && !el.hidden) { anyOpen = true; break; }
+  }
+  document.body.classList.toggle("modal-open", anyOpen);
 }
 function closeLegend() {
   const layer = document.getElementById("legend-layer");
   const legend = document.getElementById("legend");
   if (layer) layer.hidden = true;
+  syncModalBody();
   if (legend) {
     legend.classList.remove("open");
     legend.style.zoom = "";
@@ -18688,6 +18819,7 @@ function setLegend(open) {
     closeCard();
   }
   layer.hidden = !open;
+  syncModalBody();
   legend.classList.toggle("open", open);
   legend.style.zoom = "";
   if (open) legend.scrollTop = 0;
@@ -18745,6 +18877,8 @@ function fitCard() {
   });
 }
 function fitLegend() {
+  const layer = document.getElementById("legend-layer");
+  if (!layer || layer.hidden) return;
   const legend = document.getElementById("legend");
   if (legend) legend.style.zoom = "";
 }
@@ -18900,15 +19034,15 @@ function walkKey(code) {
     || code === "ShiftLeft" || code === "ShiftRight";
 }
 addEventListener("keydown", e => {
-  if (walkMode && !run.sheet && walkKey(e.code)) {
+  if (walkMode && !run.sheet && !runPaused() && walkKey(e.code)) {
     walkHeld.add(e.code);
     e.preventDefault();
   }
   if (e.repeat) return;
-  if (e.key === "Escape") { setSettings(false); setLegend(false); return; }
+  if (e.key === "Escape") { setSettings(false); setLegend(false); closeCard(); return; }
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
   if (e.key === "1" && !deliveryOn) go("air");
-  if (e.code === "KeyF" && !run.sheet) { runUse(); e.preventDefault(); }
+  if (e.code === "KeyF") { runUse(); e.preventDefault(); }
   if (e.code === "KeyE" && walkMode && !walkGlide && !run.sheet && !runPaused()) {
     if (roofStay) {
       const exDoor = roofExitNear();
@@ -19415,11 +19549,12 @@ function fitDockPair(row) {
   fitDockLine(readout, b * scale);
 }
 function fitDockText() {
+  const controls = document.getElementById("controls");
+  if (!controls || !controls.getClientRects().length) return;
   const gen = ++fitDockGen;
   const run = () => {
     if (gen !== fitDockGen) return;
-    const controls = document.getElementById("controls");
-    if (!controls || !controls.getClientRects().length) return;
+    if (!controls.getClientRects().length) return;
     const dock = document.getElementById("dock-cut");
     if (dock) {
       dock.querySelectorAll(":scope > .row").forEach(row => {
@@ -19463,12 +19598,22 @@ function setSettings(open) {
   const btn = document.getElementById("toggle-settings");
   if (!layer || !btn) return;
   if (open && (deliveryOn || walkMode)) open = false;
+  const wasOpen = !layer.hidden;
   layer.hidden = !open;
+  syncModalBody();
   btn.classList.toggle("on", open);
   btn.setAttribute("aria-expanded", open ? "true" : "false");
   if (open) {
     closeLegend();
     closeCard();
+    if (!wasOpen) {
+      requestAnimationFrame(() => {
+        const entry = document.getElementById("rain-snd") || document.getElementById("settings-back");
+        if (entry && !layer.hidden) entry.focus();
+      });
+    }
+  } else if (wasOpen && !deliveryOn && !walkMode && !btn.hidden) {
+    btn.focus();
   }
 }
 document.getElementById("toggle-settings").onclick = () => {
@@ -19494,7 +19639,7 @@ const I18N = {
     useClinic: "無牌診所或者牙醫", useSchool: "學堂、幼稚園、教會課室", useTemple: "廟宇、神廳、街坊會",
     useShop: "舖頭、麻雀館、食肆", useService: "樓梯、走廊、水房、貨倉",
     legendNote: "分區跟返本書啲章節。色物語：底層唔見天日，全靠唔同色溫嘅光管。鳥籠物語：有光嘅窗多數包喺連續伸出嚟嘅鐵網花籠入面，一個花籠橫跨同一層幾隻窗，玻璃喺鐵網入面。露台有淺有深、生鏽、蓋帆布同晾滿衫。多數頂頭蓋住塊舊鐵皮，玻璃前面仲有鐵窗花。北面最長最深；大約一米闊嘅窄巷只係伸出一截，兩邊唔會掂到；暗核就完全冇。すきま物語：大約一米嘅樓隙，有滴水同垃圾網。生活物語：大井用到一九五〇年代先封，之後靠八條市政水喉，食水要人擔上樓。地下舖頭跟約一九八七年嘅相整出嚟，唔係逐間測繪。舖頭隔籬跟返一九八七年嘅相留返條窄樓梯：石屎級、摺埋一邊嘅鐵閘、一盞燈膽，紅紙寫「出入」同「平安」，唔寫門牌。相入面西城路將牙科招牌疊滿成條街，光明街係魚蛋、麵廠同燒味，龍津路呢個時期多數係士多同家庭工場，龍津道留低麻雀館、藥舖同食肆，一米左右嘅橫巷多數得一道鐵閘。城寨入面嘅招牌寫喺舖面牆上；外面東頭村道、東正道同賈炳達道，啲舖頭就將刀牌伸出馬路，大細唔同，疏密亦唔齊，只寫行當，唔寫冇測繪嘅舖名。涼茶舖擺大金屬茶壺，藥房成幅牆都係抽屜，麵廠冇窗、檯面鋪滿麵粉，燒味吊喺爐前，麻雀同牌九掛布簾。天台跟一九八〇年代尾嘅相：鍍鋅圓水箱同魚骨天線擺滿天台，仲有鐵皮屋同晾衫架。部分巷牆外搭咗竹棚，窄巷唔會頂住行路。橫巷路面係磨蝕爆裂嘅濕石屎，有補丁同水漬，貼牆有條水渠。巷牆貼滿街招：牙科、吉屋出租、跌打、涼茶、通渠、魚蛋、錄影帶，一層疊一層，邊位撕爛晒，同樣只寫行當。窄巷一樓底用石屎、木板或者鐵皮分段封起，日光只係喺路口落嚟；頭頂係水喉、電線、滴水同唔同色溫嘅光管，未封嘅罅位拉住垃圾網。闊街只係高處拉線，一樓底掛幾支光管，牆邊間唔中擺膠盆、木箱同膠凳，唔會阻住中間條路。街上啲人跟返同期巷照：背心、短袖、膠拖鞋、膠袋、菜籃、擔挑同水桶，落雨先會開遮，人數唔代表統計。外面東頭村道、東正道同賈炳達道靠城寨嗰邊亦都有人行。書入面全景有入緊航道嘅廣體客機，外圍馬路有奶油紅雙層巴士同市區車；呢個模型都有架放咗起落架嘅廣體客機低飛過南面天台，向東入航道，淨係跟當年塗裝，唔寫航空公司名。東頭村道北面同其餘外牆加上窗式冷氣機、竹升、直落水喉同鐵窗花，北面招牌最密；暗巷就唔會有冷氣機。",
-    cardKicker: "地點", cardTitle: "城寨", cardBody: "拉畫面轉角度，滾輪縮放。剖面係本書嘅做法：一座冇正立面嘅城，唯有切開嚟睇。撳一棟樓，睇吓佢有幾多層同埋地下做邊行。",
+    cardKicker: "地點", cardTitle: "城寨", cardBody: "拉畫面轉角度，滾輪縮放。撳一棟樓，睇吓佢有幾多層同埋地下做邊行。",
     statFoot: "矩形城廓", statArea: "面積", statCensus: "一九八七年調查", statPeak: "報導高峰（通常計埋西頭村）",
     statCap: "航道同屋脊", statCapVal: "航道約 45 米，屋脊約 35 米", statLifts: "全城𨋢", statLiftsVal: "大約三部", statMass: "模型樓宇",
     sectionLabel: "東西剖面", floorLabel: "樓層切面", zonesLabel: "分區", viewsLabel: "視角",
@@ -19514,6 +19659,8 @@ const I18N = {
     enterBtn: "上天台",
     exitBtn: "落樓",
     backBtn: "返回",
+    closeBtn: "關閉",
+    moveLabel: "移動",
     hintWalk: "拉畫面周圍望 · W A S D 行路 · Shift 跑快啲",
     cutOff: "未切開", cutOn: "留返北面，切口向南",
     yamenMeta: "北面係兩層青年中心，東面老人中心留咗兩個天井，西面係八層義學大樓，南端係衙門閘樓。",
@@ -19546,7 +19693,7 @@ const I18N = {
     useClinic: "Unlicensed clinic or dentist", useSchool: "School, kindergarten, church room", useTemple: "Temple, shrine, association hall",
     useShop: "Shop, mahjong, eating house", useService: "Stair, corridor, water room, store",
     legendNote: "Zones follow the book’s chapter headings, kept in Japanese as printed. 色物語: no sun downstairs, fluorescent tubes of different colour temperatures. 鳥籠物語: lit windows sit inside continuous cantilevered wire-mesh balconies, the glass behind the mesh. A flower cage runs across several windows on the same floor. The balconies are shallow, deep, rusted, tarp-covered or hung with laundry. Most of them carry a weathered metal sheet for a roof, and a bar guard sits on the window behind the mesh. The north front carries the longest and the deepest. A lane about a metre wide gets only a short projection, so the two sides do not meet. The dark core has none. すきま物語: metre-wide gaps, drip, refuse nets. 生活物語: the great well lasted until the 1950s, then eight municipal pipes, and water carried upstairs. Ground floors follow photographs from about 1987. They are not a shop-by-shop survey. Where that floor is shops, a narrow stair stands beside them, as on the 1987 fronts: steep concrete steps, a collapsible gate folded to one jamb, a bare bulb, and red paper reading 出入 and 平安. No house number. In the photographs, dental signs stack on West City Road. Kwong Ming Street is fish balls, noodle works and roast meat. Lung Chun Avenue by then was groceries and family workshops. Lung Tsun Road still has mahjong, dispensaries and cooked food. A lane about a metre wide is mostly a metal gate. Inside the walls the sign is painted on the shop. Outside, on Tung Tau Tsuen Road, Tung Tsing Road and Carpenter Road, blade signs project over the pavement: boards of different sizes, set at irregular intervals. They name the trade, not an unsurveyed shop. Herbal shops keep large metal urns, a dispensary is a wall of drawers, noodle rooms have no window and flour on the table, roast meat hangs in front of the furnace, and mahjong and pai kau keep a cloth across the door. Roofs follow late-1980s photographs: galvanized tanks and fishbone aerials stand on the roof face, with zinc huts and washing lines. Bamboo scaffolds stand off some alley walls and stay out of the metre lanes. Alleys are worn wet concrete, cracked, patched and pooled, with a channel along one wall. The walls carry the handbills in the photographs, pasted at random and in layers: dentists, rooms to let, dit da, herbal tea, drains, fish balls, video. They name the trade. No shop name. On a narrow lane the first floor closes in stretches of concrete, boards or zinc, so daylight comes in at the crossings. Pipes, cables, drips and fluorescent tubes of different colour temperatures run under that ceiling, and refuse nets cross the open gaps. Wider streets keep a high cable, a few tubes under the first floor, and the odd basin, crate or plastic stool against the wall, clear of the walking line. People in the alleys follow the same photographs: singlets, short sleeves, rubber slippers, plastic bags, baskets, a shoulder pole and buckets. Umbrellas open only in the rain. They are not a count of residents. A few also walk the building side of Tung Tau Tsuen Road, Tung Tsing Road and Carpenter Road. The book’s panorama puts a widebody on the flight path and cream-and-red buses on the outer roads. This model flies one widebody low over the south roofs, gear down, eastbound on the approach, in period colours and with no airline name. The outer roads keep the cream-and-red buses and city traffic, in livery only. Window units, bamboo poles, downpipes and cage grilles follow the same photographs and sit on the outer faces, densest on the north front. The dark alleys do not grow air-conditioners.",
-    cardKicker: "Site", cardTitle: "The city", cardBody: "Drag to orbit. Scroll to walk the scale. The section is the book’s move: a city with no facade, opened on one cut. Click a block to read its storeys and the ground-floor trade.",
+    cardKicker: "Site", cardTitle: "The city", cardBody: "Drag to orbit. Scroll to walk the scale. Click a block to read its storeys and the ground-floor trade.",
     statFoot: "Rectangular wall", statArea: "Area", statCensus: "1987 survey", statPeak: "Reported peak, often with Sai Tau Tsuen",
     statCap: "Flight path and roofs", statCapVal: "flight path ~45 m, roofs ~35 m", statLifts: "Lifts in the whole city", statLiftsVal: "about three", statMass: "Masses in this model",
     sectionLabel: "East–west section", floorLabel: "Floor clip", zonesLabel: "Zones", viewsLabel: "Views",
@@ -19566,6 +19713,8 @@ const I18N = {
     enterBtn: "Roof",
     exitBtn: "Exit",
     backBtn: "Back",
+    closeBtn: "Close",
+    moveLabel: "Move",
     hintWalk: "Drag to look · W A S D walks · Shift is quicker",
     cutOff: "no cut", cutOn: "keeping the north side, cut faces south",
     yamenMeta: "Youth centre across the north, old people's centre with two light wells on the east, eight-storey 義學大樓 on the west, yamen gate at the south.",
@@ -19598,7 +19747,7 @@ const I18N = {
     useClinic: "無免許の医院・歯科", useSchool: "学堂、幼稚園、教会の部屋", useTemple: "廟、神棚、坊衆の会",
     useShop: "店舗、麻雀、食肆", useService: "階段、廊下、水場、倉庫",
     legendNote: "区分は書の章題のまま。色物語は下層に日が差さず蛍光灯の色温度が並ぶこと。鳥籠物語は、光のある窓を連続した持ち出しの金網バルコニーに収め、ガラスは網の内側にある。花籠は同じ階の複数の窓にまたがる。浅いもの、深いもの、錆びたもの、タープを掛けたもの、洗濯物を干したものがある。多くは古びた鉄板を屋根にし、網の内側の窓には鉄格子が付く。北面が最も長く深い。幅一メートルほどの巷は出を短くし、向かいと触れない。暗い核には置かない。すきま物語は約一メートルの隙間、滴る管、ごみ網。生活物語は一九五〇年代まで残った大井と、その後の市政の水管八本、楼上へ運ぶ水。地下の店先は一九八七年頃の写真に合わせたもので、一軒ずつの測量ではない。店のある面には、一九八七年の写真どおり幅の狭い階段を脇に置く。急なコンクリート段、片側へ畳んだ伸縮門、裸電球、赤い紙の出入と平安。番地は書かない。写真では西城路に歯科の招牌が壁へ重なる。光明街は魚団子、製麺、焼味。龍津路はこの時期、雑貨と家庭工場が多い。龍津道には麻雀、薬舗、食肆が残る。幅一メートルほどの横巷は、たいてい鉄の扉だけである。城内の招牌は店の壁に書く。城外の東頭村道、東正道、賈炳達道では、刀牌が路面へ突き出す。板の大きさはまちまちで、通りに沿って間隔も揃えない。書くのは業種だけで、測っていない店名は書かない。涼茶は大きな金属の壺。薬房は引き出しの壁。製麺は窓がなく、粉が台を覆う。焼味は炉の前に吊る。麻雀と牌九は布で入口を隠す。屋上は一九八〇年代末の写真に合わせ、亜鉛メッキの円形水槽と魚骨アンテナを屋上面に置く。トタン小屋と物干しもある。竹の足場は一部の路地の壁から出し、幅一メートルの巷は通す。路地は摩耗してひび割れた湿ったコンクリートで、補修跡、染み、水たまりがあり、壁際に側溝が一本ある。壁には写真どおりのビラが重なって貼ってある。歯科、空き家、跌打、涼茶、通渠、魚団子、ビデオ。書くのは業種だけで、測っていない店名は書かない。狭い巷は一階の床がコンクリート、板、トタンで途切れ途切れに塞がり、昼の光は辻から入る。その天井下に管、電線、滴り、色温度の違う蛍光灯が走り、開いた隙間にごみ網がかかる。広い街は高い位置の線と、一階の下の蛍光灯を数本置き、壁際にたらい、箱、プラスチックの腰掛けを置く。通りの中央は空けてある。路地の人は同じ時期の写真に合わせ、ランニング、半袖、ゴム草履、袋、籠、天秤棒と桶にする。傘は雨のときだけ開く。人数は居住者の数ではない。東頭村道、東正道、賈炳達道では、建物側を歩く人もいる。書のパノラマには航路へ入るワイドボディと、外周のクリームと赤の二階バスがある。この模型は、脚を出したワイドボディが一機、南の屋根のすぐ上を東へ進み航路へ入る。塗装は時代の色だけで、航空会社の名前は書かない。外周のバスと車も塗色だけである。窓用冷房、竹竿、竪樋、鉄格子は同じ時期の写真に合わせ、外壁に置く。北面が最も密で、暗い路地には冷房を付けない。",
-    cardKicker: "地点", cardTitle: "九龍城砦", cardBody: "ドラッグで周回、スクロールで距離。断面は書のやり方で、正面を持たない都市を一刀で開く。棟をクリックすると階数と地下の業種が読める。",
+    cardKicker: "地点", cardTitle: "九龍城砦", cardBody: "ドラッグで周回、スクロールで距離。棟をクリックすると階数と地下の業種が読める。",
     statFoot: "矩形の城郭", statArea: "面積", statCensus: "一九八七年の調査", statPeak: "報道のピーク（西頭村を含むことが多い）",
     statCap: "航路と屋根", statCapVal: "航路約 45m、屋根約 35m", statLifts: "城内の昇降機", statLiftsVal: "およそ三基", statMass: "モデルの棟",
     sectionLabel: "東西断面", floorLabel: "階の切断", zonesLabel: "区域", viewsLabel: "視点",
@@ -19618,6 +19767,8 @@ const I18N = {
     enterBtn: "屋上へ",
     exitBtn: "降りる",
     backBtn: "戻る",
+    closeBtn: "閉じる",
+    moveLabel: "移動",
     hintWalk: "ドラッグで見る · W A S D で歩く · Shift で速く",
     cutOff: "切断なし", cutOn: "北側を残し、断面は南向き",
     yamenMeta: "北は二階の青年中心、東の老人中心に光庭が二つ、西は八階の義学大樓、南端は衙門の門。",
@@ -19682,6 +19833,7 @@ function showPick(u) {
 }
 function applyLang(next) {
   lang = next;
+  if (typeof bootLang !== "undefined") bootLang = next;
   document.documentElement.lang = next === "zh" ? "zh-HK" : next;
   document.querySelectorAll("[data-i18n]").forEach(el => {
     const key = el.getAttribute("data-i18n");
@@ -19706,10 +19858,18 @@ function applyLang(next) {
   if (settingsPanel && I18N[lang].tabSettings) settingsPanel.setAttribute("aria-label", I18N[lang].tabSettings);
   const legendPanel = document.getElementById("legend");
   if (legendPanel && I18N[lang].keyBtn) legendPanel.setAttribute("aria-label", I18N[lang].keyBtn);
+  const closeCardBtn = document.getElementById("close-card");
+  if (closeCardBtn && I18N[lang].closeBtn) closeCardBtn.setAttribute("aria-label", I18N[lang].closeBtn);
+  const walkStickEl = document.getElementById("walk-stick");
+  if (walkStickEl && I18N[lang].moveLabel) walkStickEl.setAttribute("aria-label", I18N[lang].moveLabel);
   document.querySelectorAll("[data-zone]").forEach(b => { b.textContent = placeName(b.dataset.zone); });
   ["zh", "en", "ja"].forEach(code => {
     const b = document.getElementById("lang-" + code);
-    if (b) b.classList.toggle("on", code === lang);
+    if (b) {
+      const on = code === lang;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    }
   });
   uiText.cutOff = I18N[lang].cutOff || "";
   uiText.cutOn = I18N[lang].cutOn || "";
@@ -19726,16 +19886,30 @@ function applyLang(next) {
   if (paintClock.ready) paintClock(true);
   focusViewButton();
   fitDockText();
+  if (typeof runPaint === "function" && typeof run !== "undefined" && run && run.shops) runPaint();
   fitRunHub();
   if (typeof flushGlass === "function") flushGlass();
 }
 let pointerX = 0, pointerY = 0;
+function clearLookDrag() {
+  if (!lookDrag) return;
+  const id = lookDrag.id;
+  lookDrag = null;
+  try {
+    if (renderer.domElement.hasPointerCapture && renderer.domElement.hasPointerCapture(id)) {
+      renderer.domElement.releasePointerCapture(id);
+    }
+  } catch (e) {}
+}
 renderer.domElement.addEventListener("pointerdown", (ev) => {
-  pointerX = ev.clientX;
-  pointerY = ev.clientY;
-  if (!walkMode || ev.button !== 0) return;
+  if (!walkMode) {
+    pointerX = ev.clientX;
+    pointerY = ev.clientY;
+    return;
+  }
+  if (ev.button !== 0 || lookDrag !== null) return;
   lookDrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
-  renderer.domElement.setPointerCapture(ev.pointerId);
+  try { renderer.domElement.setPointerCapture(ev.pointerId); } catch (e) {}
   ev.preventDefault();
 });
 renderer.domElement.addEventListener("pointermove", (ev) => {
@@ -19754,10 +19928,19 @@ renderer.domElement.addEventListener("pointermove", (ev) => {
   walkPitch = Math.max(-1.55, Math.min(0.58, walkPitch));
 });
 function endLook(ev) {
-  if (lookDrag && ev.pointerId === lookDrag.id) lookDrag = null;
+  if (lookDrag && ev.pointerId === lookDrag.id) clearLookDrag();
 }
 renderer.domElement.addEventListener("pointerup", endLook);
 renderer.domElement.addEventListener("pointercancel", endLook);
+renderer.domElement.addEventListener("lostpointercapture", endLook);
+addEventListener("blur", clearLookDrag);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    walkHeld.clear();
+    clearLookDrag();
+    if (typeof releaseStick === "function") releaseStick();
+  }
+});
 function recordFromHit(hit) {
   const ud = hit.object.userData;
   if (!ud) return null;
@@ -19791,9 +19974,6 @@ renderer.domElement.addEventListener("pointerup", (ev) => {
   showPick(u);
 });
 document.getElementById("lang-zh").onclick = () => applyLang("zh");
-document.getElementById("lang-en").onclick = () => applyLang("en");
-document.getElementById("lang-ja").onclick = () => applyLang("ja");
-applyLang(lang);
 document.getElementById("lang-en").onclick = () => applyLang("en");
 document.getElementById("lang-ja").onclick = () => applyLang("ja");
 applyLang(lang);
@@ -29009,7 +29189,7 @@ function runIsKeeperJobPost(postIdx) {
   if (slips) {
     for (let i = 0; i < slips.length; i++) {
       const s = slips[i];
-      if (s && s.slip && s.slip.starter && s.keeper && s.keeper.i === postIdx) return true;
+      if (s && s.slip && s.slip.starter && (s.post === postIdx || (s.keeper && s.keeper.i === postIdx))) return true;
     }
   }
   return false;
@@ -31418,7 +31598,9 @@ function markAir(id, name) {
   if (!seg) return;
   seg.querySelectorAll("button").forEach(b => {
     const key = id === "tod-seg" ? b.dataset.tod : b.dataset.wx;
-    b.classList.toggle("on", key === name);
+    const on = key === name;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
   });
 }
 function todForward(from, to) {
@@ -31850,13 +32032,14 @@ function cityPan(ctx, node, where) {
   pan.connect(where);
   return pan;
 }
-function cityDone(nodes) {
-  rainSound.voices = (rainSound.voices || 0) + 1;
+function cityDone(nodes, ambient) {
+  const countAmbient = ambient !== false;
+  if (countAmbient) rainSound.voices = (rainSound.voices || 0) + 1;
   let done = false;
   return function () {
     if (!done) {
       done = true;
-      rainSound.voices = Math.max(0, (rainSound.voices || 1) - 1);
+      if (countAmbient) rainSound.voices = Math.max(0, (rainSound.voices || 1) - 1);
     }
     for (let i = 0; i < nodes.length; i++) {
       try { nodes[i].disconnect(); } catch (err) {}
@@ -32303,7 +32486,7 @@ function playRunSfx(kind, opt) {
     g.connect(out);
     o.start(t + delay);
     o.stop(t + delay + dur + 0.015);
-    o.onended = cityDone(nodes);
+    o.onended = cityDone(nodes, false);
   }
   function noise(buf, filterType, f0, f1, q, delay, dur, peak) {
     if (!buf) return;
@@ -32322,7 +32505,7 @@ function playRunSfx(kind, opt) {
     flt.connect(g);
     g.connect(out);
     src.start(t + delay, 0, dur + 0.02);
-    src.onended = cityDone([src, flt, g]);
+    src.onended = cityDone([src, flt, g], false);
   }
   if (kind === "pickup") {
     const lift = opt === "lift";
@@ -32654,7 +32837,7 @@ function bgmPlayStep(ctx, t, step, durStep) {
       g.connect(dest);
       o.start(t);
       o.stop(t + dur + 0.02);
-      o.onended = cityDone([o, g]);
+      o.onended = cityDone([o, g], false);
     }
   }
   // 2. Warm round bass on beats 1 and 3 (steps 0 and 4)
@@ -32673,7 +32856,7 @@ function bgmPlayStep(ctx, t, step, durStep) {
     g.connect(dest);
     o.start(t);
     o.stop(t + dur + 0.02);
-    o.onended = cityDone([o, g]);
+    o.onended = cityDone([o, g], false);
   }
   // 3. Sparse pentatonic bell/epiano lead with soft tape echo
   const mel = BGM_MELODY[step & 63];
@@ -32693,7 +32876,7 @@ function bgmPlayStep(ctx, t, step, durStep) {
       g.connect(dest);
       o.start(t + dt);
       o.stop(t + dt + dur + 0.02);
-      o.onended = cityDone([o, g]);
+      o.onended = cityDone([o, g], false);
     }
   }
   // 4. Soft lofi boom-bap percussion (kick on 0, 3; brush snare on 2, 6; swung hat)
@@ -32709,7 +32892,7 @@ function bgmPlayStep(ctx, t, step, durStep) {
     g.connect(dest);
     o.start(t);
     o.stop(t + 0.16);
-    o.onended = cityDone([o, g]);
+    o.onended = cityDone([o, g], false);
   }
   if ((sub === 2 || sub === 6) && rainSound.whiteBuf) {
     const src = ctx.createBufferSource();
@@ -32726,7 +32909,7 @@ function bgmPlayStep(ctx, t, step, durStep) {
     bp.connect(g);
     g.connect(dest);
     src.start(t, 0, 0.11);
-    src.onended = cityDone([src, bp, g]);
+    src.onended = cityDone([src, bp, g], false);
   }
   if (rainSound.dropBuf) {
     const swing = (sub & 1) ? stepDur * 0.08 : 0;
@@ -32744,7 +32927,7 @@ function bgmPlayStep(ctx, t, step, durStep) {
     hp.connect(g);
     g.connect(dest);
     src.start(t + swing, 0, 0.045);
-    src.onended = cityDone([src, hp, g]);
+    src.onended = cityDone([src, hp, g], false);
   }
 }
 function stepBgm(now) {
@@ -33259,6 +33442,7 @@ function setStreet(kind, fromPlace) {
     renderer.domElement.style.touchAction = "none";
   } else {
     walkGlide = null;
+    roofBridgeWalk = null;
     walkHeld.clear();
     lookDrag = null;
     controls.enabled = true;
@@ -33276,6 +33460,10 @@ function setStreet(kind, fromPlace) {
   if (!streetPropsLive()) {
     for (let i = 0; i < shopStreams.length; i++) packShopStay(shopStreams[i]);
     shopCam.walk = false;
+    shopCam.stayPacked = true;
+    shopCam.pending = false;
+    shopCam.mode = "stay";
+    shopCam.cursor = shopStreams.length;
   }
 }
 function applyWalkGlide(g, s) {
@@ -34573,6 +34761,7 @@ function runPlaceRider(dt, moving, travel, ux, uz) {
 }
 function enterRoof(door) {
   if (!door || !door.live || roofStay) return;
+  roofBridgeWalk = null;
   roofStay = {
     deck: door.deck, door: door, y: door.deck.y, blocks: door.deck.blocks,
     x0: door.deck.x + ROOF_EDGE, z0: door.deck.z + ROOF_EDGE,
@@ -34823,10 +35012,10 @@ function runStreet(name) {
   return name;
 }
 function runCurrentStreet() {
-  if (walkZ < 1.5) return lang === "en" ? "Tung Tau Tsuen Rd" : "東頭村道";
-  if (walkZ > SITE_D - 1.5) return lang === "en" ? "Carpenter Rd" : "賈炳達道";
-  if (walkX > SITE_W - 1.5) return lang === "en" ? "Tung Tsing Rd" : "東正道";
-  if (walkX < 1.5) return lang === "en" ? "Sai Tau Tsuen" : "西頭村";
+  if (walkZ < 1.5) return lang === "en" ? "Tung Tau Tsuen Rd" : lang === "ja" ? "東頭村道" : "東頭村道";
+  if (walkZ > SITE_D - 1.5) return lang === "en" ? "Carpenter Rd" : lang === "ja" ? "賈炳達道" : "賈炳達道";
+  if (walkX > SITE_W - 1.5) return lang === "en" ? "Tung Tsing Rd" : lang === "ja" ? "東正道" : "東正道";
+  if (walkX < 1.5) return lang === "en" ? "Sai Tau Tsuen" : lang === "ja" ? "西頭村" : "西頭村";
   const z = zoneAt(walkX, walkZ);
   return placeName(z);
 }
@@ -34939,6 +35128,9 @@ function runShopTrading(kind) {
   const span = SHOP_HOURS[kind];
   if (!span) return hour >= 7 && hour < 23;
   return hourInSpan(hour, span);
+}
+function runSlipLive(shop) {
+  return !!(shop && shop.slip && (shop.slip.starter || shopOpenNow(shop.kind)));
 }
 // The recess plus the doorway. A shuttered bay is always closed. The rest
 // follow the gate the player is looking at.
@@ -35166,7 +35358,7 @@ function runPickClusterDeck(door, salt) {
   if (!own || runSpotTaken(own.x, own.z)) return null;
   return { deck: root, spot: own, hops: 0, anchorX: door.upX, anchorZ: door.upZ };
 }
-function runMark(x, z, selfKind) {
+function runMarkKind(x, z, selfKind) {
   let best = null, bestD = 14;
   const shops = runShops();
   for (let i = 0; i < shops.length; i++) {
@@ -35175,24 +35367,28 @@ function runMark(x, z, selfKind) {
     const d = Math.hypot(s.x - x, s.z - z);
     if (d < bestD) { bestD = d; best = s; }
   }
-  if (!best) return "";
-  return runWord(best.kind);
+  return best ? best.kind : "";
+}
+function runMark(x, z, selfKind) {
+  const k = runMarkKind(x, z, selfKind);
+  return k ? runShopName(k) : "";
 }
 function runDestLine(dest) {
   const street = runStreet(dest.street);
-  const mark = dest.mark;
+  const mark = dest.markKind ? runShopName(dest.markKind) : (dest.mark || "");
   if (dest.roof) {
     const tail = mark ? mark + runText("stair") : "";
-    if (lang === "en") return runText("roof") + " · " + street + (tail ? " · beside the " + mark : "");
+    if (lang === "en") return runText("roof") + " · " + street + (mark ? " · beside the " + mark + runText("stair") : "");
     return runText("roof") + " · " + street + (tail ? " · " + tail : "");
   }
   if (dest.keeper) {
     const who = mark || "";
     if (lang === "en") return street + (who ? " · the " + who + runText("keeper") : " · a shopkeeper");
+    if (lang === "ja") return street + " · " + (who ? who + runText("keeper") : "店主");
     return street + " · " + who + runText("keeper");
   }
   const tail = mark ? mark + runText("beside") : runText("door");
-  if (lang === "en") return street + (mark ? " · the " + mark + " door" : "");
+  if (lang === "en") return street + (mark ? " · the " + mark + runText("beside") : " · " + runText("door"));
   return street + " · " + tail;
 }
 function runMouthFar(x, z, shop) {
@@ -35386,7 +35582,7 @@ function runPickKeeper(shop, maxDist, salt) {
       dest: {
         roof: false, keeper: true, post: post.i, sit: post.stance === "sit",
         x: s.x, z: s.z, y: GROUND_Y, yaw: post.rot,
-        street: s.street, mark: runWord(s.kind), dist: d, door: -1,
+        street: s.street, markKind: s.kind, mark: runShopName(s.kind), dist: d, door: -1,
         alley: alley, crossSector: sec !== srcSec
       }
     });
@@ -35418,12 +35614,13 @@ function runPickDest(shop, mode, maxDist, salt) {
       if (sec !== srcSec) score += 10;
       if (run.recentStreets && run.recentStreets.indexOf(s.street) >= 0) score -= 18;
       if (run.recentSectors && run.recentSectors.indexOf(sec) >= 0) score -= 10;
+      const mk = runMarkKind(stand.x, stand.z, s.kind);
       pool.push({
         score: score,
         dest: {
           roof: false, keeper: false, sit: !!stand.sit,
           x: stand.x, z: stand.z, y: GROUND_Y, yaw: stand.yaw,
-          street: s.street, mark: runMark(stand.x, stand.z, s.kind), dist: d, door: -1,
+          street: s.street, markKind: mk, mark: mk ? runShopName(mk) : "", dist: d, door: -1,
           alley: alley, crossSector: sec !== srcSec
         }
       });
@@ -35450,6 +35647,7 @@ function runPickDest(shop, mode, maxDist, salt) {
       if (street !== shop.street) score += 12;
       if (run.recentDoors && run.recentDoors.indexOf(i) >= 0) score -= 35;
       if (run.recentSectors && run.recentSectors.indexOf(sec) >= 0) score -= 12;
+      const rmk = runMarkKind(door.x, door.z, shop.kind);
       pool.push({
         score: score,
         dest: {
@@ -35457,7 +35655,8 @@ function runPickDest(shop, mode, maxDist, salt) {
           x: spot.x, z: spot.z, y: spot.y,
           yaw: runFaceOpen(spot.x, spot.z, Math.atan2(spot.x - picked.anchorX, spot.z - picked.anchorZ), { deck: picked.deck }),
           street: street,
-          mark: runMark(door.x, door.z, shop.kind),
+          markKind: rmk,
+          mark: rmk ? runShopName(rmk) : "",
           dist: d, door: i, roofDeck: picked.deck, roofHops: picked.hops,
           clusterSize: clusterSize, crossSector: sec !== srcSec
         }
@@ -35501,6 +35700,10 @@ function runOrderReady(kind) {
   return true;
 }
 function runAnyOrderOpen() {
+  const active = runSlipShops();
+  for (let i = 0; i < active.length; i++) {
+    if (runSlipLive(active[i])) return true;
+  }
   const kinds = Object.keys(RUN_KIND_ITEM);
   for (let i = 0; i < kinds.length; i++) {
     if (shopOpenNow(kinds[i])) return true;
@@ -35657,6 +35860,7 @@ function runPlaceAtEntry() {
     setFloor(14);
   }
   walkGlide = null;
+  roofBridgeWalk = null;
   const pose = walkEntryPose();
   const spot = walkClear(pose.x, pose.z);
   walkX = spot.x;
@@ -36196,7 +36400,7 @@ function runTake(slip, now) {
     class: slip.class || "green", base: slip.base || FARE_BASE.green, dock: 0,
     cost: item.cost, drop: item.drop, rain: item.rain, roof: slip.dest.roof, keeper: !!slip.dest.keeper, sit: !!slip.dest.sit,
     post: slip.dest.post, x: slip.dest.x, z: slip.dest.z, y: slip.dest.y, yaw: slip.dest.yaw,
-    street: slip.dest.street, mark: slip.dest.mark, door: slip.dest.door,
+    street: slip.dest.street, mark: slip.dest.mark, markKind: slip.dest.markKind || "", door: slip.dest.door,
     roofDeck: slip.dest.roofDeck || null, roofHops: slip.dest.roofHops || 0,
     dist: slip.dest.dist, state: "carried", t0: now,
     first: false, second: false,
@@ -36233,7 +36437,7 @@ function runTake(slip, now) {
     id: job.id,
     kind: job.kind,
     itemKey: job.item,
-    shop: runWord(job.kind),
+    shop: runShopName(job.kind),
     item: runItemName(job.item),
     fee: 0,
     status: "open"
@@ -36587,7 +36791,7 @@ function runSpotHolos(now) {
     const shop = active[i];
     const limit = shop.holo ? HOLO_PARK_DIST : HOLO_SHOW_DIST;
     const dist = show ? Math.hypot(walkX - shop.x, walkZ - shop.z) : 1e9;
-    if (!show || !shop.slip || !shopOpenNow(shop.kind) || dist > limit) {
+    if (!show || !runSlipLive(shop) || dist > limit) {
       runParkHolo(shop);
       continue;
     }
@@ -36788,6 +36992,13 @@ function runSettle(now) {
     if (j.state === "carried" || j.state === "dropped") runFail(j, true);
   }
   playRunSfx("shiftEnd", run.earned);
+  walkHeld.clear();
+  releaseStick();
+  lookDrag = null;
+  run.speed = 0;
+  run.wasFast = false;
+  run.strideAmp = 0;
+  if (walkMode) runPlaceRider(0, false, 0);
   run.shift = 0;
   run.day = false;
   run.survivedAt = now;
@@ -36835,7 +37046,7 @@ function runNearSlip() {
   const shops = run.shops || [];
   for (let i = 0; i < shops.length; i++) {
     const s = shops[i];
-    if (!s.slip || !shopOpenNow(s.kind)) continue;
+    if (!runSlipLive(s)) continue;
     if (!runAtShopFront(s)) continue;
     const d = Math.hypot(walkX - s.x, walkZ - s.z);
     if (d < bestD) { bestD = d; best = s.slip; }
@@ -37133,7 +37344,7 @@ function runUse() {
   runPoint(now);
 }
 function runLine(job) {
-  const word = runWord(job.kind);
+  const word = runShopName(job.kind);
   const item = runItemName(job.item);
   return word + " · " + item;
 }
@@ -37148,7 +37359,7 @@ function runNearOrderShop() {
   const shops = run.shops || [];
   for (let i = 0; i < shops.length; i++) {
     const s = shops[i];
-    if (!s.slip || !shopOpenNow(s.kind)) continue;
+    if (!runSlipLive(s)) continue;
     if (!runAtShopFront(s)) continue;
     const post = runKeeperPost(s);
     const x = post ? post.x : s.x;
@@ -37314,16 +37525,18 @@ function runPaint() {
     if (run.ended) nearText = runText("ended");
     else if (show && !orderShop) {
       let far = null, farD = 1e9;
-      const shops = run.shops || [];
-      for (let i = 0; i < shops.length; i++) {
-        const s = shops[i];
-        if (!s.slip) continue;
-        const d = Math.hypot(walkX - s.x, walkZ - s.z);
-        if (run.intro < 3 && d < farD) { farD = d; far = s; }
+      if (run.intro < 3) {
+        const shops = run.shops || [];
+        for (let i = 0; i < shops.length; i++) {
+          const s = shops[i];
+          if (!runSlipLive(s)) continue;
+          const d = Math.hypot(walkX - s.x, walkZ - s.z);
+          if (d < farD) { farD = d; far = s; }
+        }
       }
       const fullShop = runCarrying() ? runNearOrderShop() : null;
       if (fullShop && fullShop.slip) nearText = runText("full");
-      else if (far && farD >= 6) nearText = runText("first") + " · " + runWord(far.kind) + " · " + runStreet(far.street);
+      else if (far && farD >= 6) nearText = runText("first") + " · " + runShopName(far.kind) + " · " + runStreet(far.street);
       else if (!run.day && !runAnyOrderOpen()) nearText = runText("shut");
     }
     if (nearTxt) {
@@ -37350,7 +37563,7 @@ function runPaint() {
       const thing = document.getElementById("run-order-item");
       const where = document.getElementById("run-order-where");
       const note = document.getElementById("run-order-note");
-      const tTxt = runText(slip.class || "green") + " · " + runWord(orderShop.kind);
+      const tTxt = runText(slip.class || "green") + " · " + runShopName(orderShop.kind);
       const iTxt = runItemName(slip.item);
       const wTxt = runDestLine(slip.dest);
       const nTxt = "$" + (slip.base || FARE_BASE.green) + " + " + (lang === "zh" ? "剩低秒數" : lang === "ja" ? "残り秒" : "seconds left");
@@ -37362,7 +37575,10 @@ function runPaint() {
     }
   }
   runPlacePrompt(prompt);
-  if (sheetLayer) sheetLayer.hidden = !run.sheet;
+  if (sheetLayer && sheetLayer.hidden !== !run.sheet) {
+    sheetLayer.hidden = !run.sheet;
+    syncModalBody();
+  }
   if (sheet) {
     sheet.hidden = !run.sheet;
     if (run.sheet) {
@@ -37460,7 +37676,7 @@ function runWaves() {
   const active = runSlipShops();
   for (let i = 0; i < active.length; i++) {
     const s = active[i];
-    if (!s.slip || !shopOpenNow(s.kind)) continue;
+    if (!runSlipLive(s)) continue;
     const post = runKeeperPost(s);
     if (!post) continue;
     if (Math.hypot(walkX - post.x, walkZ - post.z) > 4.2) continue;
@@ -37486,7 +37702,7 @@ const runNav = {
   heapIdx: [], heapF: []
 };
 function runPaused() {
-  if (document.hidden) return true;
+  if (document.hidden || glContextLost) return true;
   const s = document.getElementById("settings-layer");
   if (s && !s.hidden) return true;
   const l = document.getElementById("legend-layer");
@@ -38315,7 +38531,7 @@ function miniMapAims(ctx, pxPerM, cx, cy) {
   if (!runCarrying() && !roofStay && run.shops) {
     for (let i = 0; i < run.shops.length; i++) {
       const sh = run.shops[i];
-      if (!sh.slip || !shopOpenNow(sh.kind)) continue;
+      if (!runSlipLive(sh)) continue;
       const mp = toMap(sh.x, sh.z);
       const dx = mp.x - cx, dy = mp.y - cy;
       const dist = Math.hypot(dx, dy);
@@ -38442,7 +38658,7 @@ function miniMapDraw() {
   const shops = (typeof run !== "undefined" && run && run.shops) ? run.shops : [];
   let slipBits = 0;
   for (let i = 0; i < shops.length; i++) {
-    if (shops[i].slip && shopOpenNow(shops[i].kind)) slipBits = (slipBits * 31 + (i + 1)) | 0;
+    if (runSlipLive(shops[i])) slipBits = (slipBits * 31 + (i + 1)) | 0;
   }
   sig += "|" + slipBits;
   if (!fogMoved && miniMap.drawSig === sig) return;
@@ -38528,7 +38744,7 @@ function miniMapDraw() {
 }
 
 function stepWalk(dt) {
-  if (runPaused()) return;
+  if (runPaused() || run.sheet) return;
   if (walkGlide) {
     // Frame time, capped by the caller, so a hitch does not skip the move.
     const u = walkGlide.u = Math.min(1, walkGlide.u + dt / walkGlide.dur);
@@ -38682,6 +38898,7 @@ function setOnboard(open) {
   const layer = document.getElementById("onboard-layer");
   if (!layer) return;
   layer.hidden = !open;
+  syncModalBody();
   if (open) {
     setSettings(false);
     const goBtn = document.getElementById("onboard-go");
@@ -38751,11 +38968,11 @@ function stickFromEvent(ev) {
   placeStick((ev.clientX - (box.left + box.width / 2)) / radius, (ev.clientY - (box.top + box.height / 2)) / radius);
 }
 stickEl.addEventListener("pointerdown", (ev) => {
-  if (!walkMode) return;
+  if (!walkMode || stickPointer !== null) return;
   ev.preventDefault();
   ev.stopPropagation();
   stickPointer = ev.pointerId;
-  stickEl.setPointerCapture(ev.pointerId);
+  try { stickEl.setPointerCapture(ev.pointerId); } catch (e) {}
   readStickRect();
   stickFromEvent(ev);
 });
@@ -38770,6 +38987,7 @@ function stickUp(ev) {
 }
 stickEl.addEventListener("pointerup", stickUp);
 stickEl.addEventListener("pointercancel", stickUp);
+stickEl.addEventListener("lostpointercapture", stickUp);
 addEventListener("blur", releaseStick);
 addEventListener("resize", () => { stickRect = null; });
 
@@ -39603,7 +39821,8 @@ function initViewCull() {
   const skipMeshes = new Set();
   if (typeof shopStreams !== "undefined" && shopStreams) {
     for (let i = 0; i < shopStreams.length; i++) {
-      if (shopStreams[i] && shopStreams[i].mesh) skipMeshes.add(shopStreams[i].mesh);
+      const s = shopStreams[i];
+      if (s) skipMeshes.add(s.mesh || s);
     }
   }
   if (typeof alleyStreams !== "undefined" && alleyStreams) {
@@ -39679,6 +39898,25 @@ function stepDetailChunks() {
   viewCullProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   viewCullFrustum.setFromProjectionMatrix(viewCullProj);
 
+  let wetMirrorOn = false, roofMirrorOnly = false, wetMirrorY = 0;
+  if (uWet.value > 0.03) {
+    if (roofStay && roofStay.y != null) {
+      if (camera.position.y > roofStay.y && camera.position.y <= pace.roofHigh) {
+        wetMirrorOn = true;
+        roofMirrorOnly = true;
+        wetMirrorY = roofStay.y;
+      }
+    } else if (walkMode || camera.position.y <= pace.wetMaxAbove) {
+      const reflY = walkMode
+        ? (pourTopAt(walkX, walkZ) >= 0.24 ? 0.285 : (walkZ <= 0.10 && walkZ >= -3.24 ? NORTH_WALK_Y : (walkZ < -3.24 ? 0.085 : 0.015)))
+        : 0.085;
+      if (camera.position.y > reflY) {
+        wetMirrorOn = true;
+        wetMirrorY = reflY;
+      }
+    }
+  }
+
   let vis = 0, hid = 0;
   for (let i = 0; i < viewCullList.length; i++) {
     const it = viewCullList[i];
@@ -39697,7 +39935,15 @@ function stepDetailChunks() {
           if (dx * dx + dz * dz > maxD * maxD) show = false;
         }
       }
-      if (show && !viewCullFrustum.intersectsSphere(s)) show = false;
+      if (show && !viewCullFrustum.intersectsSphere(s)) {
+        let inMirror = false;
+        if (wetMirrorOn && (!roofMirrorOnly || it.isKit || (m.layers.mask & 4) !== 0) && s.center.y + s.radius >= wetMirrorY - 0.5) {
+          viewCullTmpSphere.center.set(s.center.x, 2 * wetMirrorY - s.center.y, s.center.z);
+          viewCullTmpSphere.radius = s.radius;
+          inMirror = viewCullFrustum.intersectsSphere(viewCullTmpSphere);
+        }
+        if (!inMirror) show = false;
+      }
     }
     if (!show) {
       if (m.visible) {
@@ -39729,7 +39975,14 @@ function stepDetailChunks() {
         const dx = root.position.x - cx, dz = root.position.z - cz;
         if (dx * dx + dz * dz > 111.5 * 111.5) show = false;
       }
-      if (show && !viewCullFrustum.intersectsSphere(viewCullTmpSphere)) show = false;
+      if (show && !viewCullFrustum.intersectsSphere(viewCullTmpSphere)) {
+        let inMirror = false;
+        if (wetMirrorOn && !roofMirrorOnly && viewCullTmpSphere.center.y + viewCullTmpSphere.radius >= wetMirrorY - 0.5) {
+          viewCullTmpSphere.center.y = 2 * wetMirrorY - viewCullTmpSphere.center.y;
+          inMirror = viewCullFrustum.intersectsSphere(viewCullTmpSphere);
+        }
+        if (!inMirror) show = false;
+      }
       if (!show) {
         if (root.visible) {
           root.visible = false;
@@ -41505,7 +41758,7 @@ function roofSteer(group, home, fig, tx, tz, speed, dt) {
   const jobs = run.jobs || [];
   for (let i = 0; i < jobs.length; i++) {
     const j = jobs[i];
-    if (!j.roof || j.door < 0 || !roofDoors[j.door] || roofDoors[j.door].deck !== group.deck) continue;
+    if (!j.roof || roofJobDeck(j) !== group.deck) continue;
     if (j.state !== "carried" && j.state !== "dropped") continue;
     const rx = home.x - j.x, rz = home.z - j.z;
     const rd = Math.hypot(rx, rz);
@@ -42037,8 +42290,11 @@ function renderRoofReflection() {
   const showRoads = roads.visible;
   const showRain = rain.visible;
   const showSplash = splash.visible;
-  const hidden = renderRoofReflection.meshes;
-  const hiddenWalkers = [];
+  const roofList = renderRoofReflection.meshes;
+  const hiddenRoofs = renderRoofReflection._roofs || (renderRoofReflection._roofs = []);
+  const hiddenWalkers = renderRoofReflection._walkers || (renderRoofReflection._walkers = []);
+  hiddenRoofs.length = 0;
+  hiddenWalkers.length = 0;
   const shadows = renderer.shadowMap.needsUpdate;
   const su = sky.material.uniforms;
   const prevViewX = su.uView.value.x;
@@ -42077,7 +42333,11 @@ function renderRoofReflection() {
     roads.visible = false;
     rain.visible = false;
     splash.visible = false;
-    for (let i = 0; i < hidden.length; i++) hidden[i].visible = false;
+    for (let i = 0; i < roofList.length; i++) {
+      if (!roofList[i].visible) continue;
+      hiddenRoofs.push(roofList[i]);
+      roofList[i].visible = false;
+    }
     for (let wi = 0; wi < walkers.length; wi++) {
       if (!walkers[wi].visible) continue;
       hiddenWalkers.push(walkers[wi]);
@@ -42135,7 +42395,7 @@ function renderRoofReflection() {
     roads.visible = showRoads;
     rain.visible = showRain;
     splash.visible = showSplash;
-    for (let i = 0; i < hidden.length; i++) hidden[i].visible = true;
+    for (let i = 0; i < hiddenRoofs.length; i++) hiddenRoofs[i].visible = true;
     for (let wi = 0; wi < hiddenWalkers.length; wi++) hiddenWalkers[wi].visible = true;
   }
   if (rendered) {
@@ -42170,6 +42430,7 @@ function applyAniso(tex) {
 // canvas and its mip pyramid are a second copy. A lost WebGL context cannot
 // rebuild them from the stub left behind.
 function releaseCanvasSources() {
+  if (glContextLost) return;
   const seen = new Set();
   function consider(tex) {
     if (!tex || !tex.isTexture || seen.has(tex.uuid) || (tex.userData && tex.userData.srcReleased)) return;
@@ -42192,6 +42453,7 @@ function releaseCanvasSources() {
     }
     try { img.width = 0; img.height = 0; } catch (err) {}
     tex.userData.srcReleased = 1;
+    releaseCanvasSources.done = true;
     if (!releaseCanvasSources.stub) {
       const stub = document.createElement("canvas");
       stub.width = 1;
@@ -42236,6 +42498,7 @@ function releaseCanvasSources() {
 let canvasReleasePass = 0;
 let canvasReleaseWalk = false;
 function renderFrame() {
+  if (glContextLost) return;
   syncFxGrade();
   renderWetReflection();
   renderRoofReflection();
@@ -43273,6 +43536,17 @@ function flushFigure(fig) {
   } catch (err) {}
 })();
 (function tick() {
+  if (glContextLost) {
+    const lostNow = performance.now() * 0.001;
+    stepRainSound(lostNow);
+    if (releaseCanvasSources.done) return;
+    requestAnimationFrame(tick);
+    const lostDt = tick.atmoPrev == null ? 0 : Math.max(0, lostNow - tick.atmoPrev);
+    tick.atmoPrev = lostNow;
+    if (lostDt > 0) shiftAtmosphereClocks(lostDt);
+    stepRun(lostNow, 0);
+    return;
+  }
   requestAnimationFrame(tick);
   const now = performance.now() * 0.001;
   const paused = (typeof runPaused === "function" && runPaused()) || (typeof run !== "undefined" && run && run.sheet);
@@ -43626,7 +43900,7 @@ function flushGlass(mutations) {
   if (typeof MutationObserver !== "function") return;
   var obs = new MutationObserver(flushGlass);
   // Only flush the CRT glass when modal sheets/panels open or close, not on every gameplay HUD frame.
-  ["card", "controls", "legend-layer", "settings-layer", "onboard-layer", "run-sheet-layer"].forEach(function (id) {
+  ["card", "settings-layer", "onboard-layer", "run-sheet-layer"].forEach(function (id) {
     var el = document.getElementById(id);
     if (el) obs.observe(el, { attributes: true, attributeFilter: ["class", "hidden"] });
   });
@@ -43634,6 +43908,11 @@ function flushGlass(mutations) {
   if (boot) obs.observe(boot, { attributes: true, attributeFilter: ["class"] });
 })();
 function dismissBoot() {
+  window.__cityBooted = true;
+  if (typeof bootWatchTimer !== "undefined" && bootWatchTimer) {
+    clearTimeout(bootWatchTimer);
+    bootWatchTimer = 0;
+  }
   var boot = document.getElementById("boot");
   if (!boot || boot.classList.contains("fail")) return;
   boot.classList.add("done");
@@ -43669,6 +43948,10 @@ function dismissTitles() {
 }
 
 requestAnimationFrame(function () {
+  if (typeof THREE === "undefined" || !THREE.OrbitControls) {
+    bootFail();
+    return;
+  }
   bootStage("raise");
   requestAnimationFrame(function () {
     try { raiseCity(); }
