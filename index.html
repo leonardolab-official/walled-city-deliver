@@ -9519,6 +9519,71 @@ const GAP = 0.2;
 const walkSolids = [];
 const clutterSolids = [];
 let clutterGrid = null;
+const WALK_GRID_PAD = 0.6;
+const WALK_GRID_OX = 8, WALK_GRID_OZ = 8, WALK_GRID_W = 72, WALK_GRID_H = 48;
+let walkSolidFlat = null;
+let walkSolidExtra = null;
+let walkSolidGridLen = -1;
+let clutterFlat = null;
+function gridKey2D(ix, iz) {
+  return ((ix + 32768) << 16) | ((iz + 32768) & 0xffff);
+}
+function walkSolidsAt(x, z) {
+  if (!walkSolidFlat) return null;
+  if (walkSolidGridLen !== walkSolids.length) buildWalkSolidGrid();
+  const ix = Math.floor(x * 0.25), iz = Math.floor(z * 0.25);
+  const gx = ix + WALK_GRID_OX, gz = iz + WALK_GRID_OZ;
+  if (gx >= 0 && gx < WALK_GRID_W && gz >= 0 && gz < WALK_GRID_H) return walkSolidFlat[gz * WALK_GRID_W + gx];
+  return walkSolidExtra ? (walkSolidExtra.get(gridKey2D(ix, iz)) || null) : null;
+}
+function clutterAt(x, z) {
+  if (!clutterFlat) return null;
+  const ix = Math.floor(x * 0.25), iz = Math.floor(z * 0.25);
+  const gx = ix + WALK_GRID_OX, gz = iz + WALK_GRID_OZ;
+  if (gx >= 0 && gx < WALK_GRID_W && gz >= 0 && gz < WALK_GRID_H) return clutterFlat[gz * WALK_GRID_W + gx];
+  return clutterGrid ? (clutterGrid.get(gridKey2D(ix, iz)) || null) : null;
+}
+function buildWalkSolidGrid() {
+  const flat = new Array(WALK_GRID_W * WALK_GRID_H);
+  let extra = null;
+  for (let i = 0; i < walkSolids.length; i++) {
+    const b = walkSolids[i];
+    if (b.wx == null || b.wx2 == null) continue;
+    let x0 = b.wx, x1 = b.wx2, z0 = b.z, z1 = b.z2;
+    if (b.r > 0) {
+      const cx = b.wcx != null ? b.wcx : (x0 + x1) * 0.5;
+      const cz = b.cz != null ? b.cz : (z0 + z1) * 0.5;
+      if (cx - b.r < x0) x0 = cx - b.r;
+      if (cx + b.r > x1) x1 = cx + b.r;
+      if (cz - b.r < z0) z0 = cz - b.r;
+      if (cz + b.r > z1) z1 = cz + b.r;
+    }
+    const ix0 = Math.floor((x0 - WALK_GRID_PAD) * 0.25), ix1 = Math.floor((x1 + WALK_GRID_PAD) * 0.25);
+    const iz0 = Math.floor((z0 - WALK_GRID_PAD) * 0.25), iz1 = Math.floor((z1 + WALK_GRID_PAD) * 0.25);
+    for (let ix = ix0; ix <= ix1; ix++) {
+      const gx = ix + WALK_GRID_OX;
+      const inX = gx >= 0 && gx < WALK_GRID_W;
+      for (let iz = iz0; iz <= iz1; iz++) {
+        const gz = iz + WALK_GRID_OZ;
+        if (inX && gz >= 0 && gz < WALK_GRID_H) {
+          const idx = gz * WALK_GRID_W + gx;
+          let list = flat[idx];
+          if (!list) flat[idx] = list = [];
+          list.push(b);
+        } else {
+          if (!extra) extra = new Map();
+          const k = gridKey2D(ix, iz);
+          let list = extra.get(k);
+          if (!list) extra.set(k, list = []);
+          list.push(b);
+        }
+      }
+    }
+  }
+  walkSolidFlat = flat;
+  walkSolidExtra = extra;
+  walkSolidGridLen = walkSolids.length;
+}
 function addClutterSolid(x, z, hx, hz, opts) {
   if (!(hx > 0.01) || !(hz > 0.01)) return;
   const r = opts && opts.r > 0 ? opts.r : 0;
@@ -22876,7 +22941,7 @@ function separateBladesFromCages() {
 separateBladesFromCages();
 const winPos = [], winUv = [], winAz = [], winRGB = [], winPhase = [], winMood = [];
 const WIN_LIGHT_CELL = 12;
-const winLightGrid = Object.create(null);
+const winLightGrid = new Map();
 let winLightId = 0;
 function winRoomHash(n) {
   const s = Math.sin(n * 127.1) * 43758.5453;
@@ -22985,8 +23050,10 @@ dressCages.openings.forEach(op => {
   if (y <= 15.5 && winRoomHash(phase) >= 0.32) {
     const wx = gx + (ns ? 0 : dir[0] * 0.38);
     const wz = gz + (ns ? dir[1] * 0.38 : 0);
-    const ck = Math.floor(wx / WIN_LIGHT_CELL) + "," + Math.floor(wz / WIN_LIGHT_CELL);
-    (winLightGrid[ck] || (winLightGrid[ck] = [])).push({
+    const ck = gridKey2D(Math.floor(wx / WIN_LIGHT_CELL), Math.floor(wz / WIN_LIGHT_CELL));
+    let wBucket = winLightGrid.get(ck);
+    if (!wBucket) winLightGrid.set(ck, wBucket = []);
+    wBucket.push({
       id: "w" + (winLightId++),
       x: wx, y: y, z: wz,
       r: r, g: g, b: bcol,
@@ -28312,31 +28379,15 @@ const brollyTuck = {
   desired: new THREE.Vector3()
 };
 function brollyGrid() {
-  if (brollyTuck.cells) return brollyTuck.cells;
-  const cell = 4;
-  const cells = new Map();
-  for (let i = 0; i < walkSolids.length; i++) {
-    const b = walkSolids[i];
-    if (b.wx == null) continue;
-    const x0 = Math.floor((b.wx - 0.3) / cell), x1 = Math.floor((b.wx2 + 0.3) / cell);
-    const z0 = Math.floor((b.z - 0.3) / cell), z1 = Math.floor((b.z2 + 0.3) / cell);
-    for (let x = x0; x <= x1; x++) {
-      for (let z = z0; z <= z1; z++) {
-        const k = x + "," + z;
-        let list = cells.get(k);
-        if (!list) cells.set(k, list = []);
-        list.push(i);
-      }
-    }
-  }
-  brollyTuck.cells = cells;
-  return cells;
+  if (!walkSolidFlat) buildWalkSolidGrid();
+  return walkSolidFlat;
 }
 function brollyHits(x, z) {
-  const list = brollyGrid().get((Math.floor(x / 4)) + "," + (Math.floor(z / 4)));
+  if (!walkSolidFlat) buildWalkSolidGrid();
+  const list = walkSolidsAt(x, z);
   if (!list) return false;
   for (let i = 0; i < list.length; i++) {
-    const b = walkSolids[list[i]];
+    const b = list[i];
     if (x > b.wx - 0.03 && x < b.wx2 + 0.03 && z > b.z - 0.03 && z < b.z2 + 0.03) return true;
   }
   return false;
@@ -31473,6 +31524,16 @@ function snapShadowTarget(tx, ty, tz, halfW, halfH) {
   shadowSnapped.addScaledVector(shadowRight, du).addScaledVector(shadowUp, dv);
   return shadowSnapped;
 }
+function syncSunShadowBake() {
+  if (sunHorizonFade < 0.02 || (paintSky.ready && sun.intensity < 0.02)) return;
+  if (!placeSun.last) placeSun.last = new THREE.Vector3(1, 0, 0);
+  // Keep ~0.36 deg cadence in wide aerial/roof views; relax slightly in tight alleys (~0.57 deg) or 512px Tier-0 (~0.72 deg).
+  const stepSq = pace.tier === 0 ? 0.00016 : ((walkMode && !roofStay) ? 0.00010 : 0.00004);
+  if (placeSun.last.distanceToSquared(sunLit) > stepSq) {
+    shadowWarm = Math.max(shadowWarm, 1);
+    placeSun.last.copy(sunLit);
+  }
+}
 function placeSun(clock) {
   visualSunDir(clock, sunAim);
   // Smoothly fade direct key light to zero across the horizon handoff so
@@ -31480,12 +31541,7 @@ function placeSun(clock) {
   sunHorizonFade = THREE.MathUtils.smoothstep(Math.abs(sunAim.y - 0.05), 0.006, 0.09);
   if (sunAim.y < 0.05) sunLit.set(-sunAim.x, 0.42, -sunAim.z).normalize();
   else sunLit.set(sunAim.x, Math.max(sunAim.y, 0.2), sunAim.z).normalize();
-  if (!placeSun.last) placeSun.last = new THREE.Vector3(1, 0, 0);
-  // Re-bake shadows at ~0.36 degree increments instead of coarse 3.6 degree jumps.
-  if (placeSun.last.distanceToSquared(sunLit) > 0.00004) {
-    shadowWarm = Math.max(shadowWarm, 1);
-    placeSun.last.copy(sunLit);
-  }
+  if (!placeSun.inStepSky) syncSunShadowBake();
   const dist = walkShadow.halfW < 100 ? 185 : 210;
   sun.position.copy(sun.target.position).addScaledVector(sunLit, dist);
   fill.position.set(sun.target.position.x - sunLit.x * 80, 36, sun.target.position.z - sunLit.z * 80);
@@ -31574,8 +31630,11 @@ function stepSky(now) {
     if (next !== weather) setWeather(next);
     stepSky.until = now + 36 + Math.random() * 48;
   }
+  placeSun.inStepSky = true;
   placeSun(clock);
+  placeSun.inStepSky = false;
   paintSky();
+  syncSunShadowBake();
   applyFogReach();
   paintClock(false);
   stepSky.darkness = darkness;
@@ -33214,11 +33273,20 @@ function walkBlocked(x, z, opts) {
   const fromX = opts && opts.fromX != null ? opts.fromX : null;
   const fromZ = opts && opts.fromZ != null ? opts.fromZ : null;
   const hasFrom = fromX != null && fromZ != null;
-  for (let i = 0; i < walkSolids.length; i++) {
-    if (walkSolidHit(walkSolids[i], x, z, pad)) return true;
+  if (walkSolidFlat && pad <= WALK_GRID_PAD) {
+    const solids = walkSolidsAt(x, z);
+    if (solids) {
+      for (let i = 0; i < solids.length; i++) {
+        if (walkSolidHit(solids[i], x, z, pad)) return true;
+      }
+    }
+  } else {
+    for (let i = 0; i < walkSolids.length; i++) {
+      if (walkSolidHit(walkSolids[i], x, z, pad)) return true;
+    }
   }
-  if (clutterGrid && !(opts && opts.clutter === false)) {
-    const list = clutterGrid.get(Math.floor(x / 4) + "," + Math.floor(z / 4));
+  if (clutterFlat && !(opts && opts.clutter === false)) {
+    const list = pad <= WALK_GRID_PAD ? clutterAt(x, z) : clutterSolids;
     if (list) {
       for (let i = 0; i < list.length; i++) {
         const c = list[i];
@@ -37037,19 +37105,22 @@ function runAtEntrance(x, z, ox, oz) {
 }
 function runAtShopFront(shop) {
   if (!shop) return false;
-  const out = runShopOut(shop);
-  return runAtEntrance(shop.x, shop.z, out.x, out.z);
+  const yaw = shop.yaw || 0;
+  return runAtEntrance(shop.x, shop.z, Math.sin(yaw), Math.cos(yaw));
 }
 function runNearSlip() {
   if (run.ended || roofStay) return null;
-  let best = null, bestD = 2.2;
-  const shops = run.shops || [];
+  let best = null, bestD2 = 2.2 * 2.2;
+  const shops = runSlipShops();
   for (let i = 0; i < shops.length; i++) {
     const s = shops[i];
     if (!runSlipLive(s)) continue;
+    const dx = walkX - s.x, dz = walkZ - s.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= bestD2) continue;
     if (!runAtShopFront(s)) continue;
-    const d = Math.hypot(walkX - s.x, walkZ - s.z);
-    if (d < bestD) { bestD = d; best = s.slip; }
+    bestD2 = d2;
+    best = s.slip;
   }
   return best;
 }
@@ -37156,8 +37227,8 @@ function runPromptTarget() {
     const foot = groundFootAt(j.x, j.z);
     consider("give", mouthD, j.x, foot + (j.sit ? 0.78 : WALK_EYE * 0.62), j.z, j, null);
   }
-  const shop = runNearOrderShop();
-  if (shop && shop.slip && !runCarrying()) {
+  const shop = !runCarrying() ? runNearOrderShop() : null;
+  if (shop && shop.slip) {
     const post = runKeeperPost(shop);
     const kx = post ? post.x : shop.x;
     const kz = post ? post.z : shop.z;
@@ -37355,17 +37426,20 @@ function runNearOrderShop() {
   if (!walkMode || roofStay || run.ended || run.sheet) return null;
   const ready = runNearSlip();
   if (ready && ready.shop) return ready.shop;
-  let best = null, bestD = 4.2;
-  const shops = run.shops || [];
+  let best = null, bestD2 = 4.2 * 4.2;
+  const shops = runSlipShops();
   for (let i = 0; i < shops.length; i++) {
     const s = shops[i];
     if (!runSlipLive(s)) continue;
-    if (!runAtShopFront(s)) continue;
     const post = runKeeperPost(s);
     const x = post ? post.x : s.x;
     const z = post ? post.z : s.z;
-    const d = Math.hypot(walkX - x, walkZ - z);
-    if (d < bestD) { bestD = d; best = s; }
+    const dx = walkX - x, dz = walkZ - z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= bestD2) continue;
+    if (!runAtShopFront(s)) continue;
+    bestD2 = d2;
+    best = s;
   }
   return best;
 }
@@ -37526,7 +37600,7 @@ function runPaint() {
     else if (show && !orderShop) {
       let far = null, farD = 1e9;
       if (run.intro < 3) {
-        const shops = run.shops || [];
+        const shops = runSlipShops();
         for (let i = 0; i < shops.length; i++) {
           const s = shops[i];
           if (!runSlipLive(s)) continue;
@@ -39216,28 +39290,46 @@ function bakeWalk() {
       b.cz = (b.z + b.z2) * 0.5;
     }
   }
+  buildWalkSolidGrid();
   clutterGrid = new Map();
+  const cFlat = new Array(WALK_GRID_W * WALK_GRID_H);
   for (let i = 0; i < clutterSolids.length; i++) {
     const c = clutterSolids[i];
     const az = c.az != null ? c.az : (c.z + c.z2) * 0.5;
     const dx = SHEAR_K * az;
     c.wx = c.x + dx;
     c.wx2 = c.x2 + dx;
+    let x0 = c.wx, x1 = c.wx2, z0 = c.z, z1 = c.z2;
     if (c.r > 0) {
       c.wcx = c.cx != null ? c.cx + dx : (c.wx + c.wx2) * 0.5;
       c.cz = c.cz != null ? c.cz : (c.z + c.z2) * 0.5;
+      if (c.wcx - c.r < x0) x0 = c.wcx - c.r;
+      if (c.wcx + c.r > x1) x1 = c.wcx + c.r;
+      if (c.cz - c.r < z0) z0 = c.cz - c.r;
+      if (c.cz + c.r > z1) z1 = c.cz + c.r;
     }
-    const ix0 = Math.floor((c.wx - 0.3) / 4), ix1 = Math.floor((c.wx2 + 0.3) / 4);
-    const iz0 = Math.floor((c.z - 0.3) / 4), iz1 = Math.floor((c.z2 + 0.3) / 4);
+    const ix0 = Math.floor((x0 - WALK_GRID_PAD) * 0.25), ix1 = Math.floor((x1 + WALK_GRID_PAD) * 0.25);
+    const iz0 = Math.floor((z0 - WALK_GRID_PAD) * 0.25), iz1 = Math.floor((z1 + WALK_GRID_PAD) * 0.25);
     for (let ix = ix0; ix <= ix1; ix++) {
+      const gx = ix + WALK_GRID_OX;
+      const inX = gx >= 0 && gx < WALK_GRID_W;
       for (let iz = iz0; iz <= iz1; iz++) {
-        const k = ix + "," + iz;
-        let list = clutterGrid.get(k);
-        if (!list) clutterGrid.set(k, list = []);
-        list.push(c);
+        const gz = iz + WALK_GRID_OZ;
+        if (inX && gz >= 0 && gz < WALK_GRID_H) {
+          const idx = gz * WALK_GRID_W + gx;
+          let list = cFlat[idx];
+          if (!list) cFlat[idx] = list = [];
+          list.push(c);
+        } else {
+          const k = gridKey2D(ix, iz);
+          let list = clutterGrid.get(k);
+          if (!list) clutterGrid.set(k, list = []);
+          list.push(c);
+        }
       }
     }
   }
+  clutterFlat = cFlat;
 }
 bakeWalk();
 if (streetLamps.posts) {
@@ -39245,6 +39337,7 @@ if (streetLamps.posts) {
     const wx = p.x + SHEAR_K * p.z;
     walkSolids.push({ wx: wx - 0.11, wx2: wx + 0.11, z: p.z - 0.11, z2: p.z + 0.11, wcx: wx, cz: p.z, r: 0.11 });
   });
+  buildWalkSolidGrid();
 }
 city.children.forEach(obj => {
   if (!obj || (obj.userData && (obj.userData.keepShear || obj.userData.live))) return;
@@ -39804,6 +39897,9 @@ const viewCullList = [];
 const viewCullProj = new THREE.Matrix4();
 const viewCullFrustum = new THREE.Frustum();
 const viewCullTmpSphere = new THREE.Sphere();
+const viewShadowProj = new THREE.Matrix4();
+const viewShadowFrustum = new THREE.Frustum();
+const viewShadowHold = [];
 const viewCullStats = { total: 0, visible: 0, hidden: 0, trafficVisible: 0, trafficHidden: 0 };
 if (typeof window !== "undefined") window.__cullStats = viewCullStats;
 
@@ -39893,7 +39989,18 @@ function initViewCull() {
 function stepDetailChunks() {
   const street = walkMode && camera.position.y < 48;
   const streetLow = walkMode && !roofStay && camera.position.y < 14;
-  const shadowPass = !!(renderer.shadowMap && renderer.shadowMap.needsUpdate);
+  viewShadowHold.length = 0;
+  const shadowPass = !!(renderer.shadowMap && renderer.shadowMap.needsUpdate && sun.intensity >= 0.015);
+  if (shadowPass) {
+    sun.updateMatrixWorld();
+    sun.target.updateMatrixWorld();
+    const scam = sun.shadow.camera;
+    scam.position.copy(sun.position);
+    scam.lookAt(sun.target.position);
+    scam.updateMatrixWorld(true);
+    viewShadowProj.multiplyMatrices(scam.projectionMatrix, scam.matrixWorldInverse);
+    viewShadowFrustum.setFromProjectionMatrix(viewShadowProj);
+  }
   const cx = camera.position.x, cz = camera.position.z;
   viewCullProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   viewCullFrustum.setFromProjectionMatrix(viewCullProj);
@@ -39923,32 +40030,33 @@ function stepDetailChunks() {
     const m = it.mesh;
     const s = it.sphere;
     let show = true;
-    if (!(shadowPass && it.cast)) {
-      if (street) {
-        if (it.northKerb) {
-          const maxKerbZ = it.northKerb === 2 ? 56 : 42;
-          if (cz > maxKerbZ) show = false;
-        } else {
-          const reach = (streetLow && it.isKit) ? 42 : it.reach;
-          const dx = s.center.x - cx, dz = s.center.z - cz;
-          const maxD = reach + s.radius;
-          if (dx * dx + dz * dz > maxD * maxD) show = false;
-        }
+    if (street) {
+      if (it.northKerb) {
+        const maxKerbZ = it.northKerb === 2 ? 56 : 42;
+        if (cz > maxKerbZ) show = false;
+      } else {
+        const reach = (streetLow && it.isKit) ? 42 : it.reach;
+        const dx = s.center.x - cx, dz = s.center.z - cz;
+        const maxD = reach + s.radius;
+        if (dx * dx + dz * dz > maxD * maxD) show = false;
       }
-      if (show && !viewCullFrustum.intersectsSphere(s)) {
-        let inMirror = false;
-        if (wetMirrorOn && (!roofMirrorOnly || it.isKit || (m.layers.mask & 4) !== 0) && s.center.y + s.radius >= wetMirrorY - 0.5) {
-          viewCullTmpSphere.center.set(s.center.x, 2 * wetMirrorY - s.center.y, s.center.z);
-          viewCullTmpSphere.radius = s.radius;
-          inMirror = viewCullFrustum.intersectsSphere(viewCullTmpSphere);
-        }
-        if (!inMirror) show = false;
+    }
+    if (show && !viewCullFrustum.intersectsSphere(s)) {
+      let inMirror = false;
+      if (wetMirrorOn && (!roofMirrorOnly || it.isKit || (m.layers.mask & 4) !== 0) && s.center.y + s.radius >= wetMirrorY - 0.5) {
+        viewCullTmpSphere.center.set(s.center.x, 2 * wetMirrorY - s.center.y, s.center.z);
+        viewCullTmpSphere.radius = s.radius;
+        inMirror = viewCullFrustum.intersectsSphere(viewCullTmpSphere);
       }
+      if (!inMirror) show = false;
     }
     if (!show) {
       if (m.visible) {
         m.visible = false;
         m.userData.cullHeld = 1;
+      }
+      if (shadowPass && it.cast && m.userData.cullHeld && viewShadowFrustum.intersectsSphere(s)) {
+        viewShadowHold.push(m);
       }
       hid++;
     } else {
@@ -42502,8 +42610,19 @@ function renderFrame() {
   syncFxGrade();
   renderWetReflection();
   renderRoofReflection();
-  renderer.setRenderTarget(null);
-  renderer.render(scene, camera);
+  const holdShadow = !!(renderer.shadowMap && renderer.shadowMap.needsUpdate && viewShadowHold.length);
+  if (holdShadow) {
+    for (let i = 0; i < viewShadowHold.length; i++) viewShadowHold[i].visible = true;
+  }
+  try {
+    renderer.setRenderTarget(null);
+    renderer.render(scene, camera);
+  } finally {
+    if (holdShadow) {
+      for (let i = 0; i < viewShadowHold.length; i++) viewShadowHold[i].visible = false;
+      viewShadowHold.length = 0;
+    }
+  }
   if (canvasReleasePass < 2) {
     canvasReleasePass++;
     if (canvasReleasePass === 2) releaseCanvasSources();
@@ -42979,7 +43098,7 @@ function fillBodyLights(now, dt) {
     return { id: "l" + idx, lamp: lamp, w: lamp.userData.worldPos ? lamp.userData.worldPos.clone() : lamp.getWorldPosition(new THREE.Vector3()) };
   }));
   if (!fillBodyLights.shopGrid) {
-    const grid = Object.create(null);
+    const grid = new Map();
     const cell = 12;
     for (let i = 0; i < shopPosts.length; i++) {
       const p = shopPosts[i];
@@ -42987,8 +43106,10 @@ function fillBodyLights(now, dt) {
       const sx = (p.mouthX != null ? p.mouthX : p.x) + (p.fx || 0) * 0.38;
       const sz = (p.mouthZ != null ? p.mouthZ : p.z) + (p.fz || 0) * 0.38;
       const c = new THREE.Color(spec.tube || 0xffe2b8);
-      const ck = Math.floor(sx / cell) + "," + Math.floor(sz / cell);
-      (grid[ck] || (grid[ck] = [])).push({
+      const ck = gridKey2D(Math.floor(sx / cell), Math.floor(sz / cell));
+      let bucket = grid.get(ck);
+      if (!bucket) grid.set(ck, bucket = []);
+      bucket.push({
         id: "s" + i,
         kind: p.kind,
         dim: !!spec.dim,
@@ -43006,22 +43127,26 @@ function fillBodyLights(now, dt) {
   const lit = lightAmount();
   const inAlley = !!walkMode && !roofStay;
   if (!fillBodyLights.tubeGrid) {
-    const tGrid = Object.create(null);
+    const tGrid = new Map();
     const tCell = 14;
     const tList = dressAlleys.tubeLights || [];
     for (let i = 0; i < tList.length; i++) {
       const t = tList[i];
-      const ck = Math.floor(t.x / tCell) + "," + Math.floor(t.z / tCell);
-      (tGrid[ck] || (tGrid[ck] = [])).push(t);
+      const ck = gridKey2D(Math.floor(t.x / tCell), Math.floor(t.z / tCell));
+      let bucket = tGrid.get(ck);
+      if (!bucket) tGrid.set(ck, bucket = []);
+      bucket.push(t);
     }
     fillBodyLights.tubeGrid = tGrid;
     fillBodyLights.tubeCell = tCell;
-    const bGrid = Object.create(null);
+    const bGrid = new Map();
     const bCell = 16;
     for (let i = 0; i < outerSignLights.length; i++) {
       const s = outerSignLights[i];
-      const ck = Math.floor(s.x / bCell) + "," + Math.floor(s.z / bCell);
-      (bGrid[ck] || (bGrid[ck] = [])).push(s);
+      const ck = gridKey2D(Math.floor(s.x / bCell), Math.floor(s.z / bCell));
+      let bucket = bGrid.get(ck);
+      if (!bucket) bGrid.set(ck, bucket = []);
+      bucket.push(s);
     }
     fillBodyLights.signGrid = bGrid;
     fillBodyLights.signCell = bCell;
@@ -43085,7 +43210,7 @@ function fillBodyLights(now, dt) {
       const maxTubeD = inAlley ? 20 : 24;
       for (let dz = -1; dz <= 1; dz++) {
         for (let dx = -1; dx <= 1; dx++) {
-          const list = tGrid[(ix0 + dx) + "," + (iz0 + dz)];
+          const list = tGrid.get(gridKey2D(ix0 + dx, iz0 + dz));
           if (!list) continue;
           for (let i = 0; i < list.length; i++) {
             const t = list[i];
@@ -43116,7 +43241,7 @@ function fillBodyLights(now, dt) {
       const maxShopD = inAlley ? 22 : 28;
       for (let dz = -2; dz <= 2; dz++) {
         for (let dx = -2; dx <= 2; dx++) {
-          const list = sGrid[(ix0 + dx) + "," + (iz0 + dz)];
+          const list = sGrid.get(gridKey2D(ix0 + dx, iz0 + dz));
           if (!list) continue;
           for (let i = 0; i < list.length; i++) {
             const s = list[i];
@@ -43141,7 +43266,7 @@ function fillBodyLights(now, dt) {
         const signScale = (lit - 0.12) / 0.88 * (0.55 + wxNow.rain * 0.22);
         for (let dz = -1; dz <= 1; dz++) {
           for (let dx = -1; dx <= 1; dx++) {
-            const list = bGrid[(bix + dx) + "," + (biz + dz)];
+            const list = bGrid.get(gridKey2D(bix + dx, biz + dz));
             if (!list) continue;
             for (let i = 0; i < list.length; i++) {
               const s = list[i];
@@ -43170,7 +43295,7 @@ function fillBodyLights(now, dt) {
       const maxWinD = inAlley ? 18 : 24;
       for (let dz = -2; dz <= 2; dz++) {
         for (let dx = -2; dx <= 2; dx++) {
-          const list = winLightGrid[(ix0 + dx) + "," + (iz0 + dz)];
+          const list = winLightGrid.get(gridKey2D(ix0 + dx, iz0 + dz));
           if (!list) continue;
           for (let i = 0; i < list.length; i++) {
             const w = list[i];
@@ -43416,7 +43541,7 @@ syncPace();
 (function restMatrices() {
   const keep = new Set();
   function hold(obj) { if (obj) keep.add(obj); }
-  hold(sky); hold(sun); hold(fill); hold(rain); hold(splash);
+  hold(sky); hold(sun); hold(sun && sun.target); hold(fill); hold(rain); hold(splash);
   function freezeBranch(obj) {
     if (!obj) return;
     if (obj.userData && obj.userData.rig) return;
