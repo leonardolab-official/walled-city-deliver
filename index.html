@@ -1832,7 +1832,53 @@
     animation: none; width: 100%; transition: width 0.25s ease;
     background: #f3efe6;
   }
+  #boot.fail {
+    z-index: 65;
+    flex-direction: column;
+    gap: clamp(18px, 3.2dvh, 26px);
+    background: rgba(10, 8, 7, 0.94);
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #boot.fail .boot-status {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    align-items: center;
+    width: min(360px, calc(100vw - 2 * var(--frame)));
+    text-align: center;
+    opacity: 1;
+  }
+  #boot.fail .boot-line {
+    margin: 0 0 10px;
+    font-size: clamp(13px, 2.2vw, 15px);
+    letter-spacing: 0.04em;
+    line-height: 1.5;
+    color: #ffe7df;
+  }
+  #boot.fail .boot-track { margin-bottom: 14px; }
   #boot.fail .boot-track i { animation: none; width: 100%; background: #ff4a38; }
+  #boot .boot-retry[hidden] { display: none !important; }
+  #boot .boot-retry {
+    appearance: none;
+    cursor: pointer;
+    min-height: 38px;
+    padding: 8px 20px;
+    font-family: "PingFang HK", "Heiti TC", "Hiragino Sans GB", sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #120806;
+    background: #ffc56a;
+    border: 1px solid #ffe7a4;
+    box-shadow: 0 0 12px rgba(255, 197, 106, 0.45);
+  }
+  #boot .boot-retry:hover,
+  #boot .boot-retry:focus-visible {
+    background: #ffe09e;
+    outline: 2px solid #3dff88;
+    outline-offset: 2px;
+  }
   @keyframes boot-slide {
     0% { transform: translateX(-130%); }
     100% { transform: translateX(340%); }
@@ -1897,6 +1943,7 @@
   <div class="boot-status">
     <p class="boot-line" id="boot-line">載入緊畫面...</p>
     <div class="boot-track" aria-hidden="true"><i></i></div>
+    <button type="button" class="boot-retry" id="boot-retry" hidden>重新載入</button>
   </div>
 </div>
 <script>
@@ -1906,21 +1953,27 @@ var BOOT = {
     sub: "Walled City Express",
     load: "載入緊畫面...",
     raise: "起緊模型...",
-    fail: "載入唔到畫面，試多次啦"
+    fail: "載入唔到畫面，試多次啦",
+    lost: "顯示卡畫面中斷咗，請重新載入。",
+    retry: "重新載入"
   },
   en: {
     title: "城寨快遞",
     sub: "Walled City Express",
     load: "Loading the picture",
     raise: "Raising the model",
-    fail: "The picture did not load. Try again."
+    fail: "The picture did not load. Try again.",
+    lost: "Graphics context was lost. Reload to restore the city.",
+    retry: "Reload"
   },
   ja: {
     title: "城砦急便",
     sub: "Walled City Express",
     load: "画面を読み込んでいます",
     raise: "模型を組み立てています",
-    fail: "画面を読み込めませんでした。もう一度試してください。"
+    fail: "画面を読み込めませんでした。もう一度試してください。",
+    lost: "描画コンテキストが失われました。再読み込みしてください。",
+    retry: "再読み込み"
   }
 };
 function preferredLang() {
@@ -1932,6 +1985,7 @@ function preferredLang() {
   return "zh";
 }
 var bootLang = preferredLang();
+var bootEl = document.getElementById("boot");
 function bootText(key) {
   var pack = BOOT[bootLang] || BOOT.zh;
   return pack[key] || BOOT.zh[key] || "";
@@ -1940,6 +1994,7 @@ function applyBoot() {
   var title = document.getElementById("boot-title");
   var sub = document.getElementById("boot-sub");
   var line = document.getElementById("boot-line");
+  var retry = document.getElementById("boot-retry");
   var titleLang = bootLang === "ja" ? "ja" : "zh";
   var placeTitle = (BOOT[titleLang] && BOOT[titleLang].title) || BOOT.zh.title;
   var subText = bootText("sub") || BOOT.zh.sub;
@@ -1947,21 +2002,48 @@ function applyBoot() {
   if (sub) sub.textContent = subText;
   document.title = placeTitle + " — " + subText;
   if (line) line.textContent = bootText("load");
+  if (retry) {
+    retry.textContent = bootText("retry");
+    retry.onclick = function () { location.reload(); };
+  }
   document.documentElement.lang = bootLang === "zh" ? "zh-HK" : bootLang;
 }
 function bootStage(key) {
-  var line = document.getElementById("boot-line");
+  var line = (bootEl && bootEl.querySelector("#boot-line")) || document.getElementById("boot-line");
   if (line) line.textContent = bootText(key);
 }
-function bootFail() {
-  bootStage("fail");
-  var boot = document.getElementById("boot");
-  if (boot) {
-    boot.classList.add("fail");
-    boot.setAttribute("aria-busy", "false");
+function bootFail(reasonKey) {
+  if (bootWatchTimer) {
+    clearTimeout(bootWatchTimer);
+    bootWatchTimer = 0;
+  }
+  var boot = bootEl || document.getElementById("boot");
+  if (!boot) return;
+  if (!boot.isConnected && document.body) {
+    var crt = document.getElementById("crt");
+    document.body.insertBefore(boot, crt || null);
+  }
+  boot.classList.remove("done", "rest", "leave");
+  boot.classList.add("fail");
+  boot.setAttribute("role", "alert");
+  boot.setAttribute("aria-live", "assertive");
+  boot.setAttribute("aria-busy", "false");
+  var status = boot.querySelector(".boot-status");
+  if (status) status.removeAttribute("aria-hidden");
+  var key = (typeof reasonKey === "string" && reasonKey) ? reasonKey : "fail";
+  var line = boot.querySelector("#boot-line") || document.getElementById("boot-line");
+  if (line) line.textContent = bootText(key);
+  var retry = boot.querySelector("#boot-retry") || document.getElementById("boot-retry");
+  if (retry) {
+    retry.textContent = bootText("retry");
+    retry.hidden = false;
+    try { retry.focus(); } catch (e) {}
   }
 }
 applyBoot();
+var bootWatchTimer = setTimeout(function () {
+  if (!window.__cityBooted) bootFail();
+}, 25000);
 </script>
 <canvas id="c"></canvas>
 <div id="ui">
@@ -2194,8 +2276,10 @@ applyBoot();
 </div>
 <div id="glass-wipe" hidden aria-hidden="true"></div>
 <div id="crt" aria-hidden="true"></div>
-<script src="https://unpkg.com/three@0.128.0/build/three.min.js" onerror="bootFail()"></script>
-<script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js" onerror="bootFail()"></script>
+<script src="https://unpkg.com/three@0.128.0/build/three.min.js" crossorigin="anonymous"></script>
+<script>if (!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js" crossorigin="anonymous" onerror="bootFail()">\x3c/script>');</script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js" crossorigin="anonymous"></script>
+<script>if (!window.THREE || !THREE.OrbitControls) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" crossorigin="anonymous" onerror="bootFail()">\x3c/script>');</script>
 <script>
 function raiseCity() {
 // Texture baking reads the same canvas more than once. Without this, each
@@ -2268,6 +2352,28 @@ const glOpts = {
 // plane it never writes, and that plane is bandwidth on every pixel.
 if (handset) glOpts.stencil = false;
 const renderer = new THREE.WebGLRenderer(glOpts);
+let glContextLost = false;
+renderer.domElement.addEventListener("webglcontextlost", (ev) => {
+  ev.preventDefault();
+  glContextLost = true;
+  if (typeof walkHeld !== "undefined" && walkHeld) walkHeld.clear();
+  if (typeof clearLookDrag === "function") clearLookDrag();
+  if (typeof releaseStick === "function") releaseStick();
+  if (typeof releaseCanvasSources === "function" && releaseCanvasSources.done) {
+    bootFail("lost");
+  }
+}, false);
+renderer.domElement.addEventListener("webglcontextrestored", () => {
+  if (typeof releaseCanvasSources === "function" && releaseCanvasSources.done) {
+    bootFail("lost");
+    return;
+  }
+  glContextLost = false;
+  if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
+  if (typeof shadowWarm !== "undefined") shadowWarm = Math.max(shadowWarm, 4);
+  if (typeof uWetReflOn !== "undefined") uWetReflOn.value = 0;
+  if (typeof uRoofReflOn !== "undefined") uRoofReflOn.value = 0;
+}, false);
 if (handset) {
   renderer.autoClearStencil = false;
   renderer.domElement.style.touchAction = "none";
@@ -19682,6 +19788,7 @@ function showPick(u) {
 }
 function applyLang(next) {
   lang = next;
+  if (typeof bootLang !== "undefined") bootLang = next;
   document.documentElement.lang = next === "zh" ? "zh-HK" : next;
   document.querySelectorAll("[data-i18n]").forEach(el => {
     const key = el.getAttribute("data-i18n");
@@ -19731,12 +19838,25 @@ function applyLang(next) {
   if (typeof flushGlass === "function") flushGlass();
 }
 let pointerX = 0, pointerY = 0;
+function clearLookDrag() {
+  if (!lookDrag) return;
+  const id = lookDrag.id;
+  lookDrag = null;
+  try {
+    if (renderer.domElement.hasPointerCapture && renderer.domElement.hasPointerCapture(id)) {
+      renderer.domElement.releasePointerCapture(id);
+    }
+  } catch (e) {}
+}
 renderer.domElement.addEventListener("pointerdown", (ev) => {
-  pointerX = ev.clientX;
-  pointerY = ev.clientY;
-  if (!walkMode || ev.button !== 0) return;
+  if (!walkMode) {
+    pointerX = ev.clientX;
+    pointerY = ev.clientY;
+    return;
+  }
+  if (ev.button !== 0 || lookDrag !== null) return;
   lookDrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
-  renderer.domElement.setPointerCapture(ev.pointerId);
+  try { renderer.domElement.setPointerCapture(ev.pointerId); } catch (e) {}
   ev.preventDefault();
 });
 renderer.domElement.addEventListener("pointermove", (ev) => {
@@ -19755,10 +19875,19 @@ renderer.domElement.addEventListener("pointermove", (ev) => {
   walkPitch = Math.max(-1.55, Math.min(0.58, walkPitch));
 });
 function endLook(ev) {
-  if (lookDrag && ev.pointerId === lookDrag.id) lookDrag = null;
+  if (lookDrag && ev.pointerId === lookDrag.id) clearLookDrag();
 }
 renderer.domElement.addEventListener("pointerup", endLook);
 renderer.domElement.addEventListener("pointercancel", endLook);
+renderer.domElement.addEventListener("lostpointercapture", endLook);
+addEventListener("blur", clearLookDrag);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    walkHeld.clear();
+    clearLookDrag();
+    if (typeof releaseStick === "function") releaseStick();
+  }
+});
 function recordFromHit(hit) {
   const ud = hit.object.userData;
   if (!ud) return null;
@@ -31848,13 +31977,14 @@ function cityPan(ctx, node, where) {
   pan.connect(where);
   return pan;
 }
-function cityDone(nodes) {
-  rainSound.voices = (rainSound.voices || 0) + 1;
+function cityDone(nodes, ambient) {
+  const countAmbient = ambient !== false;
+  if (countAmbient) rainSound.voices = (rainSound.voices || 0) + 1;
   let done = false;
   return function () {
     if (!done) {
       done = true;
-      rainSound.voices = Math.max(0, (rainSound.voices || 1) - 1);
+      if (countAmbient) rainSound.voices = Math.max(0, (rainSound.voices || 1) - 1);
     }
     for (let i = 0; i < nodes.length; i++) {
       try { nodes[i].disconnect(); } catch (err) {}
@@ -32301,7 +32431,7 @@ function playRunSfx(kind, opt) {
     g.connect(out);
     o.start(t + delay);
     o.stop(t + delay + dur + 0.015);
-    o.onended = cityDone(nodes);
+    o.onended = cityDone(nodes, false);
   }
   function noise(buf, filterType, f0, f1, q, delay, dur, peak) {
     if (!buf) return;
@@ -32320,7 +32450,7 @@ function playRunSfx(kind, opt) {
     flt.connect(g);
     g.connect(out);
     src.start(t + delay, 0, dur + 0.02);
-    src.onended = cityDone([src, flt, g]);
+    src.onended = cityDone([src, flt, g], false);
   }
   if (kind === "pickup") {
     const lift = opt === "lift";
@@ -32652,7 +32782,7 @@ function bgmPlayStep(ctx, t, step, durStep) {
       g.connect(dest);
       o.start(t);
       o.stop(t + dur + 0.02);
-      o.onended = cityDone([o, g]);
+      o.onended = cityDone([o, g], false);
     }
   }
   // 2. Warm round bass on beats 1 and 3 (steps 0 and 4)
@@ -32671,7 +32801,7 @@ function bgmPlayStep(ctx, t, step, durStep) {
     g.connect(dest);
     o.start(t);
     o.stop(t + dur + 0.02);
-    o.onended = cityDone([o, g]);
+    o.onended = cityDone([o, g], false);
   }
   // 3. Sparse pentatonic bell/epiano lead with soft tape echo
   const mel = BGM_MELODY[step & 63];
@@ -32691,7 +32821,7 @@ function bgmPlayStep(ctx, t, step, durStep) {
       g.connect(dest);
       o.start(t + dt);
       o.stop(t + dt + dur + 0.02);
-      o.onended = cityDone([o, g]);
+      o.onended = cityDone([o, g], false);
     }
   }
   // 4. Soft lofi boom-bap percussion (kick on 0, 3; brush snare on 2, 6; swung hat)
@@ -32707,7 +32837,7 @@ function bgmPlayStep(ctx, t, step, durStep) {
     g.connect(dest);
     o.start(t);
     o.stop(t + 0.16);
-    o.onended = cityDone([o, g]);
+    o.onended = cityDone([o, g], false);
   }
   if ((sub === 2 || sub === 6) && rainSound.whiteBuf) {
     const src = ctx.createBufferSource();
@@ -32724,7 +32854,7 @@ function bgmPlayStep(ctx, t, step, durStep) {
     bp.connect(g);
     g.connect(dest);
     src.start(t, 0, 0.11);
-    src.onended = cityDone([src, bp, g]);
+    src.onended = cityDone([src, bp, g], false);
   }
   if (rainSound.dropBuf) {
     const swing = (sub & 1) ? stepDur * 0.08 : 0;
@@ -32742,7 +32872,7 @@ function bgmPlayStep(ctx, t, step, durStep) {
     hp.connect(g);
     g.connect(dest);
     src.start(t + swing, 0, 0.045);
-    src.onended = cityDone([src, hp, g]);
+    src.onended = cityDone([src, hp, g], false);
   }
 }
 function stepBgm(now) {
@@ -37514,7 +37644,7 @@ const runNav = {
   heapIdx: [], heapF: []
 };
 function runPaused() {
-  if (document.hidden) return true;
+  if (document.hidden || glContextLost) return true;
   const s = document.getElementById("settings-layer");
   if (s && !s.hidden) return true;
   const l = document.getElementById("legend-layer");
@@ -38779,11 +38909,11 @@ function stickFromEvent(ev) {
   placeStick((ev.clientX - (box.left + box.width / 2)) / radius, (ev.clientY - (box.top + box.height / 2)) / radius);
 }
 stickEl.addEventListener("pointerdown", (ev) => {
-  if (!walkMode) return;
+  if (!walkMode || stickPointer !== null) return;
   ev.preventDefault();
   ev.stopPropagation();
   stickPointer = ev.pointerId;
-  stickEl.setPointerCapture(ev.pointerId);
+  try { stickEl.setPointerCapture(ev.pointerId); } catch (e) {}
   readStickRect();
   stickFromEvent(ev);
 });
@@ -38798,6 +38928,7 @@ function stickUp(ev) {
 }
 stickEl.addEventListener("pointerup", stickUp);
 stickEl.addEventListener("pointercancel", stickUp);
+stickEl.addEventListener("lostpointercapture", stickUp);
 addEventListener("blur", releaseStick);
 addEventListener("resize", () => { stickRect = null; });
 
@@ -39708,6 +39839,25 @@ function stepDetailChunks() {
   viewCullProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   viewCullFrustum.setFromProjectionMatrix(viewCullProj);
 
+  let wetMirrorOn = false, roofMirrorOnly = false, wetMirrorY = 0;
+  if (uWet.value > 0.03) {
+    if (roofStay && roofStay.y != null) {
+      if (camera.position.y > roofStay.y && camera.position.y <= pace.roofHigh) {
+        wetMirrorOn = true;
+        roofMirrorOnly = true;
+        wetMirrorY = roofStay.y;
+      }
+    } else if (walkMode || camera.position.y <= pace.wetMaxAbove) {
+      const reflY = walkMode
+        ? (pourTopAt(walkX, walkZ) >= 0.24 ? 0.285 : (walkZ <= 0.10 && walkZ >= -3.24 ? NORTH_WALK_Y : (walkZ < -3.24 ? 0.085 : 0.015)))
+        : 0.085;
+      if (camera.position.y > reflY) {
+        wetMirrorOn = true;
+        wetMirrorY = reflY;
+      }
+    }
+  }
+
   let vis = 0, hid = 0;
   for (let i = 0; i < viewCullList.length; i++) {
     const it = viewCullList[i];
@@ -39726,7 +39876,15 @@ function stepDetailChunks() {
           if (dx * dx + dz * dz > maxD * maxD) show = false;
         }
       }
-      if (show && !viewCullFrustum.intersectsSphere(s)) show = false;
+      if (show && !viewCullFrustum.intersectsSphere(s)) {
+        let inMirror = false;
+        if (wetMirrorOn && (!roofMirrorOnly || it.isKit || (m.layers.mask & 4) !== 0) && s.center.y + s.radius >= wetMirrorY - 0.5) {
+          viewCullTmpSphere.center.set(s.center.x, 2 * wetMirrorY - s.center.y, s.center.z);
+          viewCullTmpSphere.radius = s.radius;
+          inMirror = viewCullFrustum.intersectsSphere(viewCullTmpSphere);
+        }
+        if (!inMirror) show = false;
+      }
     }
     if (!show) {
       if (m.visible) {
@@ -39758,7 +39916,14 @@ function stepDetailChunks() {
         const dx = root.position.x - cx, dz = root.position.z - cz;
         if (dx * dx + dz * dz > 111.5 * 111.5) show = false;
       }
-      if (show && !viewCullFrustum.intersectsSphere(viewCullTmpSphere)) show = false;
+      if (show && !viewCullFrustum.intersectsSphere(viewCullTmpSphere)) {
+        let inMirror = false;
+        if (wetMirrorOn && !roofMirrorOnly && viewCullTmpSphere.center.y + viewCullTmpSphere.radius >= wetMirrorY - 0.5) {
+          viewCullTmpSphere.center.y = 2 * wetMirrorY - viewCullTmpSphere.center.y;
+          inMirror = viewCullFrustum.intersectsSphere(viewCullTmpSphere);
+        }
+        if (!inMirror) show = false;
+      }
       if (!show) {
         if (root.visible) {
           root.visible = false;
@@ -42066,8 +42231,11 @@ function renderRoofReflection() {
   const showRoads = roads.visible;
   const showRain = rain.visible;
   const showSplash = splash.visible;
-  const hidden = renderRoofReflection.meshes;
-  const hiddenWalkers = [];
+  const roofList = renderRoofReflection.meshes;
+  const hiddenRoofs = renderRoofReflection._roofs || (renderRoofReflection._roofs = []);
+  const hiddenWalkers = renderRoofReflection._walkers || (renderRoofReflection._walkers = []);
+  hiddenRoofs.length = 0;
+  hiddenWalkers.length = 0;
   const shadows = renderer.shadowMap.needsUpdate;
   const su = sky.material.uniforms;
   const prevViewX = su.uView.value.x;
@@ -42106,7 +42274,11 @@ function renderRoofReflection() {
     roads.visible = false;
     rain.visible = false;
     splash.visible = false;
-    for (let i = 0; i < hidden.length; i++) hidden[i].visible = false;
+    for (let i = 0; i < roofList.length; i++) {
+      if (!roofList[i].visible) continue;
+      hiddenRoofs.push(roofList[i]);
+      roofList[i].visible = false;
+    }
     for (let wi = 0; wi < walkers.length; wi++) {
       if (!walkers[wi].visible) continue;
       hiddenWalkers.push(walkers[wi]);
@@ -42164,7 +42336,7 @@ function renderRoofReflection() {
     roads.visible = showRoads;
     rain.visible = showRain;
     splash.visible = showSplash;
-    for (let i = 0; i < hidden.length; i++) hidden[i].visible = true;
+    for (let i = 0; i < hiddenRoofs.length; i++) hiddenRoofs[i].visible = true;
     for (let wi = 0; wi < hiddenWalkers.length; wi++) hiddenWalkers[wi].visible = true;
   }
   if (rendered) {
@@ -42199,6 +42371,7 @@ function applyAniso(tex) {
 // canvas and its mip pyramid are a second copy. A lost WebGL context cannot
 // rebuild them from the stub left behind.
 function releaseCanvasSources() {
+  if (glContextLost) return;
   const seen = new Set();
   function consider(tex) {
     if (!tex || !tex.isTexture || seen.has(tex.uuid) || (tex.userData && tex.userData.srcReleased)) return;
@@ -42221,6 +42394,7 @@ function releaseCanvasSources() {
     }
     try { img.width = 0; img.height = 0; } catch (err) {}
     tex.userData.srcReleased = 1;
+    releaseCanvasSources.done = true;
     if (!releaseCanvasSources.stub) {
       const stub = document.createElement("canvas");
       stub.width = 1;
@@ -42265,6 +42439,7 @@ function releaseCanvasSources() {
 let canvasReleasePass = 0;
 let canvasReleaseWalk = false;
 function renderFrame() {
+  if (glContextLost) return;
   syncFxGrade();
   renderWetReflection();
   renderRoofReflection();
@@ -43302,6 +43477,17 @@ function flushFigure(fig) {
   } catch (err) {}
 })();
 (function tick() {
+  if (glContextLost) {
+    const lostNow = performance.now() * 0.001;
+    stepRainSound(lostNow);
+    if (releaseCanvasSources.done) return;
+    requestAnimationFrame(tick);
+    const lostDt = tick.atmoPrev == null ? 0 : Math.max(0, lostNow - tick.atmoPrev);
+    tick.atmoPrev = lostNow;
+    if (lostDt > 0) shiftAtmosphereClocks(lostDt);
+    stepRun(lostNow, 0);
+    return;
+  }
   requestAnimationFrame(tick);
   const now = performance.now() * 0.001;
   const paused = (typeof runPaused === "function" && runPaused()) || (typeof run !== "undefined" && run && run.sheet);
@@ -43663,6 +43849,11 @@ function flushGlass(mutations) {
   if (boot) obs.observe(boot, { attributes: true, attributeFilter: ["class"] });
 })();
 function dismissBoot() {
+  window.__cityBooted = true;
+  if (typeof bootWatchTimer !== "undefined" && bootWatchTimer) {
+    clearTimeout(bootWatchTimer);
+    bootWatchTimer = 0;
+  }
   var boot = document.getElementById("boot");
   if (!boot || boot.classList.contains("fail")) return;
   boot.classList.add("done");
@@ -43698,6 +43889,10 @@ function dismissTitles() {
 }
 
 requestAnimationFrame(function () {
+  if (typeof THREE === "undefined" || !THREE.OrbitControls) {
+    bootFail();
+    return;
+  }
   bootStage("raise");
   requestAnimationFrame(function () {
     try { raiseCity(); }
