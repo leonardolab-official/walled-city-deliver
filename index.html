@@ -18900,15 +18900,15 @@ function walkKey(code) {
     || code === "ShiftLeft" || code === "ShiftRight";
 }
 addEventListener("keydown", e => {
-  if (walkMode && !run.sheet && walkKey(e.code)) {
+  if (walkMode && !run.sheet && !runPaused() && walkKey(e.code)) {
     walkHeld.add(e.code);
     e.preventDefault();
   }
   if (e.repeat) return;
-  if (e.key === "Escape") { setSettings(false); setLegend(false); return; }
+  if (e.key === "Escape") { setSettings(false); setLegend(false); closeCard(); return; }
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
   if (e.key === "1" && !deliveryOn) go("air");
-  if (e.code === "KeyF" && !run.sheet) { runUse(); e.preventDefault(); }
+  if (e.code === "KeyF") { runUse(); e.preventDefault(); }
   if (e.code === "KeyE" && walkMode && !walkGlide && !run.sheet && !runPaused()) {
     if (roofStay) {
       const exDoor = roofExitNear();
@@ -19726,6 +19726,7 @@ function applyLang(next) {
   if (paintClock.ready) paintClock(true);
   focusViewButton();
   fitDockText();
+  if (typeof runPaint === "function" && typeof run !== "undefined" && run && run.shops) runPaint();
   fitRunHub();
   if (typeof flushGlass === "function") flushGlass();
 }
@@ -19791,9 +19792,6 @@ renderer.domElement.addEventListener("pointerup", (ev) => {
   showPick(u);
 });
 document.getElementById("lang-zh").onclick = () => applyLang("zh");
-document.getElementById("lang-en").onclick = () => applyLang("en");
-document.getElementById("lang-ja").onclick = () => applyLang("ja");
-applyLang(lang);
 document.getElementById("lang-en").onclick = () => applyLang("en");
 document.getElementById("lang-ja").onclick = () => applyLang("ja");
 applyLang(lang);
@@ -29009,7 +29007,7 @@ function runIsKeeperJobPost(postIdx) {
   if (slips) {
     for (let i = 0; i < slips.length; i++) {
       const s = slips[i];
-      if (s && s.slip && s.slip.starter && s.keeper && s.keeper.i === postIdx) return true;
+      if (s && s.slip && s.slip.starter && (s.post === postIdx || (s.keeper && s.keeper.i === postIdx))) return true;
     }
   }
   return false;
@@ -33259,6 +33257,7 @@ function setStreet(kind, fromPlace) {
     renderer.domElement.style.touchAction = "none";
   } else {
     walkGlide = null;
+    roofBridgeWalk = null;
     walkHeld.clear();
     lookDrag = null;
     controls.enabled = true;
@@ -33276,6 +33275,10 @@ function setStreet(kind, fromPlace) {
   if (!streetPropsLive()) {
     for (let i = 0; i < shopStreams.length; i++) packShopStay(shopStreams[i]);
     shopCam.walk = false;
+    shopCam.stayPacked = true;
+    shopCam.pending = false;
+    shopCam.mode = "stay";
+    shopCam.cursor = shopStreams.length;
   }
 }
 function applyWalkGlide(g, s) {
@@ -34573,6 +34576,7 @@ function runPlaceRider(dt, moving, travel, ux, uz) {
 }
 function enterRoof(door) {
   if (!door || !door.live || roofStay) return;
+  roofBridgeWalk = null;
   roofStay = {
     deck: door.deck, door: door, y: door.deck.y, blocks: door.deck.blocks,
     x0: door.deck.x + ROOF_EDGE, z0: door.deck.z + ROOF_EDGE,
@@ -34823,10 +34827,10 @@ function runStreet(name) {
   return name;
 }
 function runCurrentStreet() {
-  if (walkZ < 1.5) return lang === "en" ? "Tung Tau Tsuen Rd" : "東頭村道";
-  if (walkZ > SITE_D - 1.5) return lang === "en" ? "Carpenter Rd" : "賈炳達道";
-  if (walkX > SITE_W - 1.5) return lang === "en" ? "Tung Tsing Rd" : "東正道";
-  if (walkX < 1.5) return lang === "en" ? "Sai Tau Tsuen" : "西頭村";
+  if (walkZ < 1.5) return lang === "en" ? "Tung Tau Tsuen Rd" : lang === "ja" ? "東頭村道" : "東頭村道";
+  if (walkZ > SITE_D - 1.5) return lang === "en" ? "Carpenter Rd" : lang === "ja" ? "賈炳達道" : "賈炳達道";
+  if (walkX > SITE_W - 1.5) return lang === "en" ? "Tung Tsing Rd" : lang === "ja" ? "東正道" : "東正道";
+  if (walkX < 1.5) return lang === "en" ? "Sai Tau Tsuen" : lang === "ja" ? "西頭村" : "西頭村";
   const z = zoneAt(walkX, walkZ);
   return placeName(z);
 }
@@ -34939,6 +34943,9 @@ function runShopTrading(kind) {
   const span = SHOP_HOURS[kind];
   if (!span) return hour >= 7 && hour < 23;
   return hourInSpan(hour, span);
+}
+function runSlipLive(shop) {
+  return !!(shop && shop.slip && (shop.slip.starter || shopOpenNow(shop.kind)));
 }
 // The recess plus the doorway. A shuttered bay is always closed. The rest
 // follow the gate the player is looking at.
@@ -35166,7 +35173,7 @@ function runPickClusterDeck(door, salt) {
   if (!own || runSpotTaken(own.x, own.z)) return null;
   return { deck: root, spot: own, hops: 0, anchorX: door.upX, anchorZ: door.upZ };
 }
-function runMark(x, z, selfKind) {
+function runMarkKind(x, z, selfKind) {
   let best = null, bestD = 14;
   const shops = runShops();
   for (let i = 0; i < shops.length; i++) {
@@ -35175,24 +35182,28 @@ function runMark(x, z, selfKind) {
     const d = Math.hypot(s.x - x, s.z - z);
     if (d < bestD) { bestD = d; best = s; }
   }
-  if (!best) return "";
-  return runWord(best.kind);
+  return best ? best.kind : "";
+}
+function runMark(x, z, selfKind) {
+  const k = runMarkKind(x, z, selfKind);
+  return k ? runShopName(k) : "";
 }
 function runDestLine(dest) {
   const street = runStreet(dest.street);
-  const mark = dest.mark;
+  const mark = dest.markKind ? runShopName(dest.markKind) : (dest.mark || "");
   if (dest.roof) {
     const tail = mark ? mark + runText("stair") : "";
-    if (lang === "en") return runText("roof") + " · " + street + (tail ? " · beside the " + mark : "");
+    if (lang === "en") return runText("roof") + " · " + street + (mark ? " · beside the " + mark + runText("stair") : "");
     return runText("roof") + " · " + street + (tail ? " · " + tail : "");
   }
   if (dest.keeper) {
     const who = mark || "";
     if (lang === "en") return street + (who ? " · the " + who + runText("keeper") : " · a shopkeeper");
+    if (lang === "ja") return street + " · " + (who ? who + runText("keeper") : "店主");
     return street + " · " + who + runText("keeper");
   }
   const tail = mark ? mark + runText("beside") : runText("door");
-  if (lang === "en") return street + (mark ? " · the " + mark + " door" : "");
+  if (lang === "en") return street + (mark ? " · the " + mark + runText("beside") : " · " + runText("door"));
   return street + " · " + tail;
 }
 function runMouthFar(x, z, shop) {
@@ -35386,7 +35397,7 @@ function runPickKeeper(shop, maxDist, salt) {
       dest: {
         roof: false, keeper: true, post: post.i, sit: post.stance === "sit",
         x: s.x, z: s.z, y: GROUND_Y, yaw: post.rot,
-        street: s.street, mark: runWord(s.kind), dist: d, door: -1,
+        street: s.street, markKind: s.kind, mark: runShopName(s.kind), dist: d, door: -1,
         alley: alley, crossSector: sec !== srcSec
       }
     });
@@ -35418,12 +35429,13 @@ function runPickDest(shop, mode, maxDist, salt) {
       if (sec !== srcSec) score += 10;
       if (run.recentStreets && run.recentStreets.indexOf(s.street) >= 0) score -= 18;
       if (run.recentSectors && run.recentSectors.indexOf(sec) >= 0) score -= 10;
+      const mk = runMarkKind(stand.x, stand.z, s.kind);
       pool.push({
         score: score,
         dest: {
           roof: false, keeper: false, sit: !!stand.sit,
           x: stand.x, z: stand.z, y: GROUND_Y, yaw: stand.yaw,
-          street: s.street, mark: runMark(stand.x, stand.z, s.kind), dist: d, door: -1,
+          street: s.street, markKind: mk, mark: mk ? runShopName(mk) : "", dist: d, door: -1,
           alley: alley, crossSector: sec !== srcSec
         }
       });
@@ -35450,6 +35462,7 @@ function runPickDest(shop, mode, maxDist, salt) {
       if (street !== shop.street) score += 12;
       if (run.recentDoors && run.recentDoors.indexOf(i) >= 0) score -= 35;
       if (run.recentSectors && run.recentSectors.indexOf(sec) >= 0) score -= 12;
+      const rmk = runMarkKind(door.x, door.z, shop.kind);
       pool.push({
         score: score,
         dest: {
@@ -35457,7 +35470,8 @@ function runPickDest(shop, mode, maxDist, salt) {
           x: spot.x, z: spot.z, y: spot.y,
           yaw: runFaceOpen(spot.x, spot.z, Math.atan2(spot.x - picked.anchorX, spot.z - picked.anchorZ), { deck: picked.deck }),
           street: street,
-          mark: runMark(door.x, door.z, shop.kind),
+          markKind: rmk,
+          mark: rmk ? runShopName(rmk) : "",
           dist: d, door: i, roofDeck: picked.deck, roofHops: picked.hops,
           clusterSize: clusterSize, crossSector: sec !== srcSec
         }
@@ -35501,6 +35515,10 @@ function runOrderReady(kind) {
   return true;
 }
 function runAnyOrderOpen() {
+  const active = runSlipShops();
+  for (let i = 0; i < active.length; i++) {
+    if (runSlipLive(active[i])) return true;
+  }
   const kinds = Object.keys(RUN_KIND_ITEM);
   for (let i = 0; i < kinds.length; i++) {
     if (shopOpenNow(kinds[i])) return true;
@@ -35657,6 +35675,7 @@ function runPlaceAtEntry() {
     setFloor(14);
   }
   walkGlide = null;
+  roofBridgeWalk = null;
   const pose = walkEntryPose();
   const spot = walkClear(pose.x, pose.z);
   walkX = spot.x;
@@ -36196,7 +36215,7 @@ function runTake(slip, now) {
     class: slip.class || "green", base: slip.base || FARE_BASE.green, dock: 0,
     cost: item.cost, drop: item.drop, rain: item.rain, roof: slip.dest.roof, keeper: !!slip.dest.keeper, sit: !!slip.dest.sit,
     post: slip.dest.post, x: slip.dest.x, z: slip.dest.z, y: slip.dest.y, yaw: slip.dest.yaw,
-    street: slip.dest.street, mark: slip.dest.mark, door: slip.dest.door,
+    street: slip.dest.street, mark: slip.dest.mark, markKind: slip.dest.markKind || "", door: slip.dest.door,
     roofDeck: slip.dest.roofDeck || null, roofHops: slip.dest.roofHops || 0,
     dist: slip.dest.dist, state: "carried", t0: now,
     first: false, second: false,
@@ -36233,7 +36252,7 @@ function runTake(slip, now) {
     id: job.id,
     kind: job.kind,
     itemKey: job.item,
-    shop: runWord(job.kind),
+    shop: runShopName(job.kind),
     item: runItemName(job.item),
     fee: 0,
     status: "open"
@@ -36587,7 +36606,7 @@ function runSpotHolos(now) {
     const shop = active[i];
     const limit = shop.holo ? HOLO_PARK_DIST : HOLO_SHOW_DIST;
     const dist = show ? Math.hypot(walkX - shop.x, walkZ - shop.z) : 1e9;
-    if (!show || !shop.slip || !shopOpenNow(shop.kind) || dist > limit) {
+    if (!show || !runSlipLive(shop) || dist > limit) {
       runParkHolo(shop);
       continue;
     }
@@ -36788,6 +36807,13 @@ function runSettle(now) {
     if (j.state === "carried" || j.state === "dropped") runFail(j, true);
   }
   playRunSfx("shiftEnd", run.earned);
+  walkHeld.clear();
+  releaseStick();
+  lookDrag = null;
+  run.speed = 0;
+  run.wasFast = false;
+  run.strideAmp = 0;
+  if (walkMode) runPlaceRider(0, false, 0);
   run.shift = 0;
   run.day = false;
   run.survivedAt = now;
@@ -36835,7 +36861,7 @@ function runNearSlip() {
   const shops = run.shops || [];
   for (let i = 0; i < shops.length; i++) {
     const s = shops[i];
-    if (!s.slip || !shopOpenNow(s.kind)) continue;
+    if (!runSlipLive(s)) continue;
     if (!runAtShopFront(s)) continue;
     const d = Math.hypot(walkX - s.x, walkZ - s.z);
     if (d < bestD) { bestD = d; best = s.slip; }
@@ -37133,7 +37159,7 @@ function runUse() {
   runPoint(now);
 }
 function runLine(job) {
-  const word = runWord(job.kind);
+  const word = runShopName(job.kind);
   const item = runItemName(job.item);
   return word + " · " + item;
 }
@@ -37148,7 +37174,7 @@ function runNearOrderShop() {
   const shops = run.shops || [];
   for (let i = 0; i < shops.length; i++) {
     const s = shops[i];
-    if (!s.slip || !shopOpenNow(s.kind)) continue;
+    if (!runSlipLive(s)) continue;
     if (!runAtShopFront(s)) continue;
     const post = runKeeperPost(s);
     const x = post ? post.x : s.x;
@@ -37314,16 +37340,18 @@ function runPaint() {
     if (run.ended) nearText = runText("ended");
     else if (show && !orderShop) {
       let far = null, farD = 1e9;
-      const shops = run.shops || [];
-      for (let i = 0; i < shops.length; i++) {
-        const s = shops[i];
-        if (!s.slip) continue;
-        const d = Math.hypot(walkX - s.x, walkZ - s.z);
-        if (run.intro < 3 && d < farD) { farD = d; far = s; }
+      if (run.intro < 3) {
+        const shops = run.shops || [];
+        for (let i = 0; i < shops.length; i++) {
+          const s = shops[i];
+          if (!runSlipLive(s)) continue;
+          const d = Math.hypot(walkX - s.x, walkZ - s.z);
+          if (d < farD) { farD = d; far = s; }
+        }
       }
       const fullShop = runCarrying() ? runNearOrderShop() : null;
       if (fullShop && fullShop.slip) nearText = runText("full");
-      else if (far && farD >= 6) nearText = runText("first") + " · " + runWord(far.kind) + " · " + runStreet(far.street);
+      else if (far && farD >= 6) nearText = runText("first") + " · " + runShopName(far.kind) + " · " + runStreet(far.street);
       else if (!run.day && !runAnyOrderOpen()) nearText = runText("shut");
     }
     if (nearTxt) {
@@ -37350,7 +37378,7 @@ function runPaint() {
       const thing = document.getElementById("run-order-item");
       const where = document.getElementById("run-order-where");
       const note = document.getElementById("run-order-note");
-      const tTxt = runText(slip.class || "green") + " · " + runWord(orderShop.kind);
+      const tTxt = runText(slip.class || "green") + " · " + runShopName(orderShop.kind);
       const iTxt = runItemName(slip.item);
       const wTxt = runDestLine(slip.dest);
       const nTxt = "$" + (slip.base || FARE_BASE.green) + " + " + (lang === "zh" ? "剩低秒數" : lang === "ja" ? "残り秒" : "seconds left");
@@ -37460,7 +37488,7 @@ function runWaves() {
   const active = runSlipShops();
   for (let i = 0; i < active.length; i++) {
     const s = active[i];
-    if (!s.slip || !shopOpenNow(s.kind)) continue;
+    if (!runSlipLive(s)) continue;
     const post = runKeeperPost(s);
     if (!post) continue;
     if (Math.hypot(walkX - post.x, walkZ - post.z) > 4.2) continue;
@@ -38315,7 +38343,7 @@ function miniMapAims(ctx, pxPerM, cx, cy) {
   if (!runCarrying() && !roofStay && run.shops) {
     for (let i = 0; i < run.shops.length; i++) {
       const sh = run.shops[i];
-      if (!sh.slip || !shopOpenNow(sh.kind)) continue;
+      if (!runSlipLive(sh)) continue;
       const mp = toMap(sh.x, sh.z);
       const dx = mp.x - cx, dy = mp.y - cy;
       const dist = Math.hypot(dx, dy);
@@ -38442,7 +38470,7 @@ function miniMapDraw() {
   const shops = (typeof run !== "undefined" && run && run.shops) ? run.shops : [];
   let slipBits = 0;
   for (let i = 0; i < shops.length; i++) {
-    if (shops[i].slip && shopOpenNow(shops[i].kind)) slipBits = (slipBits * 31 + (i + 1)) | 0;
+    if (runSlipLive(shops[i])) slipBits = (slipBits * 31 + (i + 1)) | 0;
   }
   sig += "|" + slipBits;
   if (!fogMoved && miniMap.drawSig === sig) return;
@@ -38528,7 +38556,7 @@ function miniMapDraw() {
 }
 
 function stepWalk(dt) {
-  if (runPaused()) return;
+  if (runPaused() || run.sheet) return;
   if (walkGlide) {
     // Frame time, capped by the caller, so a hitch does not skip the move.
     const u = walkGlide.u = Math.min(1, walkGlide.u + dt / walkGlide.dur);
@@ -39603,7 +39631,8 @@ function initViewCull() {
   const skipMeshes = new Set();
   if (typeof shopStreams !== "undefined" && shopStreams) {
     for (let i = 0; i < shopStreams.length; i++) {
-      if (shopStreams[i] && shopStreams[i].mesh) skipMeshes.add(shopStreams[i].mesh);
+      const s = shopStreams[i];
+      if (s) skipMeshes.add(s.mesh || s);
     }
   }
   if (typeof alleyStreams !== "undefined" && alleyStreams) {
@@ -41505,7 +41534,7 @@ function roofSteer(group, home, fig, tx, tz, speed, dt) {
   const jobs = run.jobs || [];
   for (let i = 0; i < jobs.length; i++) {
     const j = jobs[i];
-    if (!j.roof || j.door < 0 || !roofDoors[j.door] || roofDoors[j.door].deck !== group.deck) continue;
+    if (!j.roof || roofJobDeck(j) !== group.deck) continue;
     if (j.state !== "carried" && j.state !== "dropped") continue;
     const rx = home.x - j.x, rz = home.z - j.z;
     const rd = Math.hypot(rx, rz);
