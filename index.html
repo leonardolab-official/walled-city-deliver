@@ -1938,11 +1938,13 @@
     background: rgba(16, 14, 12, 0.02);
   }
   #crt.glass-kick { --scan: 0.151; }
-  /* Lighten full-screen CRT compositor overhead on mobile handsets. */
-  body.handset #crt {
+  /* Lighten full-screen CRT compositor overhead on mobile handsets and Tier-0 integrated GPUs. */
+  body.handset #crt,
+  body.low-tier #crt {
     background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.24) 100%);
   }
-  body.handset #crt::after {
+  body.handset #crt::after,
+  body.low-tier #crt::after {
     border: 1px solid rgba(196, 206, 184, 0.18);
     box-shadow: 0 0 0 12px #100e0c;
   }
@@ -5376,68 +5378,6 @@ const shopQueue = [];
 // have a mip chain at all, so a distant sample comes back black. Each smaller
 // level keeps the mark: a block that holds both board and ink stays inked
 // instead of fading to the mean.
-function shopMip(src) {
-  const sw = src.width, sh = src.height;
-  const w = Math.max(1, sw >> 1), h = Math.max(1, sh >> 1);
-  const sd = src.getContext("2d").getImageData(0, 0, sw, sh).data;
-  const c = document.createElement("canvas");
-  c.width = w; c.height = h;
-  const g = c.getContext("2d");
-  const img = g.createImageData(w, h);
-  const d = img.data;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      let r = 0, gg = 0, b = 0, a = 0, n = 0;
-          let minL = 255, maxL = 0, er = 0, eg = 0, eb = 0, eDist = -1;
-      const x0 = x * 2, y0 = y * 2;
-      for (let oy = 0; oy < 2; oy++) {
-        for (let ox = 0; ox < 2; ox++) {
-          const sx = Math.min(sw - 1, x0 + ox), sy = Math.min(sh - 1, y0 + oy);
-          const i = (sy * sw + sx) * 4;
-          const aa = sd[i + 3];
-          const rr = sd[i], gch = sd[i + 1], bb = sd[i + 2];
-          r += rr * aa; gg += gch * aa; b += bb * aa; a += aa;
-          const lum = rr * 0.3 + gch * 0.5 + bb * 0.2;
-          if (lum < minL) minL = lum;
-          if (lum > maxL) maxL = lum;
-          n++;
-        }
-      }
-      const o = (y * w + x) * 4;
-      if (n === 0 || a <= 0) {
-        d[o] = d[o + 1] = d[o + 2] = d[o + 3] = 0;
-        continue;
-      }
-      let cr = r / a, cg = gg / a, cb = b / a;
-      const range = maxL - minL;
-      if (range > 48) {
-        const mean = cr * 0.3 + cg * 0.5 + cb * 0.2;
-        for (let oy = 0; oy < 2; oy++) {
-          for (let ox = 0; ox < 2; ox++) {
-            const sx = Math.min(sw - 1, x0 + ox), sy = Math.min(sh - 1, y0 + oy);
-            const i = (sy * sw + sx) * 4;
-            const lum = sd[i] * 0.3 + sd[i + 1] * 0.5 + sd[i + 2] * 0.2;
-            const dist = Math.abs(lum - mean);
-            if (dist > eDist) {
-              eDist = dist;
-              er = sd[i]; eg = sd[i + 1]; eb = sd[i + 2];
-            }
-          }
-        }
-        const k = Math.min(0.62, (range - 48) / 160);
-        cr = cr * (1 - k) + er * k;
-        cg = cg * (1 - k) + eg * k;
-        cb = cb * (1 - k) + eb * k;
-      }
-      d[o] = cr < 0 ? 0 : cr > 255 ? 255 : cr;
-      d[o + 1] = cg < 0 ? 0 : cg > 255 ? 255 : cg;
-      d[o + 2] = cb < 0 ? 0 : cb > 255 ? 255 : cb;
-      d[o + 3] = a / n;
-    }
-  }
-  g.putImageData(img, 0, 0);
-  return c;
-}
 function shopCanvasTex(c) {
   const tex = new THREE.CanvasTexture(c);
   tex.encoding = THREE.sRGBEncoding;
@@ -9519,6 +9459,71 @@ const GAP = 0.2;
 const walkSolids = [];
 const clutterSolids = [];
 let clutterGrid = null;
+const WALK_GRID_PAD = 0.6;
+const WALK_GRID_OX = 8, WALK_GRID_OZ = 8, WALK_GRID_W = 72, WALK_GRID_H = 48;
+let walkSolidFlat = null;
+let walkSolidExtra = null;
+let walkSolidGridLen = -1;
+let clutterFlat = null;
+function gridKey2D(ix, iz) {
+  return ((ix + 32768) << 16) | ((iz + 32768) & 0xffff);
+}
+function walkSolidsAt(x, z) {
+  if (!walkSolidFlat) return null;
+  if (walkSolidGridLen !== walkSolids.length) buildWalkSolidGrid();
+  const ix = Math.floor(x * 0.25), iz = Math.floor(z * 0.25);
+  const gx = ix + WALK_GRID_OX, gz = iz + WALK_GRID_OZ;
+  if (gx >= 0 && gx < WALK_GRID_W && gz >= 0 && gz < WALK_GRID_H) return walkSolidFlat[gz * WALK_GRID_W + gx];
+  return walkSolidExtra ? (walkSolidExtra.get(gridKey2D(ix, iz)) || null) : null;
+}
+function clutterAt(x, z) {
+  if (!clutterFlat) return null;
+  const ix = Math.floor(x * 0.25), iz = Math.floor(z * 0.25);
+  const gx = ix + WALK_GRID_OX, gz = iz + WALK_GRID_OZ;
+  if (gx >= 0 && gx < WALK_GRID_W && gz >= 0 && gz < WALK_GRID_H) return clutterFlat[gz * WALK_GRID_W + gx];
+  return clutterGrid ? (clutterGrid.get(gridKey2D(ix, iz)) || null) : null;
+}
+function buildWalkSolidGrid() {
+  const flat = new Array(WALK_GRID_W * WALK_GRID_H);
+  let extra = null;
+  for (let i = 0; i < walkSolids.length; i++) {
+    const b = walkSolids[i];
+    if (b.wx == null || b.wx2 == null) continue;
+    let x0 = b.wx, x1 = b.wx2, z0 = b.z, z1 = b.z2;
+    if (b.r > 0) {
+      const cx = b.wcx != null ? b.wcx : (x0 + x1) * 0.5;
+      const cz = b.cz != null ? b.cz : (z0 + z1) * 0.5;
+      if (cx - b.r < x0) x0 = cx - b.r;
+      if (cx + b.r > x1) x1 = cx + b.r;
+      if (cz - b.r < z0) z0 = cz - b.r;
+      if (cz + b.r > z1) z1 = cz + b.r;
+    }
+    const ix0 = Math.floor((x0 - WALK_GRID_PAD) * 0.25), ix1 = Math.floor((x1 + WALK_GRID_PAD) * 0.25);
+    const iz0 = Math.floor((z0 - WALK_GRID_PAD) * 0.25), iz1 = Math.floor((z1 + WALK_GRID_PAD) * 0.25);
+    for (let ix = ix0; ix <= ix1; ix++) {
+      const gx = ix + WALK_GRID_OX;
+      const inX = gx >= 0 && gx < WALK_GRID_W;
+      for (let iz = iz0; iz <= iz1; iz++) {
+        const gz = iz + WALK_GRID_OZ;
+        if (inX && gz >= 0 && gz < WALK_GRID_H) {
+          const idx = gz * WALK_GRID_W + gx;
+          let list = flat[idx];
+          if (!list) flat[idx] = list = [];
+          list.push(b);
+        } else {
+          if (!extra) extra = new Map();
+          const k = gridKey2D(ix, iz);
+          let list = extra.get(k);
+          if (!list) extra.set(k, list = []);
+          list.push(b);
+        }
+      }
+    }
+  }
+  walkSolidFlat = flat;
+  walkSolidExtra = extra;
+  walkSolidGridLen = walkSolids.length;
+}
 function addClutterSolid(x, z, hx, hz, opts) {
   if (!(hx > 0.01) || !(hz > 0.01)) return;
   const r = opts && opts.r > 0 ? opts.r : 0;
@@ -15060,7 +15065,10 @@ function elderCentre() {
   massCount += 1;
 }
 elderCentre();
-function refuseNet(cx, cz, w, d, y, filth, sag) {
+function refuseNetMat(filth) {
+  const cache = refuseNetMat.cache || (refuseNetMat.cache = [null, null]);
+  const slot = filth ? 1 : 0;
+  if (cache[slot]) return cache[slot];
   const c = document.createElement("canvas");
   c.width = 128;
   c.height = 128;
@@ -15097,6 +15105,11 @@ function refuseNet(cx, cz, w, d, y, filth, sag) {
     roughness: 0.9, metalness: 0.08, color: filth ? 0x6a655c : 0x3c3a36,
     opacity: filth ? 0.95 : 1, depthWrite: cutout, clippingPlanes: clips
   });
+  cache[slot] = mat;
+  return mat;
+}
+function refuseNet(cx, cz, w, d, y, filth, sag) {
+  const mat = refuseNetMat(!!filth);
   const drop = sag == null ? 0.45 : sag;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d, 8, 5), mat);
   const pos = mesh.geometry.attributes.position;
@@ -18217,7 +18230,17 @@ const traffic = [];
     const span = (x1 - x0 - 8);
     for (let L = 0; L < traffic.lanes.length; L++) {
       const lane = traffic.lanes[L];
-      lane.sort((a, b) => (a.userData.ride.x - b.userData.ride.x) * a.userData.ride.dir);
+      for (let i = 1; i < lane.length; i++) {
+        const cur = lane[i];
+        const curRide = cur.userData.ride;
+        const curPos = curRide.x * curRide.dir;
+        let j = i - 1;
+        while (j >= 0 && lane[j].userData.ride.x * curRide.dir > curPos) {
+          lane[j + 1] = lane[j];
+          j--;
+        }
+        if (j + 1 !== i) lane[j + 1] = cur;
+      }
       for (let i = 0; i < lane.length; i++) {
         const a = lane[i].userData.ride;
         const b = lane[(i + 1) % lane.length].userData.ride;
@@ -20509,96 +20532,153 @@ const laundryWire = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness:
 const drips = [];
 // Eave water, sized like the hanging drips at rainy-711: a bead about
 // 2cm by 8mm, and a falling streak that stays under a centimetre wide.
-// The quad is rebuilt in the shader so it faces the camera after the shear.
+// Batched into one instanced draw call with GPU kinematics and frustum culling.
 const dripOpacity = { value: 0 };
+const dripTime = { value: 0 };
 const dripColor = { value: new THREE.Color(0x7d909c) };
-const dripGeo = new THREE.PlaneBufferGeometry(1, 1);
-function dripMaterial() {
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      uBead: { value: 0 },
-      uFade: { value: 1 },
-      uW: { value: 0.008 },
-      uH: { value: 0.02 },
-      uOpacity: dripOpacity,
-      uColor: dripColor,
-      uNight: rainUniforms.uNight,
-      uLampPos: rainUniforms.uLampPos,
-      uLampCol: rainUniforms.uLampCol
-    },
-    transparent: true,
-    depthWrite: false,
-    depthTest: true,
-    side: THREE.DoubleSide,
-    toneMapped: false,
-    fog: false,
-    vertexShader: [
-      "varying vec2 vC;",
-      "varying vec3 vLit;",
-      "uniform float uW, uH;",
-      LAMP_LIT,
-      "void main() {",
-      "  vec3 center = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;",
-      "  vec3 toC = cameraPosition - center;",
-      "  vec3 rt = cross(vec3(0.0, 1.0, 0.0), toC);",
-      "  float rtL = length(rt);",
-      "  rt = rtL < 0.001 ? vec3(1.0, 0.0, 0.0) : rt / rtL;",
-      "  vec3 q = center + rt * position.x * uW + vec3(0.0, position.y * uH, 0.0);",
-      "  vC = position.xy;",
-      "  vLit = vec3(1.0);",
-      "  if (uNight > 0.001) vLit = mix(vec3(1.0), lampLit(center), uNight);",
-      "  gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0);",
-      "}"
-    ].join("\n"),
-    fragmentShader: [
-      "varying vec2 vC;",
-      "varying vec3 vLit;",
-      "uniform float uBead, uFade, uOpacity;",
-      "uniform vec3 uColor;",
-      "void main() {",
-      "  vec2 p = vC * 2.0;",
-      "  float x = 1.0 - abs(p.x);",
-      "  float down = clamp(0.5 - vC.y, 0.0, 1.0);",
-      "  float streak = x * x * (0.22 + 0.78 * down);",
-      "  float head = smoothstep(0.42, 0.0, vC.y + 0.5) * x;",
-      "  streak = max(streak, head * 0.85);",
-      "  float py = p.y + 0.1;",
-      "  float pinch = mix(1.0, 0.62, smoothstep(-0.1, 0.85, py));",
-      "  float body = length(vec2(p.x / pinch, py * 0.82));",
-      "  float bead = smoothstep(1.02, 0.22, body);",
-      "  float a = mix(streak * 0.45, bead * 0.72, uBead) * uFade * uOpacity;",
-      "  if (a < 0.015) discard;",
-      "  vec3 col = uColor * vLit;",
-      "  float spec = smoothstep(0.16, 0.0, length(p - vec2(-0.16, 0.24)));",
-      "  col = mix(col, vec3(0.92, 0.96, 1.0), spec * mix(0.55, 0.95, uBead));",
-      "  gl_FragColor = vec4(col, min(a, 0.3));",
-      "  #include <encodings_fragment>",
-      "}"
-    ].join("\n")
-  });
-}
-// Seat each eave drip cluster against an actual adjacent building facade/canopy lip instead of mid-alley air.
-[[138.75, 50], [138.75, 66], [104.25, 101], [57.75, 86], [180.75, 74]].forEach(([x, z]) => {
-  const wallSeat = mountFitting(x, 6.9, z);
-  const bx = wallSeat ? (wallSeat.x + (wallSeat.x - wallSeat.bx) * 4.5) : x;
-  const bz = wallSeat ? (wallSeat.z + (wallSeat.z - wallSeat.bz) * 4.5) : z;
-  const by = wallSeat ? wallSeat.y : 6.9;
-  const alongZ = wallSeat ? wallSeat.alongZ : false;
-  for (let i = 0; i < 5; i++) {
-    const off = (i - 2) * 0.18;
-    const dx = alongZ ? bx : bx + off;
-    const dz = alongZ ? bz + off : bz;
-    const d = new THREE.Mesh(dripGeo, dripMaterial());
-    d.position.set(dx, by, dz);
-    d.userData = { x: dx, z: dz, t: i * 0.46, eave: by, live: 1 };
-    d.renderOrder = 4;
-    d.frustumCulled = false;
-    pinSquare(d);
-    d.visible = false;
-    vfx.add(d);
-    drips.push(d);
+const dripBaseGeo = new THREE.PlaneBufferGeometry(1, 1);
+const dripInstGeo = new THREE.InstancedBufferGeometry();
+dripInstGeo.index = dripBaseGeo.index;
+dripInstGeo.setAttribute("position", dripBaseGeo.attributes.position);
+(function buildDripField() {
+  const clusters = [[138.75, 50], [138.75, 66], [104.25, 101], [57.75, 86], [180.75, 74]];
+  const arr = new Float32Array(clusters.length * 5 * 4);
+  let n = 0;
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  // Seat each eave drip cluster against an actual adjacent building facade/canopy lip instead of mid-alley air.
+  for (let c = 0; c < clusters.length; c++) {
+    const x = clusters[c][0], z = clusters[c][1];
+    const wallSeat = mountFitting(x, 6.9, z);
+    const bx = wallSeat ? (wallSeat.x + (wallSeat.x - wallSeat.bx) * 4.5) : x;
+    const bz = wallSeat ? (wallSeat.z + (wallSeat.z - wallSeat.bz) * 4.5) : z;
+    const by = wallSeat ? wallSeat.y : 6.9;
+    const alongZ = wallSeat ? wallSeat.alongZ : false;
+    for (let i = 0; i < 5; i++) {
+      const off = (i - 2) * 0.18;
+      const dx = alongZ ? bx : bx + off;
+      const dz = alongZ ? bz + off : bz;
+      const az = anchorNear(dx, dz);
+      const sqZ = az == null ? dz : az;
+      const lx = dx + SHEAR_K * (sqZ - dz);
+      const o = n * 4;
+      arr[o] = lx;
+      arr[o + 1] = by;
+      arr[o + 2] = dz;
+      arr[o + 3] = i * 0.46;
+      n++;
+      if (lx < minX) minX = lx;
+      if (lx > maxX) maxX = lx;
+      if (by - 0.8 < minY) minY = by - 0.8;
+      if (by > maxY) maxY = by;
+      if (dz < minZ) minZ = dz;
+      if (dz > maxZ) maxZ = dz;
+    }
   }
-});
+  dripInstGeo.setAttribute("aDrip", new THREE.InstancedBufferAttribute(arr, 4));
+  dripInstGeo.instanceCount = n;
+  const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5, cz = (minZ + maxZ) * 0.5;
+  let maxR2 = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = arr[i * 4] - cx, dy = arr[i * 4 + 1] - cy, dz = arr[i * 4 + 2] - cz;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 > maxR2) maxR2 = d2;
+  }
+  dripInstGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), Math.sqrt(maxR2) + 1.5);
+})();
+const dripMesh = new THREE.Mesh(dripInstGeo, new THREE.ShaderMaterial({
+  uniforms: {
+    uDripTime: dripTime,
+    uOpacity: dripOpacity,
+    uColor: dripColor,
+    uNight: rainUniforms.uNight,
+    uLampPos: rainUniforms.uLampPos,
+    uLampCol: rainUniforms.uLampCol
+  },
+  transparent: true,
+  depthWrite: false,
+  depthTest: true,
+  side: THREE.DoubleSide,
+  toneMapped: false,
+  fog: false,
+  vertexShader: [
+    "attribute vec4 aDrip;",
+    "varying vec2 vC;",
+    "varying vec3 vLit;",
+    "varying float vBead;",
+    "varying float vFade;",
+    "uniform float uDripTime;",
+    LAMP_LIT,
+    "void main() {",
+    "  float u = mod(uDripTime + aDrip.w, 2.05) / 2.05;",
+    "  float w, h, fade, bead;",
+    "  vec3 localP;",
+    "  if (u < 0.56) {",
+    "    float f = u / 0.56;",
+    "    float accel = f * f;",
+    "    float drop = accel * 0.62;",
+    "    h = 0.02 + accel * 0.07;",
+    "    w = 0.0048;",
+    "    fade = f > 0.88 ? (1.0 - (f - 0.88) / 0.12) : 1.0;",
+    "    bead = 0.0;",
+    "    localP = vec3(aDrip.x + accel * 0.012, aDrip.y - drop - h * 0.5, aDrip.z);",
+    "  } else {",
+    "    float k = (u - 0.56) / 0.44;",
+    "    float swell = 0.78 + 0.22 * sin(k * 1.5707963);",
+    "    h = 0.024 * swell;",
+    "    w = 0.008 * swell;",
+    "    fade = 1.0;",
+    "    bead = 1.0;",
+    "    localP = vec3(aDrip.x, aDrip.y - h * 0.5, aDrip.z);",
+    "  }",
+    "  vec3 center = (modelMatrix * vec4(localP, 1.0)).xyz;",
+    "  vec3 toC = cameraPosition - center;",
+    "  vec3 rt = cross(vec3(0.0, 1.0, 0.0), toC);",
+    "  float rtL = length(rt);",
+    "  rt = rtL < 0.001 ? vec3(1.0, 0.0, 0.0) : rt / rtL;",
+    "  vec3 q = center + rt * position.x * w + vec3(0.0, position.y * h, 0.0);",
+    "  vC = position.xy;",
+    "  vBead = bead;",
+    "  vFade = fade;",
+    "  vLit = vec3(1.0);",
+    "  if (uNight > 0.001) vLit = mix(vec3(1.0), lampLit(center), uNight);",
+    "  gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0);",
+    "}"
+  ].join("\n"),
+  fragmentShader: [
+    "varying vec2 vC;",
+    "varying vec3 vLit;",
+    "varying float vBead;",
+    "varying float vFade;",
+    "uniform float uOpacity;",
+    "uniform vec3 uColor;",
+    "void main() {",
+    "  vec2 p = vC * 2.0;",
+    "  float x = 1.0 - abs(p.x);",
+    "  float down = clamp(0.5 - vC.y, 0.0, 1.0);",
+    "  float streak = x * x * (0.22 + 0.78 * down);",
+    "  float head = smoothstep(0.42, 0.0, vC.y + 0.5) * x;",
+    "  streak = max(streak, head * 0.85);",
+    "  float py = p.y + 0.1;",
+    "  float pinch = mix(1.0, 0.62, smoothstep(-0.1, 0.85, py));",
+    "  float body = length(vec2(p.x / pinch, py * 0.82));",
+    "  float bead = smoothstep(1.02, 0.22, body);",
+    "  float a = mix(streak * 0.45, bead * 0.72, vBead) * vFade * uOpacity;",
+    "  if (a < 0.015) discard;",
+    "  vec3 col = uColor * vLit;",
+    "  float spec = smoothstep(0.16, 0.0, length(p - vec2(-0.16, 0.24)));",
+    "  col = mix(col, vec3(0.92, 0.96, 1.0), spec * mix(0.55, 0.95, vBead));",
+    "  gl_FragColor = vec4(col, min(a, 0.3));",
+    "  #include <encodings_fragment>",
+    "}"
+  ].join("\n")
+}));
+dripMesh.userData = { keepShear: true, live: 1 };
+dripMesh.renderOrder = 4;
+dripMesh.frustumCulled = true;
+dripMesh.visible = false;
+vfx.add(dripMesh);
+drips.push(dripMesh);
 fittingWalls.length = 0;
 const winHosts = [];
 const winSeen = new Set();
@@ -22876,7 +22956,7 @@ function separateBladesFromCages() {
 separateBladesFromCages();
 const winPos = [], winUv = [], winAz = [], winRGB = [], winPhase = [], winMood = [];
 const WIN_LIGHT_CELL = 12;
-const winLightGrid = Object.create(null);
+const winLightGrid = new Map();
 let winLightId = 0;
 function winRoomHash(n) {
   const s = Math.sin(n * 127.1) * 43758.5453;
@@ -22985,8 +23065,10 @@ dressCages.openings.forEach(op => {
   if (y <= 15.5 && winRoomHash(phase) >= 0.32) {
     const wx = gx + (ns ? 0 : dir[0] * 0.38);
     const wz = gz + (ns ? dir[1] * 0.38 : 0);
-    const ck = Math.floor(wx / WIN_LIGHT_CELL) + "," + Math.floor(wz / WIN_LIGHT_CELL);
-    (winLightGrid[ck] || (winLightGrid[ck] = [])).push({
+    const ck = gridKey2D(Math.floor(wx / WIN_LIGHT_CELL), Math.floor(wz / WIN_LIGHT_CELL));
+    let wBucket = winLightGrid.get(ck);
+    if (!wBucket) winLightGrid.set(ck, wBucket = []);
+    wBucket.push({
       id: "w" + (winLightId++),
       x: wx, y: y, z: wz,
       r: r, g: g, b: bcol,
@@ -28312,31 +28394,15 @@ const brollyTuck = {
   desired: new THREE.Vector3()
 };
 function brollyGrid() {
-  if (brollyTuck.cells) return brollyTuck.cells;
-  const cell = 4;
-  const cells = new Map();
-  for (let i = 0; i < walkSolids.length; i++) {
-    const b = walkSolids[i];
-    if (b.wx == null) continue;
-    const x0 = Math.floor((b.wx - 0.3) / cell), x1 = Math.floor((b.wx2 + 0.3) / cell);
-    const z0 = Math.floor((b.z - 0.3) / cell), z1 = Math.floor((b.z2 + 0.3) / cell);
-    for (let x = x0; x <= x1; x++) {
-      for (let z = z0; z <= z1; z++) {
-        const k = x + "," + z;
-        let list = cells.get(k);
-        if (!list) cells.set(k, list = []);
-        list.push(i);
-      }
-    }
-  }
-  brollyTuck.cells = cells;
-  return cells;
+  if (!walkSolidFlat) buildWalkSolidGrid();
+  return walkSolidFlat;
 }
 function brollyHits(x, z) {
-  const list = brollyGrid().get((Math.floor(x / 4)) + "," + (Math.floor(z / 4)));
+  if (!walkSolidFlat) buildWalkSolidGrid();
+  const list = walkSolidsAt(x, z);
   if (!list) return false;
   for (let i = 0; i < list.length; i++) {
-    const b = walkSolids[list[i]];
+    const b = list[i];
     if (x > b.wx - 0.03 && x < b.wx2 + 0.03 && z > b.z - 0.03 && z < b.z2 + 0.03) return true;
   }
   return false;
@@ -28791,6 +28857,17 @@ function dropKeepers() {
   }
 }
 function refreshFigureView() {
+  const cp = camera.position, cq = camera.quaternion, pe = camera.projectionMatrix.elements;
+  if (keeperView.ready
+    && keeperView.cx === cp.x && keeperView.cy === cp.y && keeperView.cz === cp.z
+    && keeperView.qx === cq.x && keeperView.qy === cq.y && keeperView.qz === cq.z && keeperView.qw === cq.w
+    && keeperView.p0 === pe[0] && keeperView.p5 === pe[5] && keeperView.p10 === pe[10] && keeperView.p14 === pe[14]) {
+    return;
+  }
+  keeperView.cx = cp.x; keeperView.cy = cp.y; keeperView.cz = cp.z;
+  keeperView.qx = cq.x; keeperView.qy = cq.y; keeperView.qz = cq.z; keeperView.qw = cq.w;
+  keeperView.p0 = pe[0]; keeperView.p5 = pe[5]; keeperView.p10 = pe[10]; keeperView.p14 = pe[14];
+  keeperView.ready = true;
   camera.updateMatrixWorld();
   keeperView.mat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   keeperView.frustum.setFromProjectionMatrix(keeperView.mat);
@@ -31473,6 +31550,16 @@ function snapShadowTarget(tx, ty, tz, halfW, halfH) {
   shadowSnapped.addScaledVector(shadowRight, du).addScaledVector(shadowUp, dv);
   return shadowSnapped;
 }
+function syncSunShadowBake() {
+  if (sunHorizonFade < 0.02 || (paintSky.ready && sun.intensity < 0.02)) return;
+  if (!placeSun.last) placeSun.last = new THREE.Vector3(1, 0, 0);
+  // Keep ~0.36 deg cadence in wide aerial/roof views; relax slightly in tight alleys (~0.57 deg) or 512px Tier-0 (~0.72 deg).
+  const stepSq = pace.tier === 0 ? 0.00016 : ((walkMode && !roofStay) ? 0.00010 : 0.00004);
+  if (placeSun.last.distanceToSquared(sunLit) > stepSq) {
+    shadowWarm = Math.max(shadowWarm, 1);
+    placeSun.last.copy(sunLit);
+  }
+}
 function placeSun(clock) {
   visualSunDir(clock, sunAim);
   // Smoothly fade direct key light to zero across the horizon handoff so
@@ -31480,12 +31567,7 @@ function placeSun(clock) {
   sunHorizonFade = THREE.MathUtils.smoothstep(Math.abs(sunAim.y - 0.05), 0.006, 0.09);
   if (sunAim.y < 0.05) sunLit.set(-sunAim.x, 0.42, -sunAim.z).normalize();
   else sunLit.set(sunAim.x, Math.max(sunAim.y, 0.2), sunAim.z).normalize();
-  if (!placeSun.last) placeSun.last = new THREE.Vector3(1, 0, 0);
-  // Re-bake shadows at ~0.36 degree increments instead of coarse 3.6 degree jumps.
-  if (placeSun.last.distanceToSquared(sunLit) > 0.00004) {
-    shadowWarm = Math.max(shadowWarm, 1);
-    placeSun.last.copy(sunLit);
-  }
+  if (!placeSun.inStepSky) syncSunShadowBake();
   const dist = walkShadow.halfW < 100 ? 185 : 210;
   sun.position.copy(sun.target.position).addScaledVector(sunLit, dist);
   fill.position.set(sun.target.position.x - sunLit.x * 80, 36, sun.target.position.z - sunLit.z * 80);
@@ -31574,8 +31656,11 @@ function stepSky(now) {
     if (next !== weather) setWeather(next);
     stepSky.until = now + 36 + Math.random() * 48;
   }
+  placeSun.inStepSky = true;
   placeSun(clock);
+  placeSun.inStepSky = false;
   paintSky();
+  syncSunShadowBake();
   applyFogReach();
   paintClock(false);
   stepSky.darkness = darkness;
@@ -31930,7 +32015,12 @@ function ensureRainSound() {
   rainSound.nightSrc = nightSrc;
   rainSound.hum = hum;
   rainSound.hum2 = hum2;
-  mix.connect(ctx.destination);
+  if (rainSound.on) {
+    mix.connect(ctx.destination);
+    rainSound.mixLinked = true;
+  } else {
+    rainSound.mixLinked = false;
+  }
   const dn = Math.floor(ctx.sampleRate * 0.08);
   const drop = ctx.createBuffer(1, dn, ctx.sampleRate);
   const dd = drop.getChannelData(0);
@@ -31975,7 +32065,11 @@ function ensureRainSound() {
   rainSound.rumbleGain = rumbleGain;
   rainSound.murmurGain = murmurGain;
   rainSound.startGraph = function () {
-    if (rainSound.graphStarted || ctx.state !== "running") return;
+    if (!rainSound.on || rainSound.graphStarted || ctx.state !== "running") return;
+    if (!rainSound.mixLinked && rainSound.mix) {
+      rainSound.mix.connect(ctx.destination);
+      rainSound.mixLinked = true;
+    }
     rainSound.graphStarted = true;
     src.start();
     lfo.start();
@@ -32973,6 +33067,13 @@ function stepRainSound(now) {
   if (!rainSound.ctx || !rainSound.master) return;
   stepBgm(now);
   const alive = !audioPausedNow();
+  if (alive) {
+    if (rainSound.startGraph && !rainSound.graphStarted) rainSound.startGraph();
+    if (!rainSound.mixLinked && rainSound.mix) {
+      rainSound.mix.connect(rainSound.ctx.destination);
+      rainSound.mixLinked = true;
+    }
+  }
   if (rainSound.thunderGain) {
     const tWant = alive ? 1 : 0;
     if (rainSound.thunderSet !== tWant) {
@@ -33007,6 +33108,10 @@ function stepRainSound(now) {
     parkRain(now);
     rainSound.nextDrop = now + 0.4;
     stepCityBed(now, alive, 0, low);
+    if (!alive && rainSound.mixLinked && !rainSound.linked && !rainSound.cityLinked && !rainSound.nightLinked && !(rainSound.voices > 0)) {
+      try { rainSound.mix.disconnect(); } catch (err) {}
+      rainSound.mixLinked = false;
+    }
     return;
   }
   unparkRain();
@@ -33044,6 +33149,10 @@ function playThunder(far) {
   if (audioPausedNow()) return;
   const ctx = rainSound.ctx;
   if (!ctx || ctx.state !== "running" || !rainSound.mix || !rainSound.brownBuf) return;
+  if (!rainSound.mixLinked) {
+    rainSound.mix.connect(ctx.destination);
+    rainSound.mixLinked = true;
+  }
   if (!rainSound.thunderGain) {
     const bus = ctx.createGain();
     bus.gain.value = 1;
@@ -33214,11 +33323,20 @@ function walkBlocked(x, z, opts) {
   const fromX = opts && opts.fromX != null ? opts.fromX : null;
   const fromZ = opts && opts.fromZ != null ? opts.fromZ : null;
   const hasFrom = fromX != null && fromZ != null;
-  for (let i = 0; i < walkSolids.length; i++) {
-    if (walkSolidHit(walkSolids[i], x, z, pad)) return true;
+  if (walkSolidFlat && pad <= WALK_GRID_PAD) {
+    const solids = walkSolidsAt(x, z);
+    if (solids) {
+      for (let i = 0; i < solids.length; i++) {
+        if (walkSolidHit(solids[i], x, z, pad)) return true;
+      }
+    }
+  } else {
+    for (let i = 0; i < walkSolids.length; i++) {
+      if (walkSolidHit(walkSolids[i], x, z, pad)) return true;
+    }
   }
-  if (clutterGrid && !(opts && opts.clutter === false)) {
-    const list = clutterGrid.get(Math.floor(x / 4) + "," + Math.floor(z / 4));
+  if (clutterFlat && !(opts && opts.clutter === false)) {
+    const list = pad <= WALK_GRID_PAD ? clutterAt(x, z) : clutterSolids;
     if (list) {
       for (let i = 0; i < list.length; i++) {
         const c = list[i];
@@ -37037,19 +37155,22 @@ function runAtEntrance(x, z, ox, oz) {
 }
 function runAtShopFront(shop) {
   if (!shop) return false;
-  const out = runShopOut(shop);
-  return runAtEntrance(shop.x, shop.z, out.x, out.z);
+  const yaw = shop.yaw || 0;
+  return runAtEntrance(shop.x, shop.z, Math.sin(yaw), Math.cos(yaw));
 }
 function runNearSlip() {
   if (run.ended || roofStay) return null;
-  let best = null, bestD = 2.2;
-  const shops = run.shops || [];
+  let best = null, bestD2 = 2.2 * 2.2;
+  const shops = runSlipShops();
   for (let i = 0; i < shops.length; i++) {
     const s = shops[i];
     if (!runSlipLive(s)) continue;
+    const dx = walkX - s.x, dz = walkZ - s.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= bestD2) continue;
     if (!runAtShopFront(s)) continue;
-    const d = Math.hypot(walkX - s.x, walkZ - s.z);
-    if (d < bestD) { bestD = d; best = s.slip; }
+    bestD2 = d2;
+    best = s.slip;
   }
   return best;
 }
@@ -37156,8 +37277,8 @@ function runPromptTarget() {
     const foot = groundFootAt(j.x, j.z);
     consider("give", mouthD, j.x, foot + (j.sit ? 0.78 : WALK_EYE * 0.62), j.z, j, null);
   }
-  const shop = runNearOrderShop();
-  if (shop && shop.slip && !runCarrying()) {
+  const shop = !runCarrying() ? runNearOrderShop() : null;
+  if (shop && shop.slip) {
     const post = runKeeperPost(shop);
     const kx = post ? post.x : shop.x;
     const kz = post ? post.z : shop.z;
@@ -37173,7 +37294,7 @@ function runPromptTarget() {
   return best;
 }
 function getHudObstacleRects(nowMs) {
-  const c = getHudObstacleRects.cache || (getHudObstacleRects.cache = { gen: -1, at: 0, els: null, rects: [] });
+  const c = getHudObstacleRects.cache || (getHudObstacleRects.cache = { gen: -1, mask: -1, sig: "", at: 0, els: null, rects: [], pool: [] });
   if (!c.els) {
     const els = [];
     const head = document.querySelector("header.panel");
@@ -37185,22 +37306,37 @@ function getHudObstacleRects(nowMs) {
     }
     c.els = els;
   }
-  if (c.gen !== hudLayoutGen || nowMs - c.at > 350) {
+  let mask = 0;
+  for (let i = 0; i < c.els.length; i++) {
+    if (!c.els[i].hidden) mask |= (1 << i);
+  }
+  const sig = (typeof runPaint === "function" ? ((runPaint.hub || "") + "|" + (runPaint.locSig || "") + "|" + (runPaint.purseSig || "")) : "");
+  if (c.gen !== hudLayoutGen || c.mask !== mask || c.sig !== sig || nowMs - c.at > 1500) {
     c.gen = hudLayoutGen;
+    c.mask = mask;
+    c.sig = sig;
     c.at = nowMs;
-    c.rects.length = 0;
+    let n = 0;
     for (let i = 0; i < c.els.length; i++) {
       const el = c.els[i];
       if (el.hidden) continue;
       const r = el.getBoundingClientRect();
       if (r.width < 1 || r.height < 1) continue;
-      c.rects.push({ el: el, left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+      let slot = c.pool[n];
+      if (!slot) slot = c.pool[n] = { el: null, left: 0, top: 0, right: 0, bottom: 0 };
+      slot.el = el;
+      slot.left = r.left;
+      slot.top = r.top;
+      slot.right = r.right;
+      slot.bottom = r.bottom;
+      c.rects[n++] = slot;
     }
+    c.rects.length = n;
   }
   return c.rects;
 }
 function placeFloatingPrompt(btn, x, y, z, span) {
-  camera.updateMatrixWorld();
+  refreshFigureView();
   const v = placeFloatingPrompt.v || (placeFloatingPrompt.v = new THREE.Vector3());
   const inv = camera.matrixWorldInverse.elements;
   const cz = inv[2] * x + inv[6] * y + inv[10] * z + inv[14];
@@ -37355,17 +37491,20 @@ function runNearOrderShop() {
   if (!walkMode || roofStay || run.ended || run.sheet) return null;
   const ready = runNearSlip();
   if (ready && ready.shop) return ready.shop;
-  let best = null, bestD = 4.2;
-  const shops = run.shops || [];
+  let best = null, bestD2 = 4.2 * 4.2;
+  const shops = runSlipShops();
   for (let i = 0; i < shops.length; i++) {
     const s = shops[i];
     if (!runSlipLive(s)) continue;
-    if (!runAtShopFront(s)) continue;
     const post = runKeeperPost(s);
     const x = post ? post.x : s.x;
     const z = post ? post.z : s.z;
-    const d = Math.hypot(walkX - x, walkZ - z);
-    if (d < bestD) { bestD = d; best = s; }
+    const dx = walkX - x, dz = walkZ - z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= bestD2) continue;
+    if (!runAtShopFront(s)) continue;
+    bestD2 = d2;
+    best = s;
   }
   return best;
 }
@@ -37526,7 +37665,7 @@ function runPaint() {
     else if (show && !orderShop) {
       let far = null, farD = 1e9;
       if (run.intro < 3) {
-        const shops = run.shops || [];
+        const shops = runSlipShops();
         for (let i = 0; i < shops.length; i++) {
           const s = shops[i];
           if (!runSlipLive(s)) continue;
@@ -37998,7 +38137,12 @@ function runRawGoal(job) {
   return { x: job.x, z: job.z, ground: !job.roof };
 }
 function runJobRoute(job) {
+  const fId = (typeof tick === "function" && tick.frame) ? tick.frame : 0;
+  if (fId > 0 && job._fRouteFrame === fId && job._fRouteX === walkX && job._fRouteZ === walkZ && job._fRouteRoof === roofStay && job._fRouteState === job.state && job._fRoutePts) {
+    return job._fRoutePts;
+  }
   const goal = runRawGoal(job);
+  let outPts;
   if (roofStay) {
     const fromDeck = roofStay.deck;
     const toDeck = goal.deck || fromDeck;
@@ -38014,29 +38158,38 @@ function runJobRoute(job) {
         pts: runRoofClusterRoute(fromDeck, toDeck, walkX, walkZ, goal.x, goal.z)
       };
     }
-    return job._roofRoute.pts;
+    outPts = job._roofRoute.pts;
+  } else if (!goal.ground) {
+    outPts = [{ x: walkX, z: walkZ }, { x: goal.x, z: goal.z }];
+  } else {
+    const r = job._route;
+    const moveLim = (r && r.failed) ? 5.5 : 1.8;
+    const need = !r || !r.pts || r.pts.length < 2
+      || Math.hypot(r.gx - goal.x, r.gz - goal.z) > 0.6
+      || Math.hypot(r.sx - walkX, r.sz - walkZ) > moveLim;
+    if (need) {
+      const solved = runFindPath(walkX, walkZ, goal.x, goal.z);
+      job._route = {
+        sx: walkX, sz: walkZ, gx: goal.x, gz: goal.z,
+        failed: !solved,
+        pts: solved ? solved.pts : [{ x: walkX, z: walkZ }, { x: goal.x, z: goal.z }]
+      };
+    }
+    outPts = job._route.pts;
   }
-  if (!goal.ground) return [{ x: walkX, z: walkZ }, { x: goal.x, z: goal.z }];
-  const r = job._route;
-  const moveLim = (r && r.failed) ? 5.5 : 1.8;
-  const need = !r || !r.pts || r.pts.length < 2
-    || Math.hypot(r.gx - goal.x, r.gz - goal.z) > 0.6
-    || Math.hypot(r.sx - walkX, r.sz - walkZ) > moveLim;
-  if (need) {
-    const solved = runFindPath(walkX, walkZ, goal.x, goal.z);
-    job._route = {
-      sx: walkX, sz: walkZ, gx: goal.x, gz: goal.z,
-      failed: !solved,
-      pts: solved ? solved.pts : [{ x: walkX, z: walkZ }, { x: goal.x, z: goal.z }]
-    };
+  if (fId > 0) {
+    job._fRouteFrame = fId;
+    job._fRouteX = walkX;
+    job._fRouteZ = walkZ;
+    job._fRouteRoof = roofStay;
+    job._fRouteState = job.state;
+    job._fRoutePts = outPts;
   }
-  return job._route.pts;
+  return outPts;
 }
-// Corner-safe monotonic polyline aim: only skip an approaching corner waypoint
-// when the player already has clear line-of-sight to the next waypoint (or is < 0.55 m away).
-function runAim(job) {
-  const pts = runJobRoute(job);
-  if (pts.length <= 2) return pts[pts.length - 1];
+function runClosestRouteSeg(pts) {
+  const fId = (typeof tick === "function" && tick.frame) ? tick.frame : 0;
+  if (fId > 0 && pts._segFrame === fId && pts._segX === walkX && pts._segZ === walkZ) return pts._seg;
   let bestSeg = 0, bestD2 = Infinity;
   for (let i = 0; i < pts.length - 1; i++) {
     const ax = pts[i].x, az = pts[i].z;
@@ -38048,6 +38201,20 @@ function runAim(job) {
     const d2 = px * px + pz * pz;
     if (d2 < bestD2) { bestD2 = d2; bestSeg = i; }
   }
+  if (fId > 0) {
+    pts._segFrame = fId;
+    pts._segX = walkX;
+    pts._segZ = walkZ;
+    pts._seg = bestSeg;
+  }
+  return bestSeg;
+}
+// Corner-safe monotonic polyline aim: only skip an approaching corner waypoint
+// when the player already has clear line-of-sight to the next waypoint (or is < 0.55 m away).
+function runAim(job) {
+  const pts = runJobRoute(job);
+  if (pts.length <= 2) return pts[pts.length - 1];
+  const bestSeg = runClosestRouteSeg(pts);
   for (let i = bestSeg + 1; i < pts.length - 1; i++) {
     const d = Math.hypot(pts[i].x - walkX, pts[i].z - walkZ);
     if (d > 1.45) return pts[i];
@@ -38077,17 +38244,7 @@ function runLeftLabel(sec) {
 }
 function runRouteDist(pts) {
   if (!pts || pts.length < 2) return 0;
-  let bestSeg = 0, bestD2 = Infinity;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const ax = pts[i].x, az = pts[i].z;
-    const bx = pts[i + 1].x, bz = pts[i + 1].z;
-    const dx = bx - ax, dz = bz - az;
-    const l2 = dx * dx + dz * dz;
-    const t = l2 > 1e-6 ? Math.max(0, Math.min(1, ((walkX - ax) * dx + (walkZ - az) * dz) / l2)) : 0;
-    const px = ax + dx * t - walkX, pz = az + dz * t - walkZ;
-    const d2 = px * px + pz * pz;
-    if (d2 < bestD2) { bestD2 = d2; bestSeg = i; }
-  }
+  const bestSeg = runClosestRouteSeg(pts);
   let dist = Math.hypot(pts[bestSeg + 1].x - walkX, pts[bestSeg + 1].z - walkZ);
   for (let i = bestSeg + 1; i < pts.length - 1; i++) {
     dist += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
@@ -38330,31 +38487,52 @@ function miniMapEls() {
 }
 function miniMapPunch(ix, iz) {
   const idx = iz * miniMap.cols + ix;
-  if (miniMap.seen[idx]) return;
+  if (miniMap.seen[idx]) return false;
   miniMap.seen[idx] = 1;
   const cell = miniMap.cell;
-  const p = miniMapPx(miniMap.x0 + (ix + 0.5) * cell, miniMap.z0 + (iz + 0.5) * cell);
+  const px = ((miniMap.x0 + (ix + 0.5) * cell) - miniMap.x0) * miniMap.ppm;
+  const py = ((miniMap.z0 + (iz + 0.5) * cell) - miniMap.z0) * miniMap.ppm;
   const s = cell * miniMap.ppm + 1;
   const g = miniMap.fogCtx;
   g.globalCompositeOperation = "destination-out";
   g.fillStyle = "#000";
-  g.fillRect(p.x - s * 0.5, p.y - s * 0.5, s, s);
+  g.fillRect(px - s * 0.5, py - s * 0.5, s, s);
   g.globalCompositeOperation = "source-over";
+  miniMap.fogGen = (miniMap.fogGen || 0) + 1;
+  return true;
 }
 function miniMapVisit(x, z) {
-  const cell = miniMap.cell, rad = miniMap.reach;
+  const cell = miniMap.cell, rad = miniMap.reach, ppm = miniMap.ppm;
   const i0 = Math.max(0, Math.floor((x - rad - miniMap.x0) / cell));
   const i1 = Math.min(miniMap.cols - 1, Math.floor((x + rad - miniMap.x0) / cell));
   const j0 = Math.max(0, Math.floor((z - rad - miniMap.z0) / cell));
   const j1 = Math.min(miniMap.rows - 1, Math.floor((z + rad - miniMap.z0) / cell));
   const r2 = rad * rad;
+  const s = cell * ppm + 1, halfS = s * 0.5;
+  const cols = miniMap.cols, seen = miniMap.seen, g = miniMap.fogCtx;
+  let cutting = false;
   for (let j = j0; j <= j1; j++) {
+    const cz = miniMap.z0 + (j + 0.5) * cell;
+    const dz = cz - z;
+    const dz2 = dz * dz;
+    const rowOff = j * cols;
+    const py = (j + 0.5) * cell * ppm - halfS;
     for (let i = i0; i <= i1; i++) {
-      const cx = miniMap.x0 + (i + 0.5) * cell;
-      const cz = miniMap.z0 + (j + 0.5) * cell;
-      const dx = cx - x, dz = cz - z;
-      if (dx * dx + dz * dz <= r2) miniMapPunch(i, j);
+      if (seen[rowOff + i]) continue;
+      const dx = (miniMap.x0 + (i + 0.5) * cell) - x;
+      if (dx * dx + dz2 > r2) continue;
+      seen[rowOff + i] = 1;
+      if (!cutting) {
+        cutting = true;
+        g.globalCompositeOperation = "destination-out";
+        g.fillStyle = "#000";
+      }
+      g.fillRect((i + 0.5) * cell * ppm - halfS, py, s, s);
     }
+  }
+  if (cutting) {
+    g.globalCompositeOperation = "source-over";
+    miniMap.fogGen = (miniMap.fogGen || 0) + 1;
   }
   miniMap.lastX = x;
   miniMap.lastZ = z;
@@ -38401,6 +38579,9 @@ function miniMapReset() {
   if (miniMap.seen) miniMap.seen.fill(0);
   miniMap.lastX = null;
   miniMap.lastZ = null;
+  miniMap.fogGen = (miniMap.fogGen || 0) + 1;
+  miniMap.nextDrawAt = 0;
+  miniMap.drawSig = "";
 }
 function miniMapClipExit(x0, y0, x1, y1, limX, limY, cx, cy) {
   const dx = x1 - x0, dy = y1 - y0;
@@ -38522,17 +38703,21 @@ function miniMapAims(ctx, pxPerM, cx, cy) {
   const limX = w / 2 - pad, limY = h / 2 - pad;
   const yaw = miniMapYaw();
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  function toMap(x, z) {
+  function writeMapPt(out, x, z) {
     const wx = (x - walkX) * pxPerM;
     const wz = (z - walkZ) * pxPerM;
-    return { x: cx + wx * c - wz * s, y: cy + wx * s + wz * c };
+    out.x = cx + wx * c - wz * s;
+    out.y = cy + wx * s + wz * c;
+    return out;
   }
+  const tmpPt = miniMap.tmpPt || (miniMap.tmpPt = { x: 0, y: 0 });
   // When hands are free on street level, draw available pickup slips (green/yellow/red diamonds & edge pips).
-  if (!runCarrying() && !roofStay && run.shops) {
-    for (let i = 0; i < run.shops.length; i++) {
-      const sh = run.shops[i];
+  if (!runCarrying() && !roofStay) {
+    const slipList = runSlipShops();
+    for (let i = 0; i < slipList.length; i++) {
+      const sh = slipList[i];
       if (!runSlipLive(sh)) continue;
-      const mp = toMap(sh.x, sh.z);
+      const mp = writeMapPt(tmpPt, sh.x, sh.z);
       const dx = mp.x - cx, dy = mp.y - cy;
       const dist = Math.hypot(dx, dy);
       if (dist < 1) continue;
@@ -38560,13 +38745,17 @@ function miniMapAims(ctx, pxPerM, cx, cy) {
       }
     }
   }
+  const mapPtsPool = miniMap.mapPts || (miniMap.mapPts = []);
   for (let i = 0; i < run.jobs.length; i++) {
     const j = run.jobs[i];
     if (j.state !== "carried" && j.state !== "dropped") continue;
     const pts = runJobRoute(j);
-    const mapPts = [{ x: cx, y: cy }];
-    for (let k = 1; k < pts.length; k++) mapPts.push(toMap(pts[k].x, pts[k].z));
-    const gMap = mapPts[mapPts.length - 1];
+    const mapN = pts.length;
+    while (mapPtsPool.length < mapN) mapPtsPool.push({ x: 0, y: 0 });
+    mapPtsPool[0].x = cx;
+    mapPtsPool[0].y = cy;
+    for (let k = 1; k < mapN; k++) writeMapPt(mapPtsPool[k], pts[k].x, pts[k].z);
+    const gMap = mapPtsPool[mapN - 1];
     const dx = gMap.x - cx, dy = gMap.y - cy;
     const dist = Math.hypot(dx, dy);
     if (dist < 1) continue;
@@ -38574,8 +38763,8 @@ function miniMapAims(ctx, pxPerM, cx, cy) {
     if (Math.abs(dx) > limX || Math.abs(dy) > limY) {
       inside = false;
       let exit = null;
-      for (let k = 0; k < mapPts.length - 1; k++) {
-        const p0 = mapPts[k], p1 = mapPts[k + 1];
+      for (let k = 0; k < mapN - 1; k++) {
+        const p0 = mapPtsPool[k], p1 = mapPtsPool[k + 1];
         const in0 = Math.abs(p0.x - cx) <= limX && Math.abs(p0.y - cy) <= limY;
         const in1 = Math.abs(p1.x - cx) <= limX && Math.abs(p1.y - cy) <= limY;
         if (in0 && !in1) {
@@ -38605,8 +38794,8 @@ function miniMapAims(ctx, pxPerM, cx, cy) {
     ctx.clip();
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    for (let k = 1; k < mapPts.length; k++) {
-      ctx.lineTo(mapPts[k].x, mapPts[k].y);
+    for (let k = 1; k < mapN; k++) {
+      ctx.lineTo(mapPtsPool[k].x, mapPtsPool[k].y);
     }
     ctx.stroke();
     ctx.restore();
@@ -38636,16 +38825,14 @@ function miniMapDraw() {
   if (!view || !walkMode) return;
   view.hidden = false;
   if ((typeof runPaused === "function" && runPaused()) || (typeof run !== "undefined" && run && run.sheet)) return;
-  let fogMoved = false;
   if (!roofStay && (miniMap.lastX == null || Math.hypot(walkX - miniMap.lastX, walkZ - miniMap.lastZ) > 0.45)) {
     miniMapVisit(walkX, walkZ);
-    fogMoved = true;
   }
   const nowSec = performance.now() * 0.001;
-  if (!fogMoved && miniMap.nextDrawAt && nowSec < miniMap.nextDrawAt) return;
+  if (miniMap.nextDrawAt && nowSec < miniMap.nextDrawAt) return;
   const deckId = roofStay ? (roofStay.deck ? roofDecks.indexOf(roofStay.deck) : 1) : -1;
   const carrying = (typeof runCarrying === "function" && runCarrying()) ? 1 : 0;
-  let sig = lang + "|" + Math.round(walkX * 20) + "|" + Math.round(walkZ * 20) + "|" + Math.round(miniMapYaw() * 200) + "|" + deckId + "|" + carrying;
+  let sig = lang + "|" + Math.round(walkX * 20) + "|" + Math.round(walkZ * 20) + "|" + Math.round(miniMapYaw() * 200) + "|" + deckId + "|" + carrying + "|" + (miniMap.fogGen || 0);
   const jobs = (typeof run !== "undefined" && run && run.jobs) ? run.jobs : [];
   for (let i = 0; i < jobs.length; i++) {
     const j = jobs[i];
@@ -38655,13 +38842,12 @@ function miniMapDraw() {
       sig += "|" + j.id + j.state + runFareHue(j, nowSec) + ":" + (pts ? pts.length : 0) + (tail ? ("," + Math.round(tail.x * 5) + "," + Math.round(tail.z * 5)) : "");
     }
   }
-  const shops = (typeof run !== "undefined" && run && run.shops) ? run.shops : [];
-  let slipBits = 0;
-  for (let i = 0; i < shops.length; i++) {
-    if (runSlipLive(shops[i])) slipBits = (slipBits * 31 + (i + 1)) | 0;
+  const activeSlips = (typeof runSlipShops === "function") ? runSlipShops() : [];
+  for (let i = 0; i < activeSlips.length; i++) {
+    const sh = activeSlips[i];
+    if (runSlipLive(sh)) sig += ";" + sh.post + (sh.slip.class || "g");
   }
-  sig += "|" + slipBits;
-  if (!fogMoved && miniMap.drawSig === sig) return;
+  if (miniMap.drawSig === sig) return;
   miniMap.drawSig = sig;
   miniMap.nextDrawAt = nowSec + 0.066;
   const ctx = miniMap.ctx;
@@ -39216,28 +39402,46 @@ function bakeWalk() {
       b.cz = (b.z + b.z2) * 0.5;
     }
   }
+  buildWalkSolidGrid();
   clutterGrid = new Map();
+  const cFlat = new Array(WALK_GRID_W * WALK_GRID_H);
   for (let i = 0; i < clutterSolids.length; i++) {
     const c = clutterSolids[i];
     const az = c.az != null ? c.az : (c.z + c.z2) * 0.5;
     const dx = SHEAR_K * az;
     c.wx = c.x + dx;
     c.wx2 = c.x2 + dx;
+    let x0 = c.wx, x1 = c.wx2, z0 = c.z, z1 = c.z2;
     if (c.r > 0) {
       c.wcx = c.cx != null ? c.cx + dx : (c.wx + c.wx2) * 0.5;
       c.cz = c.cz != null ? c.cz : (c.z + c.z2) * 0.5;
+      if (c.wcx - c.r < x0) x0 = c.wcx - c.r;
+      if (c.wcx + c.r > x1) x1 = c.wcx + c.r;
+      if (c.cz - c.r < z0) z0 = c.cz - c.r;
+      if (c.cz + c.r > z1) z1 = c.cz + c.r;
     }
-    const ix0 = Math.floor((c.wx - 0.3) / 4), ix1 = Math.floor((c.wx2 + 0.3) / 4);
-    const iz0 = Math.floor((c.z - 0.3) / 4), iz1 = Math.floor((c.z2 + 0.3) / 4);
+    const ix0 = Math.floor((x0 - WALK_GRID_PAD) * 0.25), ix1 = Math.floor((x1 + WALK_GRID_PAD) * 0.25);
+    const iz0 = Math.floor((z0 - WALK_GRID_PAD) * 0.25), iz1 = Math.floor((z1 + WALK_GRID_PAD) * 0.25);
     for (let ix = ix0; ix <= ix1; ix++) {
+      const gx = ix + WALK_GRID_OX;
+      const inX = gx >= 0 && gx < WALK_GRID_W;
       for (let iz = iz0; iz <= iz1; iz++) {
-        const k = ix + "," + iz;
-        let list = clutterGrid.get(k);
-        if (!list) clutterGrid.set(k, list = []);
-        list.push(c);
+        const gz = iz + WALK_GRID_OZ;
+        if (inX && gz >= 0 && gz < WALK_GRID_H) {
+          const idx = gz * WALK_GRID_W + gx;
+          let list = cFlat[idx];
+          if (!list) cFlat[idx] = list = [];
+          list.push(c);
+        } else {
+          const k = gridKey2D(ix, iz);
+          let list = clutterGrid.get(k);
+          if (!list) clutterGrid.set(k, list = []);
+          list.push(c);
+        }
       }
     }
   }
+  clutterFlat = cFlat;
 }
 bakeWalk();
 if (streetLamps.posts) {
@@ -39245,6 +39449,7 @@ if (streetLamps.posts) {
     const wx = p.x + SHEAR_K * p.z;
     walkSolids.push({ wx: wx - 0.11, wx2: wx + 0.11, z: p.z - 0.11, z2: p.z + 0.11, wcx: wx, cz: p.z, r: 0.11 });
   });
+  buildWalkSolidGrid();
 }
 city.children.forEach(obj => {
   if (!obj || (obj.userData && (obj.userData.keepShear || obj.userData.live))) return;
@@ -39596,8 +39801,6 @@ clipPavement();
 function squareMovers() {
   if (Math.abs(SHEAR_K) < 1e-6) return;
   for (let i = 0; i < laundry.length; i++) applySquare(laundry[i], false);
-  if (wxNow.rain < 0.04) return;
-  for (let i = 0; i < drips.length; i++) applySquare(drips[i], false);
 }
 // Tenement shells share a facade texture. Bake each block's tint and UV
 // shift into one mesh per quadrant so the walls are a handful of draws.
@@ -39804,6 +40007,9 @@ const viewCullList = [];
 const viewCullProj = new THREE.Matrix4();
 const viewCullFrustum = new THREE.Frustum();
 const viewCullTmpSphere = new THREE.Sphere();
+const viewShadowProj = new THREE.Matrix4();
+const viewShadowFrustum = new THREE.Frustum();
+const viewShadowHold = [];
 const viewCullStats = { total: 0, visible: 0, hidden: 0, trafficVisible: 0, trafficHidden: 0 };
 if (typeof window !== "undefined") window.__cullStats = viewCullStats;
 
@@ -39893,10 +40099,21 @@ function initViewCull() {
 function stepDetailChunks() {
   const street = walkMode && camera.position.y < 48;
   const streetLow = walkMode && !roofStay && camera.position.y < 14;
-  const shadowPass = !!(renderer.shadowMap && renderer.shadowMap.needsUpdate);
+  viewShadowHold.length = 0;
+  const shadowPass = !!(renderer.shadowMap && renderer.shadowMap.needsUpdate && sun.intensity >= 0.015);
+  if (shadowPass) {
+    sun.updateMatrixWorld();
+    sun.target.updateMatrixWorld();
+    const scam = sun.shadow.camera;
+    scam.position.copy(sun.position);
+    scam.lookAt(sun.target.position);
+    scam.updateMatrixWorld(true);
+    viewShadowProj.multiplyMatrices(scam.projectionMatrix, scam.matrixWorldInverse);
+    viewShadowFrustum.setFromProjectionMatrix(viewShadowProj);
+  }
   const cx = camera.position.x, cz = camera.position.z;
-  viewCullProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  viewCullFrustum.setFromProjectionMatrix(viewCullProj);
+  refreshFigureView();
+  const camFrustum = keeperView.frustum;
 
   let wetMirrorOn = false, roofMirrorOnly = false, wetMirrorY = 0;
   if (uWet.value > 0.03) {
@@ -39923,32 +40140,33 @@ function stepDetailChunks() {
     const m = it.mesh;
     const s = it.sphere;
     let show = true;
-    if (!(shadowPass && it.cast)) {
-      if (street) {
-        if (it.northKerb) {
-          const maxKerbZ = it.northKerb === 2 ? 56 : 42;
-          if (cz > maxKerbZ) show = false;
-        } else {
-          const reach = (streetLow && it.isKit) ? 42 : it.reach;
-          const dx = s.center.x - cx, dz = s.center.z - cz;
-          const maxD = reach + s.radius;
-          if (dx * dx + dz * dz > maxD * maxD) show = false;
-        }
+    if (street) {
+      if (it.northKerb) {
+        const maxKerbZ = it.northKerb === 2 ? 56 : 42;
+        if (cz > maxKerbZ) show = false;
+      } else {
+        const reach = (streetLow && it.isKit) ? 42 : it.reach;
+        const dx = s.center.x - cx, dz = s.center.z - cz;
+        const maxD = reach + s.radius;
+        if (dx * dx + dz * dz > maxD * maxD) show = false;
       }
-      if (show && !viewCullFrustum.intersectsSphere(s)) {
-        let inMirror = false;
-        if (wetMirrorOn && (!roofMirrorOnly || it.isKit || (m.layers.mask & 4) !== 0) && s.center.y + s.radius >= wetMirrorY - 0.5) {
-          viewCullTmpSphere.center.set(s.center.x, 2 * wetMirrorY - s.center.y, s.center.z);
-          viewCullTmpSphere.radius = s.radius;
-          inMirror = viewCullFrustum.intersectsSphere(viewCullTmpSphere);
-        }
-        if (!inMirror) show = false;
+    }
+    if (show && !camFrustum.intersectsSphere(s)) {
+      let inMirror = false;
+      if (wetMirrorOn && (!roofMirrorOnly || it.isKit || (m.layers.mask & 4) !== 0) && s.center.y + s.radius >= wetMirrorY - 0.5) {
+        viewCullTmpSphere.center.set(s.center.x, 2 * wetMirrorY - s.center.y, s.center.z);
+        viewCullTmpSphere.radius = s.radius;
+        inMirror = camFrustum.intersectsSphere(viewCullTmpSphere);
       }
+      if (!inMirror) show = false;
     }
     if (!show) {
       if (m.visible) {
         m.visible = false;
         m.userData.cullHeld = 1;
+      }
+      if (shadowPass && it.cast && m.userData.cullHeld && viewShadowFrustum.intersectsSphere(s)) {
+        viewShadowHold.push(m);
       }
       hid++;
     } else {
@@ -39975,11 +40193,11 @@ function stepDetailChunks() {
         const dx = root.position.x - cx, dz = root.position.z - cz;
         if (dx * dx + dz * dz > 111.5 * 111.5) show = false;
       }
-      if (show && !viewCullFrustum.intersectsSphere(viewCullTmpSphere)) {
+      if (show && !camFrustum.intersectsSphere(viewCullTmpSphere)) {
         let inMirror = false;
         if (wetMirrorOn && !roofMirrorOnly && viewCullTmpSphere.center.y + viewCullTmpSphere.radius >= wetMirrorY - 0.5) {
           viewCullTmpSphere.center.y = 2 * wetMirrorY - viewCullTmpSphere.center.y;
-          inMirror = viewCullFrustum.intersectsSphere(viewCullTmpSphere);
+          inMirror = camFrustum.intersectsSphere(viewCullTmpSphere);
         }
         if (!inMirror) show = false;
       }
@@ -40396,7 +40614,6 @@ function syncShopFronts() {
   if (flipped || !shopCam.walk || shopCam.mode !== "walk") {
     startPass = true;
   } else if (!shopCam.pending && nowS >= (shopCam.nextAt || 0)) {
-    camera.updateMatrixWorld();
     const turned = Math.abs(shopCam.quat.dot(camera.quaternion));
     // Repack only after ~2.5 m movement or ~10 deg turn, capped at ~8 Hz.
     if (shopCam.pos.distanceToSquared(camera.position) >= 6.25 || turned <= 0.996) {
@@ -40414,9 +40631,7 @@ function syncShopFronts() {
     shopCam.quat.copy(camera.quaternion);
   }
   if (!shopCam.pending) return;
-  camera.updateMatrixWorld();
-  keeperView.mat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  keeperView.frustum.setFromProjectionMatrix(keeperView.mat);
+  refreshFigureView();
   const end = Math.min(shopStreams.length, shopCam.cursor + budget);
   for (let i = shopCam.cursor; i < end; i++) packShopMesh(shopStreams[i]);
   shopCam.cursor = end;
@@ -40719,9 +40934,7 @@ function syncAlleyStreams() {
   syncAlleyStreams.nextAt = nowA + 0.12;
   syncAlleyStreams.cam.copy(camera.position);
   syncAlleyStreams.quat.copy(camera.quaternion);
-  camera.updateMatrixWorld();
-  keeperView.mat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  keeperView.frustum.setFromProjectionMatrix(keeperView.mat);
+  refreshFigureView();
   const cam = camera.position;
   const reach = 78 * 78;
   for (let s = 0; s < alleyStreams.length; s++) {
@@ -42256,7 +42469,8 @@ function renderRoofReflection() {
   renderRoofReflection.n = (renderRoofReflection.n || 0) + 1;
   const roofSkip = (drs.scale <= 0.50 || drs.avg > 0.028) ? 2 : ((drs.scale <= 0.625 || drs.avg > 0.020) ? 1 : 0);
   const restN = pace.reflRest + 2 + roofSkip * 2;
-  const moveN = (walkMode && roofStay) ? 1 : ((walkMode ? pace.roofMove : Math.max(2, pace.roofMove)) + roofSkip);
+  const baseRoofMove = (walkMode && roofStay) ? Math.min(2, pace.roofMove) : (walkMode ? pace.roofMove : Math.max(2, pace.roofMove));
+  const moveN = baseRoofMove + roofSkip;
   const samePlane = Math.abs(renderRoofReflection.plane - planeY) < 0.2;
   if (uRoofReflOn.value > 0.001 && samePlane && ((resting && (renderRoofReflection.n % restN) !== 0) || (!resting && moveN > 1 && (renderRoofReflection.n % moveN) !== 0))) {
     uRoofReflOn.value = roofOn;
@@ -42281,8 +42495,8 @@ function renderRoofReflection() {
   uRoofMatrix.value.copy(renderRoofReflection.tex);
   wetReflBuf.set(renderer.domElement.width || 1, renderer.domElement.height || 1);
   const nearRoof = above < 80;
-  const scale = nearRoof ? 0.72 : Math.max(pace.roofScale, 0.34);
-  const roofMax = nearRoof ? Math.max(pace.roofMax, 560) : Math.max(pace.roofMax, 360);
+  const scale = nearRoof ? (pace.tier === 0 ? 0.36 : pace.tier === 1 ? 0.52 : 0.72) : pace.roofScale;
+  const roofMax = nearRoof ? (pace.tier === 0 ? 300 : pace.tier === 1 ? 420 : 560) : pace.roofMax;
   const tw = Math.max(180, Math.min(roofMax, wetReflBuf.x * scale | 0));
   const th = Math.max(110, Math.min((roofMax * 0.62) | 0, wetReflBuf.y * scale | 0));
   if (roofReflect.width !== tw || roofReflect.height !== th) roofReflect.setSize(tw, th);
@@ -42502,8 +42716,19 @@ function renderFrame() {
   syncFxGrade();
   renderWetReflection();
   renderRoofReflection();
-  renderer.setRenderTarget(null);
-  renderer.render(scene, camera);
+  const holdShadow = !!(renderer.shadowMap && renderer.shadowMap.needsUpdate && viewShadowHold.length);
+  if (holdShadow) {
+    for (let i = 0; i < viewShadowHold.length; i++) viewShadowHold[i].visible = true;
+  }
+  try {
+    renderer.setRenderTarget(null);
+    renderer.render(scene, camera);
+  } finally {
+    if (holdShadow) {
+      for (let i = 0; i < viewShadowHold.length; i++) viewShadowHold[i].visible = false;
+      viewShadowHold.length = 0;
+    }
+  }
   if (canvasReleasePass < 2) {
     canvasReleasePass++;
     if (canvasReleasePass === 2) releaseCanvasSources();
@@ -42550,7 +42775,8 @@ const BODY_LIGHT_N = 10;
 const bodyLight = {
   pos: Array.from({ length: BODY_LIGHT_N }, function () { return new THREE.Vector3(0, -40, 0); }),
   col: Array.from({ length: BODY_LIGHT_N }, function () { return new THREE.Color(0, 0, 0); }),
-  reach: new Float32Array(BODY_LIGHT_N)
+  reach: new Float32Array(BODY_LIGHT_N),
+  activeU: { value: 0 }
 };
 bodyLight.posU = { value: bodyLight.pos };
 bodyLight.colU = { value: bodyLight.col };
@@ -42559,6 +42785,7 @@ const BODY_LIGHT_DECL = [
   "uniform vec3 uBodyPos[" + BODY_LIGHT_N + "];",
   "uniform vec3 uBodyCol[" + BODY_LIGHT_N + "];",
   "uniform float uBodyReach[" + BODY_LIGHT_N + "];",
+  "uniform float uBodyActive;",
   "varying vec3 vBodyWorld;",
   "varying vec3 vBodyN;"
 ].join("\n");
@@ -42574,26 +42801,37 @@ const BODY_LIGHT_VERT = [
   "vBodyN = bodyWn;"
 ].join("\n");
 function bodyLightChunk(wrapK, wrapB, fill) {
-  const lines = [
-    "float bodyLow = mix(0.28, 1.0, 1.0 - smoothstep(14.0, 28.0, vBodyWorld.y));",
-    "vec3 bodyNn = normalize(vBodyN);"
-  ];
   const wk = wrapK.toFixed(2);
   const wb = wrapB.toFixed(2);
   const fl = fill.toFixed(2);
+  const lines = [
+    "if (uBodyActive > 0.5) {",
+    "  float bodyScale = mix(0.28, 1.0, 1.0 - smoothstep(14.0, 28.0, vBodyWorld.y)) * RECIPROCAL_PI;",
+    "  vec3 bodyNn = normalize(vBodyN);",
+    "  vec3 bodyAcc = vec3(0.0);",
+    "  for (int bOnce = 0; bOnce < 1; bOnce++) {"
+  ];
   for (let i = 0; i < BODY_LIGHT_N; i++) {
     lines.push(
-      "{ float reach = uBodyReach[" + i + "];",
-      "if (reach > 0.001) {",
-      "vec3 lp = uBodyPos[" + i + "]; vec3 lc = uBodyCol[" + i + "];",
-      "vec3 toL = lp - vBodyWorld; float dist = length(toL);",
-      "float ndl = dot(bodyNn, toL / max(dist, 1e-4));",
-      "float wrap = clamp(ndl * " + wk + " + " + wb + ", 0.0, 1.0);",
-      "float atten = pow(clamp(1.0 - dist / max(reach, 0.001), 0.0, 1.0), 1.45);",
-      "reflectedLight.directDiffuse += lc * (wrap + " + fl + ") * atten * bodyLow * RECIPROCAL_PI * material.diffuseColor; }",
-      "}"
+      "    { float reach = uBodyReach[" + i + "];",
+      "      if (reach <= 0.001) break;",
+      "      vec3 toL = uBodyPos[" + i + "] - vBodyWorld;",
+      "      float d2 = dot(toL, toL);",
+      "      if (d2 < reach * reach) {",
+      "        float invD = inversesqrt(max(d2, 1e-8));",
+      "        float t = 1.0 - (d2 * invD) / reach;",
+      "        float atten = t * (0.91 * sqrt(t) + 0.09);",
+      "        float wrap = clamp(dot(bodyNn, toL * invD) * " + wk + " + " + wb + ", 0.0, 1.0);",
+      "        bodyAcc += uBodyCol[" + i + "] * ((wrap + " + fl + ") * atten);",
+      "      }",
+      "    }"
     );
   }
+  lines.push(
+    "  }",
+    "  reflectedLight.directDiffuse += bodyAcc * bodyScale * material.diffuseColor;",
+    "}"
+  );
   return lines.join("\n");
 }
 // Buildings keep a soft wrap. Vehicles use a tighter one so a side facing
@@ -42601,11 +42839,12 @@ function bodyLightChunk(wrapK, wrapB, fill) {
 const BODY_LIGHT_SOFT = bodyLightChunk(0.4, 0.6, 0);
 const BODY_LIGHT_FORM = bodyLightChunk(0.88, 0.14, 0.1);
 const BODY_LIGHT_FIGURE = bodyLightChunk(0.72, 0.26, 0.08);
-const QUIET_LIGHTS = "GeometricContext geometry;\n\ngeometry.position = - vViewPosition;\ngeometry.normal = normal;\ngeometry.viewDir = ( isOrthographic ) ? vec3( 0, 0, 1 ) : normalize( vViewPosition );\n\n#ifdef CLEARCOAT\n\n\tgeometry.clearcoatNormal = clearcoatNormal;\n\n#endif\n\nIncidentLight directLight;\n\n\n#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )\n\n\tDirectionalLight directionalLight;\n\t#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0\n\tDirectionalLightShadow directionalLightShadow;\n\t#endif\n\n\t#pragma unroll_loop_start\n\tfor ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {\n\n\t\tdirectionalLight = directionalLights[ i ];\n\n\t\tgetDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );\n\n\t\t#if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )\n\t\tdirectionalLightShadow = directionalLightShadows[ i ];\n\t\tdirectLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;\n\t\t#endif\n\n\t\tRE_Direct( directLight, geometry, material, reflectedLight );\n\n\t}\n\t#pragma unroll_loop_end\n\n#endif\n\n#if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )\n\n\tRectAreaLight rectAreaLight;\n\n\t#pragma unroll_loop_start\n\tfor ( int i = 0; i < NUM_RECT_AREA_LIGHTS; i ++ ) {\n\n\t\trectAreaLight = rectAreaLights[ i ];\n\t\tRE_Direct_RectArea( rectAreaLight, geometry, material, reflectedLight );\n\n\t}\n\t#pragma unroll_loop_end\n\n#endif\n\n#if defined( RE_IndirectDiffuse )\n\n\tvec3 iblIrradiance = vec3( 0.0 );\n\n\tvec3 irradiance = getAmbientLightIrradiance( ambientLightColor );\n\n\tirradiance += getLightProbeIrradiance( lightProbe, geometry );\n\n\t#if ( NUM_HEMI_LIGHTS > 0 )\n\n\t\t#pragma unroll_loop_start\n\t\tfor ( int i = 0; i < NUM_HEMI_LIGHTS; i ++ ) {\n\n\t\t\tirradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometry );\n\n\t\t}\n\t\t#pragma unroll_loop_end\n\n\t#endif\n\n#endif\n\n#if defined( RE_IndirectSpecular )\n\n\tvec3 radiance = vec3( 0.0 );\n\tvec3 clearcoatRadiance = vec3( 0.0 );\n\n#endif";
+const QUIET_LIGHTS = "GeometricContext geometry;\n\ngeometry.position = - vViewPosition;\ngeometry.normal = normal;\ngeometry.viewDir = ( isOrthographic ) ? vec3( 0, 0, 1 ) : normalize( vViewPosition );\n\n#ifdef CLEARCOAT\n\n\tgeometry.clearcoatNormal = clearcoatNormal;\n\n#endif\n\nIncidentLight directLight;\n\n\n#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )\n\n\tDirectionalLight directionalLight;\n\t#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0\n\tDirectionalLightShadow directionalLightShadow;\n\t#endif\n\n\t#pragma unroll_loop_start\n\tfor ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {\n\n\t\tdirectionalLight = directionalLights[ i ];\n\n\t\tgetDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );\n\n\t\t#if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )\n\t\tdirectionalLightShadow = directionalLightShadows[ i ];\n\t\tdirectLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;\n\t\t#endif\n\n\t\tRE_Direct( directLight, geometry, material, reflectedLight );\n\n\t}\n\t#pragma unroll_loop_end\n\n#endif\n\n#if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )\n\n\tRectAreaLight rectAreaLight;\n\n\t#pragma unroll_loop_start\n\tfor ( int i = 0; i < NUM_RECT_AREA_LIGHTS; i ++ ) {\n\n\t\trectAreaLight = rectAreaLights[ i ];\n\t\tRE_Direct_RectArea( rectAreaLight, geometry, material, reflectedLight );\n\n\t}\n\t#pragma unroll_loop_end\n\n#endif\n\n#if defined( RE_IndirectDiffuse )\n\n\tvec3 iblIrradiance = vec3( 0.0 );\n\n\tvec3 irradiance = getAmbientLightIrradiance( ambientLightColor );\n\n\tirradiance += getLightProbeIrradiance( lightProbe, geometry );\n\n\t#if ( NUM_HEMI_LIGHTS > 0 )\n\n\t\t#pragma unroll_loop_start\n\t\tfor ( int i = 0; i < NUM_HEMI_LIGHTS; i ++ ) {\n\n\t\t\tirradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometry );\n\n\t\t}\n\t\t#pragma unroll_loop_end\n\n#endif\n\n#endif\n\n#if defined( RE_IndirectSpecular )\n\n\tvec3 radiance = vec3( 0.0 );\n\tvec3 clearcoatRadiance = vec3( 0.0 );\n\n#endif";
 function quietLightShader(shader, shaped) {
   shader.uniforms.uBodyPos = bodyLight.posU;
   shader.uniforms.uBodyCol = bodyLight.colU;
   shader.uniforms.uBodyReach = bodyLight.reachU;
+  shader.uniforms.uBodyActive = bodyLight.activeU;
   const chunk = (shaped === "figure" || shaped === "prop") ? BODY_LIGHT_FIGURE : shaped ? BODY_LIGHT_FORM : BODY_LIGHT_SOFT;
   if (shader.fragmentShader.indexOf("uBodyPos") < 0) {
     const next = shader.fragmentShader.replace(
@@ -42904,21 +43143,33 @@ function shopInteriorShader(shader) {
   if (shader.fragmentShader.indexOf("uniform float uDark") < 0) {
     shader.fragmentShader = "uniform float uDark;\n" + shader.fragmentShader;
   }
-  const chunk = [
+  const lines = [
     "float shopDark = clamp(uDark, 0.0, 1.0);",
     "if (shopDark > 0.12) {",
+    "  float shopY = vBodyWorld.y;",
+    "  float shopFall = 1.0 - smoothstep(1.15, 2.35, abs(shopY - 2.05));",
     "  float shopLive = 0.0;",
-    "  for (int si = 0; si < " + BODY_LIGHT_N + "; si++) {",
-    "    float sr = uBodyReach[si];",
-    "    if (sr > 0.001) {",
-    "      float sd = length(uBodyPos[si] - vBodyWorld);",
-    "      float sm = clamp(1.0 - sd / max(sr * 0.45, 0.001), 0.0, 1.0);",
-    "      shopLive = max(shopLive, sm * min(1.0, dot(uBodyCol[si], vec3(0.4, 0.5, 0.4))));",
+    "  if (uBodyActive > 0.5 && shopFall > 0.001) {",
+    "    for (int sOnce = 0; sOnce < 1; sOnce++) {"
+  ];
+  for (let si = 0; si < BODY_LIGHT_N; si++) {
+    lines.push(
+      "      { float sr = uBodyReach[" + si + "];",
+      "        if (sr <= 0.001) break;",
+      "        float srIn = sr * 0.45;",
+      "        vec3 sdv = uBodyPos[" + si + "] - vBodyWorld;",
+      "        float sd2 = dot(sdv, sdv);",
+      "        if (sd2 < srIn * srIn) {",
+      "          float sm = 1.0 - sqrt(sd2) / max(srIn, 0.001);",
+      "          shopLive = max(shopLive, sm * min(1.0, dot(uBodyCol[" + si + "], vec3(0.4, 0.5, 0.4))));",
+      "        }",
+      "      }"
+    );
+  }
+  lines.push(
     "    }",
     "  }",
     "  vec3 shopN = normalize(vBodyN);",
-    "  float shopY = vBodyWorld.y;",
-    "  float shopFall = 1.0 - smoothstep(1.15, 2.35, abs(shopY - 2.05));",
     "  float shopUp = clamp(shopN.y, 0.0, 1.0);",
     "  float shopDown = clamp(-shopN.y, 0.0, 1.0);",
     "  float shopContact = smoothstep(0.55, 0.18, shopY) * (0.35 + shopDown * 0.65);",
@@ -42929,10 +43180,10 @@ function shopInteriorShader(shader) {
     "  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * shopWarm, shopK * 0.55);",
     "  diffuseColor.rgb *= mix(1.0, 0.62, shopCavity * shopDark);",
     "}"
-  ].join("\n");
+  );
   const next = shader.fragmentShader.replace(
     "#include <metalnessmap_fragment>",
-    "#include <metalnessmap_fragment>\n" + chunk
+    "#include <metalnessmap_fragment>\n" + lines.join("\n")
   );
   if (next !== shader.fragmentShader) shader.fragmentShader = next;
 }
@@ -42979,7 +43230,7 @@ function fillBodyLights(now, dt) {
     return { id: "l" + idx, lamp: lamp, w: lamp.userData.worldPos ? lamp.userData.worldPos.clone() : lamp.getWorldPosition(new THREE.Vector3()) };
   }));
   if (!fillBodyLights.shopGrid) {
-    const grid = Object.create(null);
+    const grid = new Map();
     const cell = 12;
     for (let i = 0; i < shopPosts.length; i++) {
       const p = shopPosts[i];
@@ -42987,8 +43238,10 @@ function fillBodyLights(now, dt) {
       const sx = (p.mouthX != null ? p.mouthX : p.x) + (p.fx || 0) * 0.38;
       const sz = (p.mouthZ != null ? p.mouthZ : p.z) + (p.fz || 0) * 0.38;
       const c = new THREE.Color(spec.tube || 0xffe2b8);
-      const ck = Math.floor(sx / cell) + "," + Math.floor(sz / cell);
-      (grid[ck] || (grid[ck] = [])).push({
+      const ck = gridKey2D(Math.floor(sx / cell), Math.floor(sz / cell));
+      let bucket = grid.get(ck);
+      if (!bucket) grid.set(ck, bucket = []);
+      bucket.push({
         id: "s" + i,
         kind: p.kind,
         dim: !!spec.dim,
@@ -43006,22 +43259,26 @@ function fillBodyLights(now, dt) {
   const lit = lightAmount();
   const inAlley = !!walkMode && !roofStay;
   if (!fillBodyLights.tubeGrid) {
-    const tGrid = Object.create(null);
+    const tGrid = new Map();
     const tCell = 14;
     const tList = dressAlleys.tubeLights || [];
     for (let i = 0; i < tList.length; i++) {
       const t = tList[i];
-      const ck = Math.floor(t.x / tCell) + "," + Math.floor(t.z / tCell);
-      (tGrid[ck] || (tGrid[ck] = [])).push(t);
+      const ck = gridKey2D(Math.floor(t.x / tCell), Math.floor(t.z / tCell));
+      let bucket = tGrid.get(ck);
+      if (!bucket) tGrid.set(ck, bucket = []);
+      bucket.push(t);
     }
     fillBodyLights.tubeGrid = tGrid;
     fillBodyLights.tubeCell = tCell;
-    const bGrid = Object.create(null);
+    const bGrid = new Map();
     const bCell = 16;
     for (let i = 0; i < outerSignLights.length; i++) {
       const s = outerSignLights[i];
-      const ck = Math.floor(s.x / bCell) + "," + Math.floor(s.z / bCell);
-      (bGrid[ck] || (bGrid[ck] = [])).push(s);
+      const ck = gridKey2D(Math.floor(s.x / bCell), Math.floor(s.z / bCell));
+      let bucket = bGrid.get(ck);
+      if (!bucket) bGrid.set(ck, bucket = []);
+      bucket.push(s);
     }
     fillBodyLights.signGrid = bGrid;
     fillBodyLights.signCell = bCell;
@@ -43085,7 +43342,7 @@ function fillBodyLights(now, dt) {
       const maxTubeD = inAlley ? 20 : 24;
       for (let dz = -1; dz <= 1; dz++) {
         for (let dx = -1; dx <= 1; dx++) {
-          const list = tGrid[(ix0 + dx) + "," + (iz0 + dz)];
+          const list = tGrid.get(gridKey2D(ix0 + dx, iz0 + dz));
           if (!list) continue;
           for (let i = 0; i < list.length; i++) {
             const t = list[i];
@@ -43116,7 +43373,7 @@ function fillBodyLights(now, dt) {
       const maxShopD = inAlley ? 22 : 28;
       for (let dz = -2; dz <= 2; dz++) {
         for (let dx = -2; dx <= 2; dx++) {
-          const list = sGrid[(ix0 + dx) + "," + (iz0 + dz)];
+          const list = sGrid.get(gridKey2D(ix0 + dx, iz0 + dz));
           if (!list) continue;
           for (let i = 0; i < list.length; i++) {
             const s = list[i];
@@ -43141,7 +43398,7 @@ function fillBodyLights(now, dt) {
         const signScale = (lit - 0.12) / 0.88 * (0.55 + wxNow.rain * 0.22);
         for (let dz = -1; dz <= 1; dz++) {
           for (let dx = -1; dx <= 1; dx++) {
-            const list = bGrid[(bix + dx) + "," + (biz + dz)];
+            const list = bGrid.get(gridKey2D(bix + dx, biz + dz));
             if (!list) continue;
             for (let i = 0; i < list.length; i++) {
               const s = list[i];
@@ -43170,7 +43427,7 @@ function fillBodyLights(now, dt) {
       const maxWinD = inAlley ? 18 : 24;
       for (let dz = -2; dz <= 2; dz++) {
         for (let dx = -2; dx <= 2; dx++) {
-          const list = winLightGrid[(ix0 + dx) + "," + (iz0 + dz)];
+          const list = winLightGrid.get(gridKey2D(ix0 + dx, iz0 + dz));
           if (!list) continue;
           for (let i = 0; i < list.length; i++) {
             const w = list[i];
@@ -43246,11 +43503,10 @@ function fillBodyLights(now, dt) {
     }
   }
 
+  let outN = 0;
   for (let i = 0; i < BODY_LIGHT_N; i++) {
     const slot = slots[i];
     const want = assigned[i];
-    const pos = bodyLight.pos[i];
-    const col = bodyLight.col[i];
     if (!want || want.id !== slot.id) {
       slot.curI += (0 - slot.curI) * Math.min(1, fadeRate * 1.8);
       if (slot.curI < 0.02 || first) {
@@ -43274,16 +43530,19 @@ function fillBodyLights(now, dt) {
       slot.reach += (want.reach - slot.reach) * fadeRate;
       slot.curI += (want.intensity - slot.curI) * fadeRate;
     }
-    if (!slot.id || slot.curI < 0.008) {
-      pos.set(0, -40, 0);
-      col.setRGB(0, 0, 0);
-      bodyLight.reach[i] = 0;
-    } else {
-      pos.set(slot.x, slot.y, slot.z);
-      col.setRGB(slot.r * slot.curI, slot.g * slot.curI, slot.b * slot.curI);
-      bodyLight.reach[i] = slot.reach;
+    if (slot.id && slot.curI >= 0.008 && slot.reach > 0.001) {
+      bodyLight.pos[outN].set(slot.x, slot.y, slot.z);
+      bodyLight.col[outN].setRGB(slot.r * slot.curI, slot.g * slot.curI, slot.b * slot.curI);
+      bodyLight.reach[outN] = slot.reach;
+      outN++;
     }
   }
+  for (let i = outN; i < BODY_LIGHT_N; i++) {
+    bodyLight.pos[i].set(0, -40, 0);
+    bodyLight.col[i].setRGB(0, 0, 0);
+    bodyLight.reach[i] = 0;
+  }
+  bodyLight.activeU.value = outN;
 }
 function markQuiet(root) {
   const skip = new Set();
@@ -43364,6 +43623,7 @@ lamps.forEach(function (lamp) {
 });
 function syncPace() {
   const t = pace.tier;
+  if (document.body) document.body.classList.toggle("low-tier", t === 0);
   pace.reflScaleHi = t === 0 ? 0.18 : t === 1 ? 0.24 : 0.28;
   pace.reflScaleLo = t === 0 ? 0.24 : t === 1 ? 0.32 : 0.38;
   pace.reflMax = t === 0 ? 300 : t === 1 ? 400 : 480;
@@ -43416,7 +43676,7 @@ syncPace();
 (function restMatrices() {
   const keep = new Set();
   function hold(obj) { if (obj) keep.add(obj); }
-  hold(sky); hold(sun); hold(fill); hold(rain); hold(splash);
+  hold(sky); hold(sun); hold(sun && sun.target); hold(fill); hold(rain); hold(splash);
   function freezeBranch(obj) {
     if (!obj) return;
     if (obj.userData && obj.userData.rig) return;
@@ -43523,15 +43783,22 @@ function flushFigure(fig) {
     }
     const prevRain = rain ? rain.visible : false;
     const prevSplash = splash ? splash.visible : false;
+    const prevDrip = typeof dripMesh !== "undefined" && dripMesh ? dripMesh.visible : false;
     if (rain) rain.visible = true;
     if (splash) splash.visible = true;
+    if (typeof dripMesh !== "undefined" && dripMesh) dripMesh.visible = true;
     camera.updateMatrixWorld();
     renderer.compile(scene, camera);
     if (rain) rain.visible = prevRain;
     if (splash) splash.visible = prevSplash;
+    if (typeof dripMesh !== "undefined" && dripMesh) dripMesh.visible = prevDrip;
     if (dummy) {
-      scene.remove(dummy);
-      if (typeof disposeOwned === "function") disposeOwned(dummy);
+      if (typeof releaseCitizen === "function" && releaseCitizen(dummy)) {
+        // Retained in citizenPool for immediate walk-entry reuse.
+      } else {
+        scene.remove(dummy);
+        if (typeof disposeOwned === "function") disposeOwned(dummy);
+      }
     }
   } catch (err) {}
 })();
@@ -43587,22 +43854,38 @@ function flushFigure(fig) {
   });
   const lit = lightAmount();
   const lampCap = pace.tier === 0 ? 4 : 5;
-  const lampRank = tick.lampRank || (tick.lampRank = []);
-  lampRank.length = 0;
+  const lampIdx = tick.lampIdx || (tick.lampIdx = new Int16Array(6));
+  const lampD2 = tick.lampD2 || (tick.lampD2 = new Float32Array(6));
+  let lampN = 0;
   const lcx = camera.position.x, lcz = camera.position.z;
   for (let i = 0; i < lamps.length; i++) {
     const wp = lamps[i].userData.worldPos || lamps[i].position;
     const dx = wp.x - lcx, dz = wp.z - lcz;
     const d2 = dx * dx + dz * dz;
-    if (d2 <= 68 * 68) lampRank.push({ i: i, d2: d2 });
-  }
-  if (lampRank.length > lampCap) {
-    lampRank.sort(function (a, b) { return a.d2 - b.d2; });
-    lampRank.length = lampCap;
+    if (d2 > 68 * 68) continue;
+    if (lampN < lampCap) {
+      let pos = lampN++;
+      while (pos > 0 && lampD2[pos - 1] > d2) {
+        lampD2[pos] = lampD2[pos - 1];
+        lampIdx[pos] = lampIdx[pos - 1];
+        pos--;
+      }
+      lampD2[pos] = d2;
+      lampIdx[pos] = i;
+    } else if (d2 < lampD2[lampCap - 1]) {
+      let pos = lampCap - 1;
+      while (pos > 0 && lampD2[pos - 1] > d2) {
+        lampD2[pos] = lampD2[pos - 1];
+        lampIdx[pos] = lampIdx[pos - 1];
+        pos--;
+      }
+      lampD2[pos] = d2;
+      lampIdx[pos] = i;
+    }
   }
   const lampActive = tick.lampActive || (tick.lampActive = new Uint8Array(lamps.length));
   lampActive.fill(0);
-  for (let j = 0; j < lampRank.length; j++) lampActive[lampRank[j].i] = 1;
+  for (let j = 0; j < lampN; j++) lampActive[lampIdx[j]] = 1;
   let maxLampI = 0;
   for (let i = 0; i < lamps.length; i++) {
     const lamp = lamps[i];
@@ -43666,49 +43949,9 @@ function flushFigure(fig) {
     if (!cloth.matrixAutoUpdate && Math.abs(SHEAR_K) < 1e-6) cloth.updateMatrix();
   });
   dripOpacity.value = wxNow.rain * 0.85;
-  // A dry phone was still rewriting twenty-five hidden drip meshes a frame.
-  // The first dry frame hides them; after that they stay hidden until rain.
-  const dripDry = wxNow.rain <= 0.04;
-  if (!(dripDry && tick.dripsDry)) {
-  const dripDt = simAtmoDt;
-  drips.forEach(d => {
-    d.visible = wxNow.rain > 0.04;
-    if (!d.visible) return;
-    d.userData.t += dripDt;
-    const u = (d.userData.t % 2.05) / 2.05;
-    const eave = d.userData.eave;
-    const uni = d.material.uniforms;
-    let w, h, fade, bead;
-    if (u < 0.56) {
-      // A short streak, slow at the lip and faster once it has left.
-      const f = u / 0.56;
-      const accel = f * f;
-      const drop = accel * 0.62;
-      h = 0.02 + accel * 0.07;
-      w = 0.0048;
-      fade = f > 0.88 ? 1 - (f - 0.88) / 0.12 : 1;
-      bead = 0;
-      d.position.set(d.userData.x + accel * 0.012, eave - drop - h * 0.5, d.userData.z);
-    } else {
-      // What stays on the eave hangs as a bead and swells for the next run.
-      const k = (u - 0.56) / 0.44;
-      const swell = 0.78 + 0.22 * Math.sin(k * Math.PI * 0.5);
-      h = 0.024 * swell;
-      w = 0.008 * swell;
-      fade = 1;
-      bead = 1;
-      d.position.set(d.userData.x, eave - h * 0.5, d.userData.z);
-    }
-    d.scale.set(1, 1, 1);
-    if (!d.matrixAutoUpdate && Math.abs(SHEAR_K) < 1e-6) d.updateMatrix();
-    uni.uW.value = w;
-    uni.uH.value = h;
-    uni.uFade.value = fade;
-    uni.uBead.value = bead;
-  });
-  tick.dripsDry = dripDry;
-  }
-  syncPavement(now);
+  const dripLive = wxNow.rain > 0.04;
+  if (dripMesh.visible !== dripLive) dripMesh.visible = dripLive;
+  if (dripLive) dripTime.value += simAtmoDt;
   if (traffic.step) {
     const dt = (runPaused() || run.sheet) ? 0 : Math.min(0.05, Math.max(0, now - (traffic.t || now)));
     traffic.t = now;
@@ -43764,6 +44007,7 @@ function flushFigure(fig) {
   if (walkMode) miniMapDraw();
   holdCameraAboveFloor();
   if (!walkMode) holdViewOutside();
+  syncPavement(now);
   syncCityFolk(now);
   stepAlleyHeat(now, dt);
   stepGangFight(now, dt);
