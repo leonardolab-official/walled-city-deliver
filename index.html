@@ -1938,11 +1938,13 @@
     background: rgba(16, 14, 12, 0.02);
   }
   #crt.glass-kick { --scan: 0.151; }
-  /* Lighten full-screen CRT compositor overhead on mobile handsets. */
-  body.handset #crt {
+  /* Lighten full-screen CRT compositor overhead on mobile handsets and Tier-0 integrated GPUs. */
+  body.handset #crt,
+  body.low-tier #crt {
     background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.24) 100%);
   }
-  body.handset #crt::after {
+  body.handset #crt::after,
+  body.low-tier #crt::after {
     border: 1px solid rgba(196, 206, 184, 0.18);
     box-shadow: 0 0 0 12px #100e0c;
   }
@@ -5376,68 +5378,6 @@ const shopQueue = [];
 // have a mip chain at all, so a distant sample comes back black. Each smaller
 // level keeps the mark: a block that holds both board and ink stays inked
 // instead of fading to the mean.
-function shopMip(src) {
-  const sw = src.width, sh = src.height;
-  const w = Math.max(1, sw >> 1), h = Math.max(1, sh >> 1);
-  const sd = src.getContext("2d").getImageData(0, 0, sw, sh).data;
-  const c = document.createElement("canvas");
-  c.width = w; c.height = h;
-  const g = c.getContext("2d");
-  const img = g.createImageData(w, h);
-  const d = img.data;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      let r = 0, gg = 0, b = 0, a = 0, n = 0;
-          let minL = 255, maxL = 0, er = 0, eg = 0, eb = 0, eDist = -1;
-      const x0 = x * 2, y0 = y * 2;
-      for (let oy = 0; oy < 2; oy++) {
-        for (let ox = 0; ox < 2; ox++) {
-          const sx = Math.min(sw - 1, x0 + ox), sy = Math.min(sh - 1, y0 + oy);
-          const i = (sy * sw + sx) * 4;
-          const aa = sd[i + 3];
-          const rr = sd[i], gch = sd[i + 1], bb = sd[i + 2];
-          r += rr * aa; gg += gch * aa; b += bb * aa; a += aa;
-          const lum = rr * 0.3 + gch * 0.5 + bb * 0.2;
-          if (lum < minL) minL = lum;
-          if (lum > maxL) maxL = lum;
-          n++;
-        }
-      }
-      const o = (y * w + x) * 4;
-      if (n === 0 || a <= 0) {
-        d[o] = d[o + 1] = d[o + 2] = d[o + 3] = 0;
-        continue;
-      }
-      let cr = r / a, cg = gg / a, cb = b / a;
-      const range = maxL - minL;
-      if (range > 48) {
-        const mean = cr * 0.3 + cg * 0.5 + cb * 0.2;
-        for (let oy = 0; oy < 2; oy++) {
-          for (let ox = 0; ox < 2; ox++) {
-            const sx = Math.min(sw - 1, x0 + ox), sy = Math.min(sh - 1, y0 + oy);
-            const i = (sy * sw + sx) * 4;
-            const lum = sd[i] * 0.3 + sd[i + 1] * 0.5 + sd[i + 2] * 0.2;
-            const dist = Math.abs(lum - mean);
-            if (dist > eDist) {
-              eDist = dist;
-              er = sd[i]; eg = sd[i + 1]; eb = sd[i + 2];
-            }
-          }
-        }
-        const k = Math.min(0.62, (range - 48) / 160);
-        cr = cr * (1 - k) + er * k;
-        cg = cg * (1 - k) + eg * k;
-        cb = cb * (1 - k) + eb * k;
-      }
-      d[o] = cr < 0 ? 0 : cr > 255 ? 255 : cr;
-      d[o + 1] = cg < 0 ? 0 : cg > 255 ? 255 : cg;
-      d[o + 2] = cb < 0 ? 0 : cb > 255 ? 255 : cb;
-      d[o + 3] = a / n;
-    }
-  }
-  g.putImageData(img, 0, 0);
-  return c;
-}
 function shopCanvasTex(c) {
   const tex = new THREE.CanvasTexture(c);
   tex.encoding = THREE.sRGBEncoding;
@@ -18290,7 +18230,17 @@ const traffic = [];
     const span = (x1 - x0 - 8);
     for (let L = 0; L < traffic.lanes.length; L++) {
       const lane = traffic.lanes[L];
-      lane.sort((a, b) => (a.userData.ride.x - b.userData.ride.x) * a.userData.ride.dir);
+      for (let i = 1; i < lane.length; i++) {
+        const cur = lane[i];
+        const curRide = cur.userData.ride;
+        const curPos = curRide.x * curRide.dir;
+        let j = i - 1;
+        while (j >= 0 && lane[j].userData.ride.x * curRide.dir > curPos) {
+          lane[j + 1] = lane[j];
+          j--;
+        }
+        if (j + 1 !== i) lane[j + 1] = cur;
+      }
       for (let i = 0; i < lane.length; i++) {
         const a = lane[i].userData.ride;
         const b = lane[(i + 1) % lane.length].userData.ride;
@@ -28907,6 +28857,17 @@ function dropKeepers() {
   }
 }
 function refreshFigureView() {
+  const cp = camera.position, cq = camera.quaternion, pe = camera.projectionMatrix.elements;
+  if (keeperView.ready
+    && keeperView.cx === cp.x && keeperView.cy === cp.y && keeperView.cz === cp.z
+    && keeperView.qx === cq.x && keeperView.qy === cq.y && keeperView.qz === cq.z && keeperView.qw === cq.w
+    && keeperView.p0 === pe[0] && keeperView.p5 === pe[5] && keeperView.p10 === pe[10] && keeperView.p14 === pe[14]) {
+    return;
+  }
+  keeperView.cx = cp.x; keeperView.cy = cp.y; keeperView.cz = cp.z;
+  keeperView.qx = cq.x; keeperView.qy = cq.y; keeperView.qz = cq.z; keeperView.qw = cq.w;
+  keeperView.p0 = pe[0]; keeperView.p5 = pe[5]; keeperView.p10 = pe[10]; keeperView.p14 = pe[14];
+  keeperView.ready = true;
   camera.updateMatrixWorld();
   keeperView.mat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   keeperView.frustum.setFromProjectionMatrix(keeperView.mat);
@@ -32054,7 +32015,12 @@ function ensureRainSound() {
   rainSound.nightSrc = nightSrc;
   rainSound.hum = hum;
   rainSound.hum2 = hum2;
-  mix.connect(ctx.destination);
+  if (rainSound.on) {
+    mix.connect(ctx.destination);
+    rainSound.mixLinked = true;
+  } else {
+    rainSound.mixLinked = false;
+  }
   const dn = Math.floor(ctx.sampleRate * 0.08);
   const drop = ctx.createBuffer(1, dn, ctx.sampleRate);
   const dd = drop.getChannelData(0);
@@ -32099,7 +32065,11 @@ function ensureRainSound() {
   rainSound.rumbleGain = rumbleGain;
   rainSound.murmurGain = murmurGain;
   rainSound.startGraph = function () {
-    if (rainSound.graphStarted || ctx.state !== "running") return;
+    if (!rainSound.on || rainSound.graphStarted || ctx.state !== "running") return;
+    if (!rainSound.mixLinked && rainSound.mix) {
+      rainSound.mix.connect(ctx.destination);
+      rainSound.mixLinked = true;
+    }
     rainSound.graphStarted = true;
     src.start();
     lfo.start();
@@ -33097,6 +33067,13 @@ function stepRainSound(now) {
   if (!rainSound.ctx || !rainSound.master) return;
   stepBgm(now);
   const alive = !audioPausedNow();
+  if (alive) {
+    if (rainSound.startGraph && !rainSound.graphStarted) rainSound.startGraph();
+    if (!rainSound.mixLinked && rainSound.mix) {
+      rainSound.mix.connect(rainSound.ctx.destination);
+      rainSound.mixLinked = true;
+    }
+  }
   if (rainSound.thunderGain) {
     const tWant = alive ? 1 : 0;
     if (rainSound.thunderSet !== tWant) {
@@ -33131,6 +33108,10 @@ function stepRainSound(now) {
     parkRain(now);
     rainSound.nextDrop = now + 0.4;
     stepCityBed(now, alive, 0, low);
+    if (!alive && rainSound.mixLinked && !rainSound.linked && !rainSound.cityLinked && !rainSound.nightLinked && !(rainSound.voices > 0)) {
+      try { rainSound.mix.disconnect(); } catch (err) {}
+      rainSound.mixLinked = false;
+    }
     return;
   }
   unparkRain();
@@ -33168,6 +33149,10 @@ function playThunder(far) {
   if (audioPausedNow()) return;
   const ctx = rainSound.ctx;
   if (!ctx || ctx.state !== "running" || !rainSound.mix || !rainSound.brownBuf) return;
+  if (!rainSound.mixLinked) {
+    rainSound.mix.connect(ctx.destination);
+    rainSound.mixLinked = true;
+  }
   if (!rainSound.thunderGain) {
     const bus = ctx.createGain();
     bus.gain.value = 1;
@@ -37309,7 +37294,7 @@ function runPromptTarget() {
   return best;
 }
 function getHudObstacleRects(nowMs) {
-  const c = getHudObstacleRects.cache || (getHudObstacleRects.cache = { gen: -1, at: 0, els: null, rects: [] });
+  const c = getHudObstacleRects.cache || (getHudObstacleRects.cache = { gen: -1, mask: -1, sig: "", at: 0, els: null, rects: [], pool: [] });
   if (!c.els) {
     const els = [];
     const head = document.querySelector("header.panel");
@@ -37321,22 +37306,37 @@ function getHudObstacleRects(nowMs) {
     }
     c.els = els;
   }
-  if (c.gen !== hudLayoutGen || nowMs - c.at > 350) {
+  let mask = 0;
+  for (let i = 0; i < c.els.length; i++) {
+    if (!c.els[i].hidden) mask |= (1 << i);
+  }
+  const sig = (typeof runPaint === "function" ? ((runPaint.hub || "") + "|" + (runPaint.locSig || "") + "|" + (runPaint.purseSig || "")) : "");
+  if (c.gen !== hudLayoutGen || c.mask !== mask || c.sig !== sig || nowMs - c.at > 1500) {
     c.gen = hudLayoutGen;
+    c.mask = mask;
+    c.sig = sig;
     c.at = nowMs;
-    c.rects.length = 0;
+    let n = 0;
     for (let i = 0; i < c.els.length; i++) {
       const el = c.els[i];
       if (el.hidden) continue;
       const r = el.getBoundingClientRect();
       if (r.width < 1 || r.height < 1) continue;
-      c.rects.push({ el: el, left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+      let slot = c.pool[n];
+      if (!slot) slot = c.pool[n] = { el: null, left: 0, top: 0, right: 0, bottom: 0 };
+      slot.el = el;
+      slot.left = r.left;
+      slot.top = r.top;
+      slot.right = r.right;
+      slot.bottom = r.bottom;
+      c.rects[n++] = slot;
     }
+    c.rects.length = n;
   }
   return c.rects;
 }
 function placeFloatingPrompt(btn, x, y, z, span) {
-  camera.updateMatrixWorld();
+  refreshFigureView();
   const v = placeFloatingPrompt.v || (placeFloatingPrompt.v = new THREE.Vector3());
   const inv = camera.matrixWorldInverse.elements;
   const cz = inv[2] * x + inv[6] * y + inv[10] * z + inv[14];
@@ -38137,7 +38137,12 @@ function runRawGoal(job) {
   return { x: job.x, z: job.z, ground: !job.roof };
 }
 function runJobRoute(job) {
+  const fId = (typeof tick === "function" && tick.frame) ? tick.frame : 0;
+  if (fId > 0 && job._fRouteFrame === fId && job._fRouteX === walkX && job._fRouteZ === walkZ && job._fRouteRoof === roofStay && job._fRouteState === job.state && job._fRoutePts) {
+    return job._fRoutePts;
+  }
   const goal = runRawGoal(job);
+  let outPts;
   if (roofStay) {
     const fromDeck = roofStay.deck;
     const toDeck = goal.deck || fromDeck;
@@ -38153,29 +38158,38 @@ function runJobRoute(job) {
         pts: runRoofClusterRoute(fromDeck, toDeck, walkX, walkZ, goal.x, goal.z)
       };
     }
-    return job._roofRoute.pts;
+    outPts = job._roofRoute.pts;
+  } else if (!goal.ground) {
+    outPts = [{ x: walkX, z: walkZ }, { x: goal.x, z: goal.z }];
+  } else {
+    const r = job._route;
+    const moveLim = (r && r.failed) ? 5.5 : 1.8;
+    const need = !r || !r.pts || r.pts.length < 2
+      || Math.hypot(r.gx - goal.x, r.gz - goal.z) > 0.6
+      || Math.hypot(r.sx - walkX, r.sz - walkZ) > moveLim;
+    if (need) {
+      const solved = runFindPath(walkX, walkZ, goal.x, goal.z);
+      job._route = {
+        sx: walkX, sz: walkZ, gx: goal.x, gz: goal.z,
+        failed: !solved,
+        pts: solved ? solved.pts : [{ x: walkX, z: walkZ }, { x: goal.x, z: goal.z }]
+      };
+    }
+    outPts = job._route.pts;
   }
-  if (!goal.ground) return [{ x: walkX, z: walkZ }, { x: goal.x, z: goal.z }];
-  const r = job._route;
-  const moveLim = (r && r.failed) ? 5.5 : 1.8;
-  const need = !r || !r.pts || r.pts.length < 2
-    || Math.hypot(r.gx - goal.x, r.gz - goal.z) > 0.6
-    || Math.hypot(r.sx - walkX, r.sz - walkZ) > moveLim;
-  if (need) {
-    const solved = runFindPath(walkX, walkZ, goal.x, goal.z);
-    job._route = {
-      sx: walkX, sz: walkZ, gx: goal.x, gz: goal.z,
-      failed: !solved,
-      pts: solved ? solved.pts : [{ x: walkX, z: walkZ }, { x: goal.x, z: goal.z }]
-    };
+  if (fId > 0) {
+    job._fRouteFrame = fId;
+    job._fRouteX = walkX;
+    job._fRouteZ = walkZ;
+    job._fRouteRoof = roofStay;
+    job._fRouteState = job.state;
+    job._fRoutePts = outPts;
   }
-  return job._route.pts;
+  return outPts;
 }
-// Corner-safe monotonic polyline aim: only skip an approaching corner waypoint
-// when the player already has clear line-of-sight to the next waypoint (or is < 0.55 m away).
-function runAim(job) {
-  const pts = runJobRoute(job);
-  if (pts.length <= 2) return pts[pts.length - 1];
+function runClosestRouteSeg(pts) {
+  const fId = (typeof tick === "function" && tick.frame) ? tick.frame : 0;
+  if (fId > 0 && pts._segFrame === fId && pts._segX === walkX && pts._segZ === walkZ) return pts._seg;
   let bestSeg = 0, bestD2 = Infinity;
   for (let i = 0; i < pts.length - 1; i++) {
     const ax = pts[i].x, az = pts[i].z;
@@ -38187,6 +38201,20 @@ function runAim(job) {
     const d2 = px * px + pz * pz;
     if (d2 < bestD2) { bestD2 = d2; bestSeg = i; }
   }
+  if (fId > 0) {
+    pts._segFrame = fId;
+    pts._segX = walkX;
+    pts._segZ = walkZ;
+    pts._seg = bestSeg;
+  }
+  return bestSeg;
+}
+// Corner-safe monotonic polyline aim: only skip an approaching corner waypoint
+// when the player already has clear line-of-sight to the next waypoint (or is < 0.55 m away).
+function runAim(job) {
+  const pts = runJobRoute(job);
+  if (pts.length <= 2) return pts[pts.length - 1];
+  const bestSeg = runClosestRouteSeg(pts);
   for (let i = bestSeg + 1; i < pts.length - 1; i++) {
     const d = Math.hypot(pts[i].x - walkX, pts[i].z - walkZ);
     if (d > 1.45) return pts[i];
@@ -38216,17 +38244,7 @@ function runLeftLabel(sec) {
 }
 function runRouteDist(pts) {
   if (!pts || pts.length < 2) return 0;
-  let bestSeg = 0, bestD2 = Infinity;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const ax = pts[i].x, az = pts[i].z;
-    const bx = pts[i + 1].x, bz = pts[i + 1].z;
-    const dx = bx - ax, dz = bz - az;
-    const l2 = dx * dx + dz * dz;
-    const t = l2 > 1e-6 ? Math.max(0, Math.min(1, ((walkX - ax) * dx + (walkZ - az) * dz) / l2)) : 0;
-    const px = ax + dx * t - walkX, pz = az + dz * t - walkZ;
-    const d2 = px * px + pz * pz;
-    if (d2 < bestD2) { bestD2 = d2; bestSeg = i; }
-  }
+  const bestSeg = runClosestRouteSeg(pts);
   let dist = Math.hypot(pts[bestSeg + 1].x - walkX, pts[bestSeg + 1].z - walkZ);
   for (let i = bestSeg + 1; i < pts.length - 1; i++) {
     dist += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
@@ -38469,31 +38487,52 @@ function miniMapEls() {
 }
 function miniMapPunch(ix, iz) {
   const idx = iz * miniMap.cols + ix;
-  if (miniMap.seen[idx]) return;
+  if (miniMap.seen[idx]) return false;
   miniMap.seen[idx] = 1;
   const cell = miniMap.cell;
-  const p = miniMapPx(miniMap.x0 + (ix + 0.5) * cell, miniMap.z0 + (iz + 0.5) * cell);
+  const px = ((miniMap.x0 + (ix + 0.5) * cell) - miniMap.x0) * miniMap.ppm;
+  const py = ((miniMap.z0 + (iz + 0.5) * cell) - miniMap.z0) * miniMap.ppm;
   const s = cell * miniMap.ppm + 1;
   const g = miniMap.fogCtx;
   g.globalCompositeOperation = "destination-out";
   g.fillStyle = "#000";
-  g.fillRect(p.x - s * 0.5, p.y - s * 0.5, s, s);
+  g.fillRect(px - s * 0.5, py - s * 0.5, s, s);
   g.globalCompositeOperation = "source-over";
+  miniMap.fogGen = (miniMap.fogGen || 0) + 1;
+  return true;
 }
 function miniMapVisit(x, z) {
-  const cell = miniMap.cell, rad = miniMap.reach;
+  const cell = miniMap.cell, rad = miniMap.reach, ppm = miniMap.ppm;
   const i0 = Math.max(0, Math.floor((x - rad - miniMap.x0) / cell));
   const i1 = Math.min(miniMap.cols - 1, Math.floor((x + rad - miniMap.x0) / cell));
   const j0 = Math.max(0, Math.floor((z - rad - miniMap.z0) / cell));
   const j1 = Math.min(miniMap.rows - 1, Math.floor((z + rad - miniMap.z0) / cell));
   const r2 = rad * rad;
+  const s = cell * ppm + 1, halfS = s * 0.5;
+  const cols = miniMap.cols, seen = miniMap.seen, g = miniMap.fogCtx;
+  let cutting = false;
   for (let j = j0; j <= j1; j++) {
+    const cz = miniMap.z0 + (j + 0.5) * cell;
+    const dz = cz - z;
+    const dz2 = dz * dz;
+    const rowOff = j * cols;
+    const py = (j + 0.5) * cell * ppm - halfS;
     for (let i = i0; i <= i1; i++) {
-      const cx = miniMap.x0 + (i + 0.5) * cell;
-      const cz = miniMap.z0 + (j + 0.5) * cell;
-      const dx = cx - x, dz = cz - z;
-      if (dx * dx + dz * dz <= r2) miniMapPunch(i, j);
+      if (seen[rowOff + i]) continue;
+      const dx = (miniMap.x0 + (i + 0.5) * cell) - x;
+      if (dx * dx + dz2 > r2) continue;
+      seen[rowOff + i] = 1;
+      if (!cutting) {
+        cutting = true;
+        g.globalCompositeOperation = "destination-out";
+        g.fillStyle = "#000";
+      }
+      g.fillRect((i + 0.5) * cell * ppm - halfS, py, s, s);
     }
+  }
+  if (cutting) {
+    g.globalCompositeOperation = "source-over";
+    miniMap.fogGen = (miniMap.fogGen || 0) + 1;
   }
   miniMap.lastX = x;
   miniMap.lastZ = z;
@@ -38540,6 +38579,9 @@ function miniMapReset() {
   if (miniMap.seen) miniMap.seen.fill(0);
   miniMap.lastX = null;
   miniMap.lastZ = null;
+  miniMap.fogGen = (miniMap.fogGen || 0) + 1;
+  miniMap.nextDrawAt = 0;
+  miniMap.drawSig = "";
 }
 function miniMapClipExit(x0, y0, x1, y1, limX, limY, cx, cy) {
   const dx = x1 - x0, dy = y1 - y0;
@@ -38661,17 +38703,21 @@ function miniMapAims(ctx, pxPerM, cx, cy) {
   const limX = w / 2 - pad, limY = h / 2 - pad;
   const yaw = miniMapYaw();
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  function toMap(x, z) {
+  function writeMapPt(out, x, z) {
     const wx = (x - walkX) * pxPerM;
     const wz = (z - walkZ) * pxPerM;
-    return { x: cx + wx * c - wz * s, y: cy + wx * s + wz * c };
+    out.x = cx + wx * c - wz * s;
+    out.y = cy + wx * s + wz * c;
+    return out;
   }
+  const tmpPt = miniMap.tmpPt || (miniMap.tmpPt = { x: 0, y: 0 });
   // When hands are free on street level, draw available pickup slips (green/yellow/red diamonds & edge pips).
-  if (!runCarrying() && !roofStay && run.shops) {
-    for (let i = 0; i < run.shops.length; i++) {
-      const sh = run.shops[i];
+  if (!runCarrying() && !roofStay) {
+    const slipList = runSlipShops();
+    for (let i = 0; i < slipList.length; i++) {
+      const sh = slipList[i];
       if (!runSlipLive(sh)) continue;
-      const mp = toMap(sh.x, sh.z);
+      const mp = writeMapPt(tmpPt, sh.x, sh.z);
       const dx = mp.x - cx, dy = mp.y - cy;
       const dist = Math.hypot(dx, dy);
       if (dist < 1) continue;
@@ -38699,13 +38745,17 @@ function miniMapAims(ctx, pxPerM, cx, cy) {
       }
     }
   }
+  const mapPtsPool = miniMap.mapPts || (miniMap.mapPts = []);
   for (let i = 0; i < run.jobs.length; i++) {
     const j = run.jobs[i];
     if (j.state !== "carried" && j.state !== "dropped") continue;
     const pts = runJobRoute(j);
-    const mapPts = [{ x: cx, y: cy }];
-    for (let k = 1; k < pts.length; k++) mapPts.push(toMap(pts[k].x, pts[k].z));
-    const gMap = mapPts[mapPts.length - 1];
+    const mapN = pts.length;
+    while (mapPtsPool.length < mapN) mapPtsPool.push({ x: 0, y: 0 });
+    mapPtsPool[0].x = cx;
+    mapPtsPool[0].y = cy;
+    for (let k = 1; k < mapN; k++) writeMapPt(mapPtsPool[k], pts[k].x, pts[k].z);
+    const gMap = mapPtsPool[mapN - 1];
     const dx = gMap.x - cx, dy = gMap.y - cy;
     const dist = Math.hypot(dx, dy);
     if (dist < 1) continue;
@@ -38713,8 +38763,8 @@ function miniMapAims(ctx, pxPerM, cx, cy) {
     if (Math.abs(dx) > limX || Math.abs(dy) > limY) {
       inside = false;
       let exit = null;
-      for (let k = 0; k < mapPts.length - 1; k++) {
-        const p0 = mapPts[k], p1 = mapPts[k + 1];
+      for (let k = 0; k < mapN - 1; k++) {
+        const p0 = mapPtsPool[k], p1 = mapPtsPool[k + 1];
         const in0 = Math.abs(p0.x - cx) <= limX && Math.abs(p0.y - cy) <= limY;
         const in1 = Math.abs(p1.x - cx) <= limX && Math.abs(p1.y - cy) <= limY;
         if (in0 && !in1) {
@@ -38744,8 +38794,8 @@ function miniMapAims(ctx, pxPerM, cx, cy) {
     ctx.clip();
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    for (let k = 1; k < mapPts.length; k++) {
-      ctx.lineTo(mapPts[k].x, mapPts[k].y);
+    for (let k = 1; k < mapN; k++) {
+      ctx.lineTo(mapPtsPool[k].x, mapPtsPool[k].y);
     }
     ctx.stroke();
     ctx.restore();
@@ -38775,16 +38825,14 @@ function miniMapDraw() {
   if (!view || !walkMode) return;
   view.hidden = false;
   if ((typeof runPaused === "function" && runPaused()) || (typeof run !== "undefined" && run && run.sheet)) return;
-  let fogMoved = false;
   if (!roofStay && (miniMap.lastX == null || Math.hypot(walkX - miniMap.lastX, walkZ - miniMap.lastZ) > 0.45)) {
     miniMapVisit(walkX, walkZ);
-    fogMoved = true;
   }
   const nowSec = performance.now() * 0.001;
-  if (!fogMoved && miniMap.nextDrawAt && nowSec < miniMap.nextDrawAt) return;
+  if (miniMap.nextDrawAt && nowSec < miniMap.nextDrawAt) return;
   const deckId = roofStay ? (roofStay.deck ? roofDecks.indexOf(roofStay.deck) : 1) : -1;
   const carrying = (typeof runCarrying === "function" && runCarrying()) ? 1 : 0;
-  let sig = lang + "|" + Math.round(walkX * 20) + "|" + Math.round(walkZ * 20) + "|" + Math.round(miniMapYaw() * 200) + "|" + deckId + "|" + carrying;
+  let sig = lang + "|" + Math.round(walkX * 20) + "|" + Math.round(walkZ * 20) + "|" + Math.round(miniMapYaw() * 200) + "|" + deckId + "|" + carrying + "|" + (miniMap.fogGen || 0);
   const jobs = (typeof run !== "undefined" && run && run.jobs) ? run.jobs : [];
   for (let i = 0; i < jobs.length; i++) {
     const j = jobs[i];
@@ -38794,13 +38842,12 @@ function miniMapDraw() {
       sig += "|" + j.id + j.state + runFareHue(j, nowSec) + ":" + (pts ? pts.length : 0) + (tail ? ("," + Math.round(tail.x * 5) + "," + Math.round(tail.z * 5)) : "");
     }
   }
-  const shops = (typeof run !== "undefined" && run && run.shops) ? run.shops : [];
-  let slipBits = 0;
-  for (let i = 0; i < shops.length; i++) {
-    if (runSlipLive(shops[i])) slipBits = (slipBits * 31 + (i + 1)) | 0;
+  const activeSlips = (typeof runSlipShops === "function") ? runSlipShops() : [];
+  for (let i = 0; i < activeSlips.length; i++) {
+    const sh = activeSlips[i];
+    if (runSlipLive(sh)) sig += ";" + sh.post + (sh.slip.class || "g");
   }
-  sig += "|" + slipBits;
-  if (!fogMoved && miniMap.drawSig === sig) return;
+  if (miniMap.drawSig === sig) return;
   miniMap.drawSig = sig;
   miniMap.nextDrawAt = nowSec + 0.066;
   const ctx = miniMap.ctx;
@@ -40065,8 +40112,8 @@ function stepDetailChunks() {
     viewShadowFrustum.setFromProjectionMatrix(viewShadowProj);
   }
   const cx = camera.position.x, cz = camera.position.z;
-  viewCullProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  viewCullFrustum.setFromProjectionMatrix(viewCullProj);
+  refreshFigureView();
+  const camFrustum = keeperView.frustum;
 
   let wetMirrorOn = false, roofMirrorOnly = false, wetMirrorY = 0;
   if (uWet.value > 0.03) {
@@ -40104,12 +40151,12 @@ function stepDetailChunks() {
         if (dx * dx + dz * dz > maxD * maxD) show = false;
       }
     }
-    if (show && !viewCullFrustum.intersectsSphere(s)) {
+    if (show && !camFrustum.intersectsSphere(s)) {
       let inMirror = false;
       if (wetMirrorOn && (!roofMirrorOnly || it.isKit || (m.layers.mask & 4) !== 0) && s.center.y + s.radius >= wetMirrorY - 0.5) {
         viewCullTmpSphere.center.set(s.center.x, 2 * wetMirrorY - s.center.y, s.center.z);
         viewCullTmpSphere.radius = s.radius;
-        inMirror = viewCullFrustum.intersectsSphere(viewCullTmpSphere);
+        inMirror = camFrustum.intersectsSphere(viewCullTmpSphere);
       }
       if (!inMirror) show = false;
     }
@@ -40146,11 +40193,11 @@ function stepDetailChunks() {
         const dx = root.position.x - cx, dz = root.position.z - cz;
         if (dx * dx + dz * dz > 111.5 * 111.5) show = false;
       }
-      if (show && !viewCullFrustum.intersectsSphere(viewCullTmpSphere)) {
+      if (show && !camFrustum.intersectsSphere(viewCullTmpSphere)) {
         let inMirror = false;
         if (wetMirrorOn && !roofMirrorOnly && viewCullTmpSphere.center.y + viewCullTmpSphere.radius >= wetMirrorY - 0.5) {
           viewCullTmpSphere.center.y = 2 * wetMirrorY - viewCullTmpSphere.center.y;
-          inMirror = viewCullFrustum.intersectsSphere(viewCullTmpSphere);
+          inMirror = camFrustum.intersectsSphere(viewCullTmpSphere);
         }
         if (!inMirror) show = false;
       }
@@ -40567,7 +40614,6 @@ function syncShopFronts() {
   if (flipped || !shopCam.walk || shopCam.mode !== "walk") {
     startPass = true;
   } else if (!shopCam.pending && nowS >= (shopCam.nextAt || 0)) {
-    camera.updateMatrixWorld();
     const turned = Math.abs(shopCam.quat.dot(camera.quaternion));
     // Repack only after ~2.5 m movement or ~10 deg turn, capped at ~8 Hz.
     if (shopCam.pos.distanceToSquared(camera.position) >= 6.25 || turned <= 0.996) {
@@ -40585,9 +40631,7 @@ function syncShopFronts() {
     shopCam.quat.copy(camera.quaternion);
   }
   if (!shopCam.pending) return;
-  camera.updateMatrixWorld();
-  keeperView.mat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  keeperView.frustum.setFromProjectionMatrix(keeperView.mat);
+  refreshFigureView();
   const end = Math.min(shopStreams.length, shopCam.cursor + budget);
   for (let i = shopCam.cursor; i < end; i++) packShopMesh(shopStreams[i]);
   shopCam.cursor = end;
@@ -40890,9 +40934,7 @@ function syncAlleyStreams() {
   syncAlleyStreams.nextAt = nowA + 0.12;
   syncAlleyStreams.cam.copy(camera.position);
   syncAlleyStreams.quat.copy(camera.quaternion);
-  camera.updateMatrixWorld();
-  keeperView.mat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  keeperView.frustum.setFromProjectionMatrix(keeperView.mat);
+  refreshFigureView();
   const cam = camera.position;
   const reach = 78 * 78;
   for (let s = 0; s < alleyStreams.length; s++) {
@@ -43581,6 +43623,7 @@ lamps.forEach(function (lamp) {
 });
 function syncPace() {
   const t = pace.tier;
+  if (document.body) document.body.classList.toggle("low-tier", t === 0);
   pace.reflScaleHi = t === 0 ? 0.18 : t === 1 ? 0.24 : 0.28;
   pace.reflScaleLo = t === 0 ? 0.24 : t === 1 ? 0.32 : 0.38;
   pace.reflMax = t === 0 ? 300 : t === 1 ? 400 : 480;
@@ -43740,15 +43783,22 @@ function flushFigure(fig) {
     }
     const prevRain = rain ? rain.visible : false;
     const prevSplash = splash ? splash.visible : false;
+    const prevDrip = typeof dripMesh !== "undefined" && dripMesh ? dripMesh.visible : false;
     if (rain) rain.visible = true;
     if (splash) splash.visible = true;
+    if (typeof dripMesh !== "undefined" && dripMesh) dripMesh.visible = true;
     camera.updateMatrixWorld();
     renderer.compile(scene, camera);
     if (rain) rain.visible = prevRain;
     if (splash) splash.visible = prevSplash;
+    if (typeof dripMesh !== "undefined" && dripMesh) dripMesh.visible = prevDrip;
     if (dummy) {
-      scene.remove(dummy);
-      if (typeof disposeOwned === "function") disposeOwned(dummy);
+      if (typeof releaseCitizen === "function" && releaseCitizen(dummy)) {
+        // Retained in citizenPool for immediate walk-entry reuse.
+      } else {
+        scene.remove(dummy);
+        if (typeof disposeOwned === "function") disposeOwned(dummy);
+      }
     }
   } catch (err) {}
 })();
@@ -43804,22 +43854,38 @@ function flushFigure(fig) {
   });
   const lit = lightAmount();
   const lampCap = pace.tier === 0 ? 4 : 5;
-  const lampRank = tick.lampRank || (tick.lampRank = []);
-  lampRank.length = 0;
+  const lampIdx = tick.lampIdx || (tick.lampIdx = new Int16Array(6));
+  const lampD2 = tick.lampD2 || (tick.lampD2 = new Float32Array(6));
+  let lampN = 0;
   const lcx = camera.position.x, lcz = camera.position.z;
   for (let i = 0; i < lamps.length; i++) {
     const wp = lamps[i].userData.worldPos || lamps[i].position;
     const dx = wp.x - lcx, dz = wp.z - lcz;
     const d2 = dx * dx + dz * dz;
-    if (d2 <= 68 * 68) lampRank.push({ i: i, d2: d2 });
-  }
-  if (lampRank.length > lampCap) {
-    lampRank.sort(function (a, b) { return a.d2 - b.d2; });
-    lampRank.length = lampCap;
+    if (d2 > 68 * 68) continue;
+    if (lampN < lampCap) {
+      let pos = lampN++;
+      while (pos > 0 && lampD2[pos - 1] > d2) {
+        lampD2[pos] = lampD2[pos - 1];
+        lampIdx[pos] = lampIdx[pos - 1];
+        pos--;
+      }
+      lampD2[pos] = d2;
+      lampIdx[pos] = i;
+    } else if (d2 < lampD2[lampCap - 1]) {
+      let pos = lampCap - 1;
+      while (pos > 0 && lampD2[pos - 1] > d2) {
+        lampD2[pos] = lampD2[pos - 1];
+        lampIdx[pos] = lampIdx[pos - 1];
+        pos--;
+      }
+      lampD2[pos] = d2;
+      lampIdx[pos] = i;
+    }
   }
   const lampActive = tick.lampActive || (tick.lampActive = new Uint8Array(lamps.length));
   lampActive.fill(0);
-  for (let j = 0; j < lampRank.length; j++) lampActive[lampRank[j].i] = 1;
+  for (let j = 0; j < lampN; j++) lampActive[lampIdx[j]] = 1;
   let maxLampI = 0;
   for (let i = 0; i < lamps.length; i++) {
     const lamp = lamps[i];
@@ -43886,7 +43952,6 @@ function flushFigure(fig) {
   const dripLive = wxNow.rain > 0.04;
   if (dripMesh.visible !== dripLive) dripMesh.visible = dripLive;
   if (dripLive) dripTime.value += simAtmoDt;
-  syncPavement(now);
   if (traffic.step) {
     const dt = (runPaused() || run.sheet) ? 0 : Math.min(0.05, Math.max(0, now - (traffic.t || now)));
     traffic.t = now;
@@ -43942,6 +44007,7 @@ function flushFigure(fig) {
   if (walkMode) miniMapDraw();
   holdCameraAboveFloor();
   if (!walkMode) holdViewOutside();
+  syncPavement(now);
   syncCityFolk(now);
   stepAlleyHeat(now, dt);
   stepGangFight(now, dt);
