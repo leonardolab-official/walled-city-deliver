@@ -19,15 +19,18 @@
     /* Space reserved at bottom-left for the virtual thumbstick when shown. */
     --stick-clear: 0px;
     --run-left-w: min(276px, calc(100vw - var(--inset-x) - var(--inset-r)));
-    --run-center-max-h: min(46dvh, 320px);
+    --run-center-max-h: min(46vh, 320px);
     --map-size: clamp(86px, 19vmin, 168px);
+  }
+  @supports (height: 100dvh) {
+    :root { --run-center-max-h: min(46dvh, 320px); }
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--ink); color: var(--paper); }
   body { font-family: "PingFang HK", "Heiti TC", "Hiragino Sans GB", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif; overflow: hidden; }
-  canvas { display: block; width: 100%; height: 100%; height: 100dvh; }
+  canvas { display: block; width: 100%; height: 100%; height: 100vh; height: 100dvh; }
   #ui {
-    position: fixed; inset: 0; height: 100dvh; max-height: 100dvh; pointer-events: none;
+    position: fixed; inset: 0; height: 100vh; max-height: 100vh; height: 100dvh; max-height: 100dvh; pointer-events: none;
     display: grid;
     grid-template-columns: fit-content(72vw) minmax(48px, 1fr) minmax(0, min(34vw, 340px));
     grid-template-rows: minmax(0, 1fr) auto auto;
@@ -102,7 +105,7 @@
     background: #090807; border: 1px solid rgba(61, 255, 136, 0.72);
     box-shadow: 0 0 10px rgba(61, 255, 136, 0.28);
   }
-  @media (aspect-ratio <= 1), (max-width: 720px), (max-height: 540px) {
+  @media (max-aspect-ratio: 1/1), (max-width: 720px), (max-height: 540px) {
     :root { --map-size: clamp(82px, 22vmin, 118px); }
   }
   @media (max-width: 430px) {
@@ -710,7 +713,7 @@
   }
   #controls {
     position: relative; left: auto; right: auto; bottom: auto;
-    width: 100%; min-width: 0; max-height: min(46dvh, 320px);
+    width: 100%; min-width: 0; max-height: min(46vh, 320px); max-height: min(46dvh, 320px);
     overflow: auto; overscroll-behavior: contain;
     padding: 8px; display: flex; flex-direction: column; gap: 8px;
     pointer-events: auto;
@@ -758,7 +761,7 @@
     background: #0e2418; border-color: #39e07a;
     box-shadow: 0 0 8px rgba(40, 220, 110, 0.65);
   }
-  @media (pointer: coarse), (aspect-ratio <= 1) {
+  @media (pointer: coarse), (max-aspect-ratio: 1/1) {
     #walk-pad.on { display: flex; }
   }
   /* Settings stays on the right. Start sits at the bottom of the aerial view. */
@@ -935,6 +938,7 @@
     max-width: 100%;
     box-sizing: border-box;
     padding: 8px 10px 10px;
+    max-height: min(36vh, 220px);
     max-height: min(36dvh, 220px);
     overflow-x: hidden;
     overflow-y: auto;
@@ -1334,6 +1338,8 @@
   .btns { display: flex; flex-wrap: wrap; gap: 6px; }
   .btns button { margin: 0; white-space: normal; text-align: center; line-height: 1.25; max-width: 100%; }
   #settings-layer[hidden] { display: none !important; }
+  body.modal-open #ui,
+  body.modal-open #boot:not(.fail) { visibility: hidden; }
   body:has(#settings-layer:not([hidden])) #ui,
   body:has(#settings-layer:not([hidden])) #boot { visibility: hidden; }
   #settings-layer {
@@ -1342,6 +1348,11 @@
     pointer-events: none;
     isolation: isolate;
     transform: translateZ(0);
+    padding:
+      max(var(--frame), env(safe-area-inset-top))
+      max(var(--frame), env(safe-area-inset-right))
+      max(var(--frame), env(safe-area-inset-bottom))
+      max(var(--frame), env(safe-area-inset-left));
   }
   #settings-scrim {
     position: absolute; inset: 0;
@@ -1350,7 +1361,8 @@
   }
   #settings-panel {
     position: relative; z-index: 1;
-    width: min(420px, calc(100vw - 32px));
+    width: min(420px, 100%);
+    max-height: min(78vh, 560px);
     max-height: min(78dvh, 560px);
     overflow: auto; overscroll-behavior: contain;
     padding: 16px 16px 14px;
@@ -1413,6 +1425,7 @@
   #onboard-panel {
     position: relative; z-index: 1;
     width: min(420px, 100%);
+    max-height: min(82vh, 560px);
     max-height: min(82dvh, 560px);
     overflow: auto; overscroll-behavior: contain;
     padding: 16px 16px 14px;
@@ -1535,7 +1548,7 @@
   #card { padding-right: 36px; }
   /* Portrait: height at least the width. The dock stays on the bottom.
      Landscape keeps the side columns. */
-  @media (aspect-ratio <= 1) {
+  @media (max-aspect-ratio: 1/1) {
     #col-left, #col-right { display: contents; }
     #ui { display: flex; flex-direction: column; align-items: stretch; }
     #ui:not(.walk-bare) header.panel { display: none !important; }
@@ -1564,7 +1577,7 @@
     #walk-pad { order: 4; align-self: flex-start; }
     #walk-pad.on { margin-top: auto; }
     #dock-wrap { order: 5; width: 100%; max-width: none; margin-top: auto; align-self: stretch; }
-    #controls { width: 100%; max-width: none; max-height: min(42dvh, 240px); }
+    #controls { width: 100%; max-width: none; max-height: min(42vh, 240px); max-height: min(42dvh, 240px); }
     #ui:has(#walk-pad.on) #dock-wrap { margin-top: 0; }
     #dock-cut.on { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; align-items: end; }
     #dock-cut .row:last-child { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -1572,7 +1585,7 @@
     .tabs button { font-size: 11px; }
     #hint { display: none; }
   }
-  @media (aspect-ratio > 1) and (max-height: 540px) {
+  @media (min-aspect-ratio: 10001/10000) and (max-height: 540px) {
     #col-left, #col-right { display: flex; }
     #ui {
       grid-template-columns: fit-content(42vw) minmax(64px, 1fr) minmax(0, min(42vw, 340px));
@@ -1617,7 +1630,7 @@
       overflow: visible;
     }
     header.panel { padding: 8px 12px; width: max-content; max-width: 100%; }
-    #controls { max-height: min(38dvh, 156px); padding: 6px; gap: 6px; }
+    #controls { max-height: min(38vh, 156px); max-height: min(38dvh, 156px); padding: 6px; gap: 6px; }
     #dock-cut.on { display: flex; }
     #hint { display: none; }
     h1 { font-size: 18px; }
@@ -1635,7 +1648,7 @@
     }
     #roof-go i, #run-prompt i.ico-take, #run-prompt i.ico-give { width: 19px; height: 19px; }
   }
-  @media (aspect-ratio > 1) and (max-height: 540px) and (max-width: 900px) {
+  @media (min-aspect-ratio: 10001/10000) and (max-height: 540px) and (max-width: 900px) {
     #ui { grid-template-columns: minmax(0, min(30vw, 190px)) minmax(64px, 1fr) minmax(0, min(30vw, 190px)); }
     #col-left, #col-right, #col-right:has(#card.open), #col-left:has(#legend.open) { width: 100%; max-width: 100%; }
     header.panel { padding: 6px 8px; width: max-content; max-width: 100%; }
@@ -1676,7 +1689,7 @@
       padding: 0 10px 0 8px;
     }
   }
-  @media (pointer: coarse), (aspect-ratio <= 1) {
+  @media (pointer: coarse), (max-aspect-ratio: 1/1) {
     #ui.walk-bare { --stick-clear: 120px; }
   }
   /* The legend is a centered sheet. Type stays at full size; the sheet scrolls. */
@@ -1705,6 +1718,7 @@
     width: min(420px, 100%);
     max-width: min(420px, 100%);
     height: auto;
+    max-height: min(78vh, 640px);
     max-height: min(78dvh, 640px, 100%);
     overflow: auto;
     overscroll-behavior: contain;
@@ -2132,16 +2146,16 @@ var bootWatchTimer = setTimeout(function () {
   <div class="panel" id="controls">
     <div class="dock on" id="dock-cut">
       <div class="row">
-        <label><span data-i18n="sectionLabel"></span> <span id="sec-read"></span></label>
+        <label for="section"><span data-i18n="sectionLabel"></span> <span id="sec-read"></span></label>
         <input id="section" type="range" min="0" max="100" value="100" />
       </div>
       <div class="row">
-        <label><span data-i18n="floorLabel"></span> <span id="floor-read">14</span></label>
+        <label for="floor"><span data-i18n="floorLabel"></span> <span id="floor-read">14</span></label>
         <input id="floor" type="range" min="1" max="14" value="14" />
       </div>
       <div class="row">
-        <label data-i18n="cutLabel"></label>
-        <div id="readout"></div>
+        <label id="cut-label" data-i18n="cutLabel"></label>
+        <div id="readout" aria-labelledby="cut-label"></div>
       </div>
     </div>
     <div id="hint" data-i18n="hint"></div>
@@ -2216,8 +2230,8 @@ var bootWatchTimer = setTimeout(function () {
 </div>
 <div id="settings-layer" hidden>
   <div id="settings-scrim"></div>
-  <div class="panel" id="settings-panel" role="dialog" aria-modal="true" aria-label="設定">
-    <h2 data-i18n="tabSettings"></h2>
+  <div class="panel" id="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title" aria-label="設定">
+    <h2 id="settings-title" data-i18n="tabSettings"></h2>
     <label class="switch">
       <span data-i18n="sfxBtn"></span>
       <input id="rain-snd" type="checkbox" checked />
@@ -2229,29 +2243,29 @@ var bootWatchTimer = setTimeout(function () {
       <i aria-hidden="true"></i>
     </label>
     <div class="row">
-      <label data-i18n="langLabel"></label>
-      <div class="seg">
-        <button type="button" id="lang-zh" class="on" aria-label="廣東話">粵</button>
-        <button type="button" id="lang-en">EN</button>
-        <button type="button" id="lang-ja">日</button>
+      <label id="lang-group-label" data-i18n="langLabel"></label>
+      <div class="seg" role="group" aria-labelledby="lang-group-label">
+        <button type="button" id="lang-zh" class="on" aria-label="廣東話" aria-pressed="true">粵</button>
+        <button type="button" id="lang-en" aria-label="English" aria-pressed="false">EN</button>
+        <button type="button" id="lang-ja" aria-label="日本語" aria-pressed="false">日</button>
       </div>
     </div>
     <div class="row">
-      <label data-i18n="todLabel"></label>
-      <div class="seg" id="tod-seg">
-        <button type="button" data-tod="auto" class="on" data-i18n="todAuto"></button>
-        <button type="button" data-tod="day" data-i18n="todDay"></button>
-        <button type="button" data-tod="sunset" data-i18n="todSunset"></button>
-        <button type="button" data-tod="night" data-i18n="todNight"></button>
+      <label id="tod-group-label" data-i18n="todLabel"></label>
+      <div class="seg" id="tod-seg" role="group" aria-labelledby="tod-group-label">
+        <button type="button" data-tod="auto" class="on" aria-pressed="true" data-i18n="todAuto"></button>
+        <button type="button" data-tod="day" aria-pressed="false" data-i18n="todDay"></button>
+        <button type="button" data-tod="sunset" aria-pressed="false" data-i18n="todSunset"></button>
+        <button type="button" data-tod="night" aria-pressed="false" data-i18n="todNight"></button>
       </div>
     </div>
     <div class="row">
-      <label data-i18n="tabAir"></label>
-      <div class="seg" id="wx-seg">
-        <button type="button" data-wx="auto" class="on" data-i18n="wxAuto"></button>
-        <button type="button" data-wx="clear" data-i18n="wxClear"></button>
-        <button type="button" data-wx="haze" data-i18n="wxHaze"></button>
-        <button type="button" data-wx="rain" data-i18n="wxRain"></button>
+      <label id="wx-group-label" data-i18n="tabAir"></label>
+      <div class="seg" id="wx-seg" role="group" aria-labelledby="wx-group-label">
+        <button type="button" data-wx="auto" class="on" aria-pressed="true" data-i18n="wxAuto"></button>
+        <button type="button" data-wx="clear" aria-pressed="false" data-i18n="wxClear"></button>
+        <button type="button" data-wx="haze" aria-pressed="false" data-i18n="wxHaze"></button>
+        <button type="button" data-wx="rain" aria-pressed="false" data-i18n="wxRain"></button>
       </div>
     </div>
     <p class="note" id="air-note" data-i18n="airNote"></p>
@@ -18769,12 +18783,23 @@ function setCardKicker(chapterId, fallback) {
   else el.textContent = fallback || "";
 }
 function portraitSheet() {
-  return window.matchMedia("(aspect-ratio <= 1)").matches;
+  return window.matchMedia("(max-aspect-ratio: 1/1)").matches;
+}
+function syncModalBody() {
+  if (!document.body) return;
+  const ids = ["settings-layer", "onboard-layer", "run-sheet-layer", "legend-layer"];
+  let anyOpen = false;
+  for (let i = 0; i < ids.length; i++) {
+    const el = document.getElementById(ids[i]);
+    if (el && !el.hidden) { anyOpen = true; break; }
+  }
+  document.body.classList.toggle("modal-open", anyOpen);
 }
 function closeLegend() {
   const layer = document.getElementById("legend-layer");
   const legend = document.getElementById("legend");
   if (layer) layer.hidden = true;
+  syncModalBody();
   if (legend) {
     legend.classList.remove("open");
     legend.style.zoom = "";
@@ -18794,6 +18819,7 @@ function setLegend(open) {
     closeCard();
   }
   layer.hidden = !open;
+  syncModalBody();
   legend.classList.toggle("open", open);
   legend.style.zoom = "";
   if (open) legend.scrollTop = 0;
@@ -18851,6 +18877,8 @@ function fitCard() {
   });
 }
 function fitLegend() {
+  const layer = document.getElementById("legend-layer");
+  if (!layer || layer.hidden) return;
   const legend = document.getElementById("legend");
   if (legend) legend.style.zoom = "";
 }
@@ -19521,11 +19549,12 @@ function fitDockPair(row) {
   fitDockLine(readout, b * scale);
 }
 function fitDockText() {
+  const controls = document.getElementById("controls");
+  if (!controls || !controls.getClientRects().length) return;
   const gen = ++fitDockGen;
   const run = () => {
     if (gen !== fitDockGen) return;
-    const controls = document.getElementById("controls");
-    if (!controls || !controls.getClientRects().length) return;
+    if (!controls.getClientRects().length) return;
     const dock = document.getElementById("dock-cut");
     if (dock) {
       dock.querySelectorAll(":scope > .row").forEach(row => {
@@ -19569,12 +19598,22 @@ function setSettings(open) {
   const btn = document.getElementById("toggle-settings");
   if (!layer || !btn) return;
   if (open && (deliveryOn || walkMode)) open = false;
+  const wasOpen = !layer.hidden;
   layer.hidden = !open;
+  syncModalBody();
   btn.classList.toggle("on", open);
   btn.setAttribute("aria-expanded", open ? "true" : "false");
   if (open) {
     closeLegend();
     closeCard();
+    if (!wasOpen) {
+      requestAnimationFrame(() => {
+        const entry = document.getElementById("rain-snd") || document.getElementById("settings-back");
+        if (entry && !layer.hidden) entry.focus();
+      });
+    }
+  } else if (wasOpen && !deliveryOn && !walkMode && !btn.hidden) {
+    btn.focus();
   }
 }
 document.getElementById("toggle-settings").onclick = () => {
@@ -19600,7 +19639,7 @@ const I18N = {
     useClinic: "無牌診所或者牙醫", useSchool: "學堂、幼稚園、教會課室", useTemple: "廟宇、神廳、街坊會",
     useShop: "舖頭、麻雀館、食肆", useService: "樓梯、走廊、水房、貨倉",
     legendNote: "分區跟返本書啲章節。色物語：底層唔見天日，全靠唔同色溫嘅光管。鳥籠物語：有光嘅窗多數包喺連續伸出嚟嘅鐵網花籠入面，一個花籠橫跨同一層幾隻窗，玻璃喺鐵網入面。露台有淺有深、生鏽、蓋帆布同晾滿衫。多數頂頭蓋住塊舊鐵皮，玻璃前面仲有鐵窗花。北面最長最深；大約一米闊嘅窄巷只係伸出一截，兩邊唔會掂到；暗核就完全冇。すきま物語：大約一米嘅樓隙，有滴水同垃圾網。生活物語：大井用到一九五〇年代先封，之後靠八條市政水喉，食水要人擔上樓。地下舖頭跟約一九八七年嘅相整出嚟，唔係逐間測繪。舖頭隔籬跟返一九八七年嘅相留返條窄樓梯：石屎級、摺埋一邊嘅鐵閘、一盞燈膽，紅紙寫「出入」同「平安」，唔寫門牌。相入面西城路將牙科招牌疊滿成條街，光明街係魚蛋、麵廠同燒味，龍津路呢個時期多數係士多同家庭工場，龍津道留低麻雀館、藥舖同食肆，一米左右嘅橫巷多數得一道鐵閘。城寨入面嘅招牌寫喺舖面牆上；外面東頭村道、東正道同賈炳達道，啲舖頭就將刀牌伸出馬路，大細唔同，疏密亦唔齊，只寫行當，唔寫冇測繪嘅舖名。涼茶舖擺大金屬茶壺，藥房成幅牆都係抽屜，麵廠冇窗、檯面鋪滿麵粉，燒味吊喺爐前，麻雀同牌九掛布簾。天台跟一九八〇年代尾嘅相：鍍鋅圓水箱同魚骨天線擺滿天台，仲有鐵皮屋同晾衫架。部分巷牆外搭咗竹棚，窄巷唔會頂住行路。橫巷路面係磨蝕爆裂嘅濕石屎，有補丁同水漬，貼牆有條水渠。巷牆貼滿街招：牙科、吉屋出租、跌打、涼茶、通渠、魚蛋、錄影帶，一層疊一層，邊位撕爛晒，同樣只寫行當。窄巷一樓底用石屎、木板或者鐵皮分段封起，日光只係喺路口落嚟；頭頂係水喉、電線、滴水同唔同色溫嘅光管，未封嘅罅位拉住垃圾網。闊街只係高處拉線，一樓底掛幾支光管，牆邊間唔中擺膠盆、木箱同膠凳，唔會阻住中間條路。街上啲人跟返同期巷照：背心、短袖、膠拖鞋、膠袋、菜籃、擔挑同水桶，落雨先會開遮，人數唔代表統計。外面東頭村道、東正道同賈炳達道靠城寨嗰邊亦都有人行。書入面全景有入緊航道嘅廣體客機，外圍馬路有奶油紅雙層巴士同市區車；呢個模型都有架放咗起落架嘅廣體客機低飛過南面天台，向東入航道，淨係跟當年塗裝，唔寫航空公司名。東頭村道北面同其餘外牆加上窗式冷氣機、竹升、直落水喉同鐵窗花，北面招牌最密；暗巷就唔會有冷氣機。",
-    cardKicker: "地點", cardTitle: "城寨", cardBody: "拉畫面轉角度，滾輪縮放。剖面係本書嘅做法：一座冇正立面嘅城，唯有切開嚟睇。撳一棟樓，睇吓佢有幾多層同埋地下做邊行。",
+    cardKicker: "地點", cardTitle: "城寨", cardBody: "拉畫面轉角度，滾輪縮放。撳一棟樓，睇吓佢有幾多層同埋地下做邊行。",
     statFoot: "矩形城廓", statArea: "面積", statCensus: "一九八七年調查", statPeak: "報導高峰（通常計埋西頭村）",
     statCap: "航道同屋脊", statCapVal: "航道約 45 米，屋脊約 35 米", statLifts: "全城𨋢", statLiftsVal: "大約三部", statMass: "模型樓宇",
     sectionLabel: "東西剖面", floorLabel: "樓層切面", zonesLabel: "分區", viewsLabel: "視角",
@@ -19620,6 +19659,8 @@ const I18N = {
     enterBtn: "上天台",
     exitBtn: "落樓",
     backBtn: "返回",
+    closeBtn: "關閉",
+    moveLabel: "移動",
     hintWalk: "拉畫面周圍望 · W A S D 行路 · Shift 跑快啲",
     cutOff: "未切開", cutOn: "留返北面，切口向南",
     yamenMeta: "北面係兩層青年中心，東面老人中心留咗兩個天井，西面係八層義學大樓，南端係衙門閘樓。",
@@ -19652,7 +19693,7 @@ const I18N = {
     useClinic: "Unlicensed clinic or dentist", useSchool: "School, kindergarten, church room", useTemple: "Temple, shrine, association hall",
     useShop: "Shop, mahjong, eating house", useService: "Stair, corridor, water room, store",
     legendNote: "Zones follow the book’s chapter headings, kept in Japanese as printed. 色物語: no sun downstairs, fluorescent tubes of different colour temperatures. 鳥籠物語: lit windows sit inside continuous cantilevered wire-mesh balconies, the glass behind the mesh. A flower cage runs across several windows on the same floor. The balconies are shallow, deep, rusted, tarp-covered or hung with laundry. Most of them carry a weathered metal sheet for a roof, and a bar guard sits on the window behind the mesh. The north front carries the longest and the deepest. A lane about a metre wide gets only a short projection, so the two sides do not meet. The dark core has none. すきま物語: metre-wide gaps, drip, refuse nets. 生活物語: the great well lasted until the 1950s, then eight municipal pipes, and water carried upstairs. Ground floors follow photographs from about 1987. They are not a shop-by-shop survey. Where that floor is shops, a narrow stair stands beside them, as on the 1987 fronts: steep concrete steps, a collapsible gate folded to one jamb, a bare bulb, and red paper reading 出入 and 平安. No house number. In the photographs, dental signs stack on West City Road. Kwong Ming Street is fish balls, noodle works and roast meat. Lung Chun Avenue by then was groceries and family workshops. Lung Tsun Road still has mahjong, dispensaries and cooked food. A lane about a metre wide is mostly a metal gate. Inside the walls the sign is painted on the shop. Outside, on Tung Tau Tsuen Road, Tung Tsing Road and Carpenter Road, blade signs project over the pavement: boards of different sizes, set at irregular intervals. They name the trade, not an unsurveyed shop. Herbal shops keep large metal urns, a dispensary is a wall of drawers, noodle rooms have no window and flour on the table, roast meat hangs in front of the furnace, and mahjong and pai kau keep a cloth across the door. Roofs follow late-1980s photographs: galvanized tanks and fishbone aerials stand on the roof face, with zinc huts and washing lines. Bamboo scaffolds stand off some alley walls and stay out of the metre lanes. Alleys are worn wet concrete, cracked, patched and pooled, with a channel along one wall. The walls carry the handbills in the photographs, pasted at random and in layers: dentists, rooms to let, dit da, herbal tea, drains, fish balls, video. They name the trade. No shop name. On a narrow lane the first floor closes in stretches of concrete, boards or zinc, so daylight comes in at the crossings. Pipes, cables, drips and fluorescent tubes of different colour temperatures run under that ceiling, and refuse nets cross the open gaps. Wider streets keep a high cable, a few tubes under the first floor, and the odd basin, crate or plastic stool against the wall, clear of the walking line. People in the alleys follow the same photographs: singlets, short sleeves, rubber slippers, plastic bags, baskets, a shoulder pole and buckets. Umbrellas open only in the rain. They are not a count of residents. A few also walk the building side of Tung Tau Tsuen Road, Tung Tsing Road and Carpenter Road. The book’s panorama puts a widebody on the flight path and cream-and-red buses on the outer roads. This model flies one widebody low over the south roofs, gear down, eastbound on the approach, in period colours and with no airline name. The outer roads keep the cream-and-red buses and city traffic, in livery only. Window units, bamboo poles, downpipes and cage grilles follow the same photographs and sit on the outer faces, densest on the north front. The dark alleys do not grow air-conditioners.",
-    cardKicker: "Site", cardTitle: "The city", cardBody: "Drag to orbit. Scroll to walk the scale. The section is the book’s move: a city with no facade, opened on one cut. Click a block to read its storeys and the ground-floor trade.",
+    cardKicker: "Site", cardTitle: "The city", cardBody: "Drag to orbit. Scroll to walk the scale. Click a block to read its storeys and the ground-floor trade.",
     statFoot: "Rectangular wall", statArea: "Area", statCensus: "1987 survey", statPeak: "Reported peak, often with Sai Tau Tsuen",
     statCap: "Flight path and roofs", statCapVal: "flight path ~45 m, roofs ~35 m", statLifts: "Lifts in the whole city", statLiftsVal: "about three", statMass: "Masses in this model",
     sectionLabel: "East–west section", floorLabel: "Floor clip", zonesLabel: "Zones", viewsLabel: "Views",
@@ -19672,6 +19713,8 @@ const I18N = {
     enterBtn: "Roof",
     exitBtn: "Exit",
     backBtn: "Back",
+    closeBtn: "Close",
+    moveLabel: "Move",
     hintWalk: "Drag to look · W A S D walks · Shift is quicker",
     cutOff: "no cut", cutOn: "keeping the north side, cut faces south",
     yamenMeta: "Youth centre across the north, old people's centre with two light wells on the east, eight-storey 義學大樓 on the west, yamen gate at the south.",
@@ -19704,7 +19747,7 @@ const I18N = {
     useClinic: "無免許の医院・歯科", useSchool: "学堂、幼稚園、教会の部屋", useTemple: "廟、神棚、坊衆の会",
     useShop: "店舗、麻雀、食肆", useService: "階段、廊下、水場、倉庫",
     legendNote: "区分は書の章題のまま。色物語は下層に日が差さず蛍光灯の色温度が並ぶこと。鳥籠物語は、光のある窓を連続した持ち出しの金網バルコニーに収め、ガラスは網の内側にある。花籠は同じ階の複数の窓にまたがる。浅いもの、深いもの、錆びたもの、タープを掛けたもの、洗濯物を干したものがある。多くは古びた鉄板を屋根にし、網の内側の窓には鉄格子が付く。北面が最も長く深い。幅一メートルほどの巷は出を短くし、向かいと触れない。暗い核には置かない。すきま物語は約一メートルの隙間、滴る管、ごみ網。生活物語は一九五〇年代まで残った大井と、その後の市政の水管八本、楼上へ運ぶ水。地下の店先は一九八七年頃の写真に合わせたもので、一軒ずつの測量ではない。店のある面には、一九八七年の写真どおり幅の狭い階段を脇に置く。急なコンクリート段、片側へ畳んだ伸縮門、裸電球、赤い紙の出入と平安。番地は書かない。写真では西城路に歯科の招牌が壁へ重なる。光明街は魚団子、製麺、焼味。龍津路はこの時期、雑貨と家庭工場が多い。龍津道には麻雀、薬舗、食肆が残る。幅一メートルほどの横巷は、たいてい鉄の扉だけである。城内の招牌は店の壁に書く。城外の東頭村道、東正道、賈炳達道では、刀牌が路面へ突き出す。板の大きさはまちまちで、通りに沿って間隔も揃えない。書くのは業種だけで、測っていない店名は書かない。涼茶は大きな金属の壺。薬房は引き出しの壁。製麺は窓がなく、粉が台を覆う。焼味は炉の前に吊る。麻雀と牌九は布で入口を隠す。屋上は一九八〇年代末の写真に合わせ、亜鉛メッキの円形水槽と魚骨アンテナを屋上面に置く。トタン小屋と物干しもある。竹の足場は一部の路地の壁から出し、幅一メートルの巷は通す。路地は摩耗してひび割れた湿ったコンクリートで、補修跡、染み、水たまりがあり、壁際に側溝が一本ある。壁には写真どおりのビラが重なって貼ってある。歯科、空き家、跌打、涼茶、通渠、魚団子、ビデオ。書くのは業種だけで、測っていない店名は書かない。狭い巷は一階の床がコンクリート、板、トタンで途切れ途切れに塞がり、昼の光は辻から入る。その天井下に管、電線、滴り、色温度の違う蛍光灯が走り、開いた隙間にごみ網がかかる。広い街は高い位置の線と、一階の下の蛍光灯を数本置き、壁際にたらい、箱、プラスチックの腰掛けを置く。通りの中央は空けてある。路地の人は同じ時期の写真に合わせ、ランニング、半袖、ゴム草履、袋、籠、天秤棒と桶にする。傘は雨のときだけ開く。人数は居住者の数ではない。東頭村道、東正道、賈炳達道では、建物側を歩く人もいる。書のパノラマには航路へ入るワイドボディと、外周のクリームと赤の二階バスがある。この模型は、脚を出したワイドボディが一機、南の屋根のすぐ上を東へ進み航路へ入る。塗装は時代の色だけで、航空会社の名前は書かない。外周のバスと車も塗色だけである。窓用冷房、竹竿、竪樋、鉄格子は同じ時期の写真に合わせ、外壁に置く。北面が最も密で、暗い路地には冷房を付けない。",
-    cardKicker: "地点", cardTitle: "九龍城砦", cardBody: "ドラッグで周回、スクロールで距離。断面は書のやり方で、正面を持たない都市を一刀で開く。棟をクリックすると階数と地下の業種が読める。",
+    cardKicker: "地点", cardTitle: "九龍城砦", cardBody: "ドラッグで周回、スクロールで距離。棟をクリックすると階数と地下の業種が読める。",
     statFoot: "矩形の城郭", statArea: "面積", statCensus: "一九八七年の調査", statPeak: "報道のピーク（西頭村を含むことが多い）",
     statCap: "航路と屋根", statCapVal: "航路約 45m、屋根約 35m", statLifts: "城内の昇降機", statLiftsVal: "およそ三基", statMass: "モデルの棟",
     sectionLabel: "東西断面", floorLabel: "階の切断", zonesLabel: "区域", viewsLabel: "視点",
@@ -19724,6 +19767,8 @@ const I18N = {
     enterBtn: "屋上へ",
     exitBtn: "降りる",
     backBtn: "戻る",
+    closeBtn: "閉じる",
+    moveLabel: "移動",
     hintWalk: "ドラッグで見る · W A S D で歩く · Shift で速く",
     cutOff: "切断なし", cutOn: "北側を残し、断面は南向き",
     yamenMeta: "北は二階の青年中心、東の老人中心に光庭が二つ、西は八階の義学大樓、南端は衙門の門。",
@@ -19813,10 +19858,18 @@ function applyLang(next) {
   if (settingsPanel && I18N[lang].tabSettings) settingsPanel.setAttribute("aria-label", I18N[lang].tabSettings);
   const legendPanel = document.getElementById("legend");
   if (legendPanel && I18N[lang].keyBtn) legendPanel.setAttribute("aria-label", I18N[lang].keyBtn);
+  const closeCardBtn = document.getElementById("close-card");
+  if (closeCardBtn && I18N[lang].closeBtn) closeCardBtn.setAttribute("aria-label", I18N[lang].closeBtn);
+  const walkStickEl = document.getElementById("walk-stick");
+  if (walkStickEl && I18N[lang].moveLabel) walkStickEl.setAttribute("aria-label", I18N[lang].moveLabel);
   document.querySelectorAll("[data-zone]").forEach(b => { b.textContent = placeName(b.dataset.zone); });
   ["zh", "en", "ja"].forEach(code => {
     const b = document.getElementById("lang-" + code);
-    if (b) b.classList.toggle("on", code === lang);
+    if (b) {
+      const on = code === lang;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    }
   });
   uiText.cutOff = I18N[lang].cutOff || "";
   uiText.cutOn = I18N[lang].cutOn || "";
@@ -31545,7 +31598,9 @@ function markAir(id, name) {
   if (!seg) return;
   seg.querySelectorAll("button").forEach(b => {
     const key = id === "tod-seg" ? b.dataset.tod : b.dataset.wx;
-    b.classList.toggle("on", key === name);
+    const on = key === name;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
   });
 }
 function todForward(from, to) {
@@ -37520,7 +37575,10 @@ function runPaint() {
     }
   }
   runPlacePrompt(prompt);
-  if (sheetLayer) sheetLayer.hidden = !run.sheet;
+  if (sheetLayer && sheetLayer.hidden !== !run.sheet) {
+    sheetLayer.hidden = !run.sheet;
+    syncModalBody();
+  }
   if (sheet) {
     sheet.hidden = !run.sheet;
     if (run.sheet) {
@@ -38840,6 +38898,7 @@ function setOnboard(open) {
   const layer = document.getElementById("onboard-layer");
   if (!layer) return;
   layer.hidden = !open;
+  syncModalBody();
   if (open) {
     setSettings(false);
     const goBtn = document.getElementById("onboard-go");
@@ -43841,7 +43900,7 @@ function flushGlass(mutations) {
   if (typeof MutationObserver !== "function") return;
   var obs = new MutationObserver(flushGlass);
   // Only flush the CRT glass when modal sheets/panels open or close, not on every gameplay HUD frame.
-  ["card", "controls", "legend-layer", "settings-layer", "onboard-layer", "run-sheet-layer"].forEach(function (id) {
+  ["card", "settings-layer", "onboard-layer", "run-sheet-layer"].forEach(function (id) {
     var el = document.getElementById(id);
     if (el) obs.observe(el, { attributes: true, attributeFilter: ["class", "hidden"] });
   });
