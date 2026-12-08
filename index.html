@@ -28914,22 +28914,50 @@ function figureRemember(rec, x, y, z) {
 // Every NPC body is in the scene only while the player is this close.
 // Past it the mesh is dropped or hidden, and a resident comes back on return.
 const NPC_AWAY = 16;
+const NPC_VIEW_REACH = 38;
+const NPC_HOLD_REACH = 44;
 function npcAway(x, z) {
   return Math.hypot((x || 0) - walkX, (z || 0) - walkZ) > NPC_AWAY;
+}
+function figureSpawnInView(x, y, z, dist) {
+  const lead = (typeof streamMotion !== "undefined" && streamMotion) ? streamMotion.angLead * (dist || 0) : 0;
+  return figureViewGap(x, y, z, FIGURE_LIMB + 1.25 + lead) >= 0;
+}
+// Rejects solid tenement blocks (>= ~1.0 m wide x >= 0.85 m deep) while ignoring thin pillars, hydrants, and lamp posts.
+function npcWallOccluded(x0, z0, x1, z1) {
+  const dx = x1 - x0, dz = z1 - z0;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 2.2) return false;
+  const ux = dx / dist, uz = dz / dist;
+  const px = -uz * 0.48, pz = ux * 0.48;
+  const opts = npcWallOccluded.opts || (npcWallOccluded.opts = {
+    pad: 0, bodies: false, clutter: false, sleepers: false
+  });
+  const limit = dist - 0.9;
+  for (let d = 1.0; d < limit; d += 0.65) {
+    const cx = x0 + ux * d, cz = z0 + uz * d;
+    if (!walkBlocked(cx, cz, opts)) continue;
+    if (!walkBlocked(cx + px, cz + pz, opts) || !walkBlocked(cx - px, cz - pz, opts)) continue;
+    const dNext = Math.min(limit, d + 0.85);
+    if (dNext <= d + 0.25) return true;
+    const nx = x0 + ux * dNext, nz = z0 + uz * dNext;
+    if (walkBlocked(nx, nz, opts) && walkBlocked(nx + px, nz + pz, opts) && walkBlocked(nx - px, nz - pz, opts)) {
+      return true;
+    }
+  }
+  return false;
 }
 // Flow bodies are skinned through the near bubble, including off camera, so a
 // turn of the head does not build the figure on the frame it walks into view.
 // Farther out they are skinned only as they reach the edge of the lens.
 function flowRecordAway(ud, x, y, z) {
-  if (figureRemember(ud, x, y, z)) return false;
   const d = Math.hypot((x || 0) - walkX, (z || 0) - walkZ);
+  if (d <= FLOW_DROP && figureRemember(ud, x, y, z)) return false;
   if (d <= FLOW_MESH) return false;
-  if (d < FLOW_DROP && figureViewGap(x, y, z, FIGURE_LIMB) > -1.15) return false;
+  if (d < FLOW_DROP && figureViewGap(x, y, z, FIGURE_LIMB) > -1.45) return false;
   return true;
 }
-// Bodies stream in two a frame, nearest first. Distance, not the lens, decides
-// who is loaded. Closing time still lets a bout that is in the picture finish
-// until the frame has left it.
+// Bodies stream in two a frame off-camera, or burst up to 4-6 when visible in an open sightline.
 const FIGURE_CLEAR = -0.08;
 function emptyFigureOffer() {
   return { a: -1, b: -1, ag: -Infinity, bg: -Infinity, ad: Infinity, bd: Infinity };
@@ -28941,6 +28969,42 @@ function offerFigure(slot, gap, dist2, index) {
   } else if (gap > slot.bg || (gap === slot.bg && dist2 < slot.bd)) {
     slot.bg = gap; slot.b = index; slot.bd = dist2;
   }
+}
+const TOP_FIG_CAP = 6;
+function makeTopFigureBuffer() {
+  return {
+    n: 0,
+    visTotal: 0,
+    idx: new Int32Array(TOP_FIG_CAP),
+    pri: new Float64Array(TOP_FIG_CAP),
+    d2: new Float64Array(TOP_FIG_CAP),
+    vis: new Uint8Array(TOP_FIG_CAP)
+  };
+}
+function resetTopFigures(buf) {
+  buf.n = 0;
+  buf.visTotal = 0;
+  return buf;
+}
+function offerTopFigure(buf, priority, dist2, index, isVis) {
+  if (isVis) buf.visTotal++;
+  let n = buf.n;
+  if (n === TOP_FIG_CAP && (priority < buf.pri[n - 1] || (priority === buf.pri[n - 1] && dist2 >= buf.d2[n - 1]))) {
+    return;
+  }
+  let pos = n < TOP_FIG_CAP ? n++ : (TOP_FIG_CAP - 1);
+  while (pos > 0 && (priority > buf.pri[pos - 1] || (priority === buf.pri[pos - 1] && dist2 < buf.d2[pos - 1]))) {
+    buf.idx[pos] = buf.idx[pos - 1];
+    buf.pri[pos] = buf.pri[pos - 1];
+    buf.d2[pos] = buf.d2[pos - 1];
+    buf.vis[pos] = buf.vis[pos - 1];
+    pos--;
+  }
+  buf.idx[pos] = index;
+  buf.pri[pos] = priority;
+  buf.d2[pos] = dist2;
+  buf.vis[pos] = isVis ? 1 : 0;
+  buf.n = n;
 }
 // After eleven the pavements thin out. The same one in three stays, and
 // the rest are back after eight. The shop gates keep their own hours.
@@ -29274,22 +29338,41 @@ function runIsKeeperJobPost(postIdx) {
 function syncKeepers(now) {
   // Gate ground-floor shopkeepers off while walking across rooftops or elevated aerial views.
   const onStreet = walkMode && !roofStay && camera.position.y < 14;
-  if (syncKeepers.wasOnStreet === onStreet && now < (syncKeepers.nextAt || 0)) return;
+  if (!syncKeepers.quat) syncKeepers.quat = new THREE.Quaternion();
+  const modeChanged = syncKeepers.wasOnStreet !== onStreet;
+  let camMoved = false;
+  if (onStreet && !modeChanged && now >= (syncKeepers.fastAt || 0)) {
+    const mdx = walkX - (syncKeepers.lastX || 0);
+    const mdz = walkZ - (syncKeepers.lastZ || 0);
+    const turned = Math.abs(syncKeepers.quat.dot(camera.quaternion));
+    camMoved = (mdx * mdx + mdz * mdz >= 1.44) || turned <= 0.9985;
+  }
+  if (!modeChanged && !camMoved && now < (syncKeepers.nextAt || 0)) return;
   syncKeepers.wasOnStreet = onStreet;
-  syncKeepers.nextAt = now + 0.18;
+  syncKeepers.fastAt = now + 0.032;
+  syncKeepers.nextAt = now + 0.16;
+  syncKeepers.lastX = walkX;
+  syncKeepers.lastZ = walkZ;
+  syncKeepers.quat.copy(camera.quaternion);
   noteShopHours();
   refreshFigureView();
-  const offer = emptyFigureOffer();
-  const budget = pace.tier === 0 ? 1 : 2;
+  const top = resetTopFigures(syncKeepers.top || (syncKeepers.top = makeTopFigureBuffer()));
+  const offCap = pace.tier === 0 ? 1 : 2;
+  const burstCap = pace.tier === 0 ? 4 : 6;
   for (let i = 0; i < keeperPosts.length; i++) {
     const post = keeperPosts[i];
     const py = post.y + 0.85;
+    const dx = post.x - walkX;
+    const dz = post.z - walkZ;
+    const d2 = dx * dx + dz * dz;
+    const dist = Math.sqrt(d2);
     const isTarget = runIsKeeperJobPost(post.i);
     // Keep a targeted delivery recipient at their post until handoff finishes so the arrow & keeper never vanish mid-run.
     const want = onStreet && (shopOpenNow(post.kind) || isTarget);
-    const held = onStreet && figureRemember(post, post.x, py, post.z);
-    const away = !onStreet || (npcAway(post.x, post.z) && !held);
+    const holdCap = isTarget ? RECEIVER_DROP_DIST : NPC_HOLD_REACH;
+    const held = onStreet && dist <= holdCap && figureRemember(post, post.x, py, post.z);
     if (post.fig) {
+      const away = !onStreet || (dist > NPC_AWAY && !held);
       if (!onStreet) {
         post.dropAt = 0;
         dropKeeper(post);
@@ -29303,22 +29386,37 @@ function syncKeepers(now) {
         }
       } else {
         post.dropAt = 0;
-        if (held || figurePlaying(post.x, py, post.z)) wakeFigure(post.fig);
+        if (held || (dist <= holdCap && figurePlaying(post.x, py, post.z))) wakeFigure(post.fig);
         else dozeFigure(post.fig);
       }
       continue;
     }
-    if (!want || away) continue;
-    const dx = post.x - walkX;
-    const dz = post.z - walkZ;
-    const dist = Math.hypot(dx, dz);
-    const inView = figurePlaying(post.x, py, post.z);
-    // Prioritize active delivery targets first, then visible in-frustum storefronts, then nearest distance.
-    const priority = (isTarget ? 40 : 0) + (inView ? 12 : 0) - dist;
-    offerFigure(offer, priority, dx * dx + dz * dz, i);
+    if (!want) continue;
+    const maxSpawnD = isTarget ? RECEIVER_VIEW_MAX : NPC_VIEW_REACH;
+    if (dist > maxSpawnD) continue;
+    const inLens = figureSpawnInView(post.x, py, post.z, dist);
+    if (dist > NPC_AWAY && !isTarget && !inLens) continue;
+    const facingPlayer = ((walkX - post.x) * post.fx + (walkZ - post.z) * post.fz) >= -1.2;
+    const clearView = inLens && facingPlayer
+      && !npcWallOccluded(walkX, walkZ, post.x + post.fx * 1.15, post.z + post.fz * 1.15);
+    if (dist > NPC_AWAY && !isTarget && !clearView) continue;
+    // Prioritize active delivery targets first, then unoccluded visible storefronts, then nearest distance.
+    const priority = (isTarget ? 48 : 0) + (clearView ? 16 : 0) - dist;
+    offerTopFigure(top, priority, d2, i, isTarget || clearView);
   }
-  if (offer.a >= 0) spawnKeeper(keeperPosts[offer.a], now);
-  if (budget > 1 && offer.b >= 0) spawnKeeper(keeperPosts[offer.b], now);
+  let spawned = 0, offSpawned = 0, visSpawned = 0;
+  for (let k = 0; k < top.n && spawned < burstCap; k++) {
+    if (top.vis[k]) {
+      spawnKeeper(keeperPosts[top.idx[k]], now);
+      spawned++;
+      visSpawned++;
+    } else if (offSpawned < offCap) {
+      spawnKeeper(keeperPosts[top.idx[k]], now);
+      spawned++;
+      offSpawned++;
+    }
+  }
+  if (top.visTotal > visSpawned) syncKeepers.nextAt = now + 0.032;
 }
 function spawnFolk(ud) {
   if (ud.fig) return;
@@ -29351,23 +29449,45 @@ function dropFolk(ud) {
 // picture keeps walking until the frame has let them go.
 function syncCityFolk(now) {
   const onStreet = walkMode && !roofStay && camera.position.y < 14;
-  const doScan = (syncCityFolk.wasOnStreet !== onStreet) || now >= (syncCityFolk.nextAt || 0);
+  if (!syncCityFolk.quat) syncCityFolk.quat = new THREE.Quaternion();
+  const modeChanged = syncCityFolk.wasOnStreet !== onStreet;
+  let camMoved = false;
+  if (onStreet && !modeChanged && now >= (syncCityFolk.fastAt || 0)) {
+    const mdx = walkX - (syncCityFolk.lastX || 0);
+    const mdz = walkZ - (syncCityFolk.lastZ || 0);
+    const turned = Math.abs(syncCityFolk.quat.dot(camera.quaternion));
+    camMoved = (mdx * mdx + mdz * mdz >= 1.44) || turned <= 0.9985;
+  }
+  const doScan = modeChanged || camMoved || now >= (syncCityFolk.nextAt || 0);
   if (doScan) {
     syncCityFolk.wasOnStreet = onStreet;
-    syncCityFolk.nextAt = now + 0.18;
-    stepStreetCrowd(now);
+    syncCityFolk.fastAt = now + 0.032;
+    syncCityFolk.nextAt = now + 0.16;
+    syncCityFolk.lastX = walkX;
+    syncCityFolk.lastZ = walkZ;
+    syncCityFolk.quat.copy(camera.quaternion);
+    if (modeChanged || now >= (syncCityFolk.crowdAt || 0)) {
+      syncCityFolk.crowdAt = now + 0.18;
+      stepStreetCrowd(now);
+    }
     refreshFigureView();
-    const offer = emptyFigureOffer();
-    const budget = pace.tier === 0 ? 1 : 2;
+    const top = resetTopFigures(syncCityFolk.top || (syncCityFolk.top = makeTopFigureBuffer()));
+    const offCap = pace.tier === 0 ? 1 : 2;
+    const burstCap = pace.tier === 0 ? 4 : 6;
     for (let i = 0; i < cityFolk.length; i++) {
       const ud = cityFolk[i];
       const py = (ud.y || 0) + 0.85;
-      const held = onStreet && figureRemember(ud, ud.x, py, ud.z);
+      const dx = (ud.x || 0) - walkX;
+      const dz = (ud.z || 0) - walkZ;
+      const d2 = dx * dx + dz * dz;
+      const dist = Math.sqrt(d2);
+      const holdCap = ud.flow ? FLOW_DROP : NPC_HOLD_REACH;
+      const held = onStreet && dist <= holdCap && figureRemember(ud, ud.x, py, ud.z);
       const want = onStreet && !folkOut(ud);
-      const away = !onStreet ? true : (held ? false : (ud.flow
-        ? flowRecordAway(ud, ud.x, py, ud.z)
-        : (npcAway(ud.x, ud.z) && !figurePlaying(ud.x, py, ud.z))));
       if (ud.fig) {
+        const away = !onStreet ? true : (held ? false : (ud.flow
+          ? flowRecordAway(ud, ud.x, py, ud.z)
+          : (dist > NPC_AWAY)));
         if (!onStreet) {
           ud.dropAt = 0;
           dropFolk(ud);
@@ -29381,20 +29501,36 @@ function syncCityFolk(now) {
           }
         } else {
           ud.dropAt = 0;
-          if (held || figurePlaying(ud.x, py, ud.z)) wakeFigure(ud.fig);
+          if (held || (dist <= holdCap && figurePlaying(ud.x, py, ud.z))) wakeFigure(ud.fig);
           else dozeFigure(ud.fig);
         }
         continue;
       }
-      if (!want || away || nearEntrySpot(ud.x, ud.z, 4.5)) continue;
-      const dx = ud.x - walkX;
-      const dz = ud.z - walkZ;
-      const dist = Math.hypot(dx, dz);
-      const inView = figurePlaying(ud.x, py, ud.z);
-      offerFigure(offer, (inView ? 14 : 0) - dist, dx * dx + dz * dz, i);
+      if (!want || nearEntrySpot(ud.x, ud.z, 4.5)) continue;
+      if (ud.flow) {
+        if (flowRecordAway(ud, ud.x, py, ud.z)) continue;
+      } else if (dist > NPC_VIEW_REACH) {
+        continue;
+      }
+      const inLens = dist <= NPC_VIEW_REACH && figureSpawnInView(ud.x, py, ud.z, dist);
+      if (!ud.flow && dist > NPC_AWAY && !inLens) continue;
+      const clearView = inLens && !npcWallOccluded(walkX, walkZ, ud.x, ud.z);
+      if (!ud.flow && dist > NPC_AWAY && !clearView) continue;
+      offerTopFigure(top, (clearView ? 16 : 0) - dist, d2, i, clearView);
     }
-    if (offer.a >= 0) spawnFolk(cityFolk[offer.a]);
-    if (budget > 1 && offer.b >= 0) spawnFolk(cityFolk[offer.b]);
+    let spawned = 0, offSpawned = 0, visSpawned = 0;
+    for (let k = 0; k < top.n && spawned < burstCap; k++) {
+      if (top.vis[k]) {
+        spawnFolk(cityFolk[top.idx[k]]);
+        spawned++;
+        visSpawned++;
+      } else if (offSpawned < offCap) {
+        spawnFolk(cityFolk[top.idx[k]]);
+        spawned++;
+        offSpawned++;
+      }
+    }
+    if (top.visTotal > visSpawned) syncCityFolk.nextAt = now + 0.032;
   }
   if (!onStreet) return;
   for (let i = 0; i < cityFolk.length; i++) {
@@ -30337,29 +30473,33 @@ function stepGangFight(now, dt) {
   }
   if (gangFight.length && (!walkMode || !hourOpen)) gang.leaving = true;
   refreshFigureView();
-  const offer = emptyFigureOffer();
-  const budget = pace.tier === 0 ? 1 : 2;
-  const want = walkMode && hourOpen && !gang.leaving;
+  const top = resetTopFigures(stepGangFight.top || (stepGangFight.top = makeTopFigureBuffer()));
+  const offCap = pace.tier === 0 ? 1 : 2;
+  const burstCap = 4;
+  const want = walkMode && !roofStay && hourOpen && !gang.leaving;
   let bout = false;
   for (let i = gangFight.length - 1; i >= 0; i--) {
     const rec = gangFight[i];
     const py = (rec.y || GROUND_Y) + 0.9;
-    const gap = figureViewGap(rec.x, py, rec.z, 0.95);
+    const fdx = rec.x - walkX, fdz = rec.z - walkZ;
+    const d2 = fdx * fdx + fdz * fdz;
+    const dist = Math.sqrt(d2);
+    const gap = dist <= NPC_HOLD_REACH ? figureViewGap(rec.x, py, rec.z, 0.95) : -1;
     const seen = gap >= 0;
-    const held = figureRemember(rec, rec.x, py, rec.z);
-    const away = npcAway(rec.x, rec.z) && !held;
+    const held = dist <= NPC_HOLD_REACH && figureRemember(rec, rec.x, py, rec.z);
+    const away = dist > NPC_AWAY && !held;
     if (rec.fig) {
       if ((gang.leaving || !hourOpen) && !rec.flee) startGangFlee(rec);
       if (rec.flee) {
         advanceWalker(rec, now, rec.fig);
-        if (rec.depart && !figureRemember(rec, rec.x, py, rec.z)) dropGangOne(rec);
+        if (rec.depart && !(dist <= NPC_HOLD_REACH && figureRemember(rec, rec.x, py, rec.z))) dropGangOne(rec);
         continue;
       }
       if (away || (!want && !seen && !held)) {
         dropGangOne(rec);
         continue;
       }
-      if (figurePlaying(rec.x, py, rec.z)) {
+      if (dist <= NPC_HOLD_REACH && figurePlaying(rec.x, py, rec.z)) {
         wakeFigure(rec.fig);
         rec.wait = 2.2;
         rec.act = "guard";
@@ -30371,11 +30511,11 @@ function stepGangFight(now, dt) {
         const pause = Math.sin(gang.t * 2.4 + seed) > 0.6 ? 0.1 : 1;
         let pressX = 0, pressZ = 0;
         if (rec.foe && rec.foe.x != null) {
-          const fdx = rec.foe.x - rec.x, fdz = rec.foe.z - rec.z;
-          const fdist = Math.hypot(fdx, fdz) || 1;
+          const fdx2 = rec.foe.x - rec.x, fdz2 = rec.foe.z - rec.z;
+          const fdist = Math.hypot(fdx2, fdz2) || 1;
           if (fdist > 0.9) {
-            pressX = (fdx / fdist) * 0.06 * burst;
-            pressZ = (fdz / fdist) * 0.06 * burst;
+            pressX = (fdx2 / fdist) * 0.06 * burst;
+            pressZ = (fdz2 / fdist) * 0.06 * burst;
           }
         }
         const driftX = Math.sin(gang.t * 1.9 + seed) * 0.05 * burst * pause * (rec.slip || 1);
@@ -30407,14 +30547,25 @@ function stepGangFight(now, dt) {
       } else dozeFigure(rec.fig);
       continue;
     }
-    if (!want || away) continue;
-    const dx = rec.x - walkX;
-    const dz = rec.z - walkZ;
-    offerFigure(offer, -Math.hypot(dx, dz), dx * dx + dz * dz, i);
+    if (!want || dist > NPC_VIEW_REACH) continue;
+    const inLens = figureSpawnInView(rec.x, py, rec.z, dist);
+    if (dist > NPC_AWAY && !inLens) continue;
+    const clearView = inLens && !npcWallOccluded(walkX, walkZ, rec.x, rec.z);
+    if (dist > NPC_AWAY && !clearView) continue;
+    offerTopFigure(top, (clearView ? 16 : 0) - dist, d2, i, clearView);
   }
   if (want) {
-    if (offer.a >= 0) attachGang(gangFight[offer.a]);
-    if (budget > 1 && offer.b >= 0) attachGang(gangFight[offer.b]);
+    let spawned = 0, offSpawned = 0;
+    for (let k = 0; k < top.n && spawned < burstCap; k++) {
+      if (top.vis[k]) {
+        attachGang(gangFight[top.idx[k]]);
+        spawned++;
+      } else if (offSpawned < offCap) {
+        attachGang(gangFight[top.idx[k]]);
+        spawned++;
+        offSpawned++;
+      }
+    }
   }
   // Separation. Push overlapping fighters apart so they do not clip.
   const minGap = 0.72;
@@ -30765,29 +30916,47 @@ function dropSleepMeshes() {
   for (let i = 0; i < alleySleep.length; i++) dropSleep(alleySleep[i]);
 }
 function stepAlleySleep(now) {
-  const want = walkMode && sleepNight();
+  const onStreet = walkMode && !roofStay && camera.position.y < 14;
+  const want = onStreet && sleepNight();
   if (!alleySleep) {
     if (!want) return;
     alleySleep = gatherSleepSpots();
   }
   refreshFigureView();
-  const offer = emptyFigureOffer();
-  const budget = pace.tier === 0 ? 1 : 2;
+  const top = resetTopFigures(stepAlleySleep.top || (stepAlleySleep.top = makeTopFigureBuffer()));
+  const offCap = pace.tier === 0 ? 1 : 2;
+  const burstCap = pace.tier === 0 ? 3 : 5;
+  const py = GROUND_Y + 0.45;
   for (let i = 0; i < alleySleep.length; i++) {
     const rec = alleySleep[i];
-    const wantBody = want && !npcAway(rec.x, rec.z);
+    const dx = rec.x - walkX;
+    const dz = rec.z - walkZ;
+    const d2 = dx * dx + dz * dz;
+    const dist = Math.sqrt(d2);
+    const held = onStreet && dist <= NPC_HOLD_REACH && figureRemember(rec, rec.x, py, rec.z);
     if (rec.fig) {
-      if (!wantBody) dropSleep(rec);
+      if (!onStreet || ((!want || dist > NPC_AWAY + 1.5) && !held)) dropSleep(rec);
       else poseSleep(rec.fig, rec, now);
       continue;
     }
-    if (!wantBody) continue;
-    const dx = rec.x - walkX;
-    const dz = rec.z - walkZ;
-    offerFigure(offer, -Math.hypot(dx, dz), dx * dx + dz * dz, i);
+    if (!want || dist > NPC_VIEW_REACH) continue;
+    const inLens = figureSpawnInView(rec.x, py, rec.z, dist);
+    if (dist > NPC_AWAY && !inLens) continue;
+    const clearView = inLens && !npcWallOccluded(walkX, walkZ, rec.x, rec.z);
+    if (dist > NPC_AWAY && !clearView) continue;
+    offerTopFigure(top, (clearView ? 16 : 0) - dist, d2, i, clearView);
   }
-  if (offer.a >= 0) attachSleep(alleySleep[offer.a]);
-  if (budget > 1 && offer.b >= 0) attachSleep(alleySleep[offer.b]);
+  let spawned = 0, offSpawned = 0;
+  for (let k = 0; k < top.n && spawned < burstCap; k++) {
+    if (top.vis[k]) {
+      attachSleep(alleySleep[top.idx[k]]);
+      spawned++;
+    } else if (offSpawned < offCap) {
+      attachSleep(alleySleep[top.idx[k]]);
+      spawned++;
+      offSpawned++;
+    }
+  }
 }
 // Ah Fai and Siu Keung ride the two roadsters in traffic (seatCycleRiders) with
 // ground-feather fade, rain slowdown, and road headlamp/taillight pools.
@@ -34329,13 +34498,23 @@ function tryRoofCross(nx, nz, ux, uz) {
     const dist = Math.hypot(lx - walkX, lz - walkZ);
     const dur = Math.max(0.45, Math.min(1.25, dist / 2.6));
     const targetYaw = Math.atan2(-lk.dirX, -lk.dirZ);
+    const preSpawn = prevCluster < 0 || prevCluster !== next.cluster || (roofKidsOut() && !roofVisit.length);
+    if (preSpawn) {
+      spawnRoofVisit({
+        deck: next, door: exitDoor, y: next.y, blocks: next.blocks,
+        x0: next.x + ROOF_EDGE, z0: next.z + ROOF_EDGE,
+        x1: next.x + next.w - ROOF_EDGE, z1: next.z + next.d - ROOF_EDGE,
+        landX: lx, landZ: lz
+      });
+    }
     roofBridgeWalk = {
       fromX: walkX, fromZ: walkZ, fromY: roofStay.y,
       toX: lx, toZ: lz, toY: next.y,
       bridgeY: bridgeTop,
       targetYaw: targetYaw,
       nextDeck: next, exitDoor: exitDoor,
-      prevCluster: prevCluster, prevKidsOut: prevKidsOut,
+      prevCluster: prevCluster, prevKidsOut: roofStay.kidsOut,
+      preSpawned: preSpawn,
       u: 0, dur: dur
     };
     const need = Math.max(next.y, bridgeTop) + 4.5;
@@ -36585,7 +36764,7 @@ function runPerson(job) {
   const targetDeck = job.roof ? roofJobDeck(job) : null;
   const onDeck = !!(job.roof && roofStay && roofSameCluster(roofStay.deck, targetDeck));
   const foot = job.roof ? job.y : groundFootAt(job.x, job.z);
-  const viewed = here <= RECEIVER_VIEW_MAX && figurePlaying(job.x, foot + 0.85, job.z);
+  const viewed = here <= RECEIVER_VIEW_MAX && figureSpawnInView(job.x, foot + 0.85, job.z, here);
   if (!walkMode || (here > NPC_AWAY && !onDeck && !viewed)) return;
   const wear = wearCopy(studioPick(STUDIO_STREET, job.id), { gait: "walk", role: null, prop: null });
   if (job.sit && (wear.hair === "bob" || wear.hair === "bun")) wear.skirt = false;
@@ -36966,12 +37145,12 @@ function runPosePeople(now, dt) {
     }
     runPerson(job);
     if (!job.fig) continue;
-    job.fig.visible = here <= NPC_AWAY || onDeck || (here <= RECEIVER_VIEW_MAX && figurePlaying(job.x, (job.roof ? job.y : GROUND_Y) + 0.85, job.z));
+    const foot = job.roof ? job.y : groundFootAt(job.x, job.z);
+    job.fig.visible = here <= NPC_AWAY || onDeck || (here <= RECEIVER_VIEW_MAX && figureRemember(job, job.x, foot + 0.85, job.z));
     if (!job.fig.visible) continue;
     const ud = job.fig.userData;
     if (job.pointUntil && now < job.pointUntil) ud.act = "point";
     else ud.act = "gaze";
-    const foot = job.roof ? job.y : groundFootAt(job.x, job.z);
     const wantWave = figurePlaying(job.x, foot + 0.85, job.z);
     job.waveMix = (job.waveMix || 0) + ((wantWave ? 1 : 0) - (job.waveMix || 0)) * Math.min(1, (dt || 0.016) * 5);
     if (job.fig.studio) job.fig.studio.wave = job.waveMix || 0;
@@ -38976,12 +39155,14 @@ function stepWalk(dt) {
         deck: next, door: bw.exitDoor, y: next.y, blocks: next.blocks,
         x0: next.x + ROOF_EDGE, z0: next.z + ROOF_EDGE,
         x1: next.x + next.w - ROOF_EDGE, z1: next.z + next.d - ROOF_EDGE,
-        kidsOut: bw.prevKidsOut
+        kidsOut: roofStay ? roofStay.kidsOut : bw.prevKidsOut
       };
       walkX = bw.toX;
       walkZ = bw.toZ;
       roofBridgeWalk = null;
-      if (bw.prevCluster < 0 || bw.prevCluster !== next.cluster || (roofKidsOut() && !roofVisit.length)) spawnRoofVisit();
+      if (!bw.preSpawned && (bw.prevCluster < 0 || bw.prevCluster !== next.cluster || (roofKidsOut() && !roofVisit.length))) {
+        spawnRoofVisit({ hiddenOnly: true });
+      }
     }
     runNoteMove(travel, dt);
     placeWalkEye(dt);
@@ -42303,15 +42484,29 @@ function clearRoofVisit() {
   }
   roofVisit.length = 0;
 }
-function spawnRoofVisit() {
-  clearRoofVisit();
-  if (!roofStay) return;
-  roofStay.kidsOut = roofKidsOut();
-  if (!roofStay.kidsOut) return;
+function spawnRoofVisit(opt) {
+  const target = (opt && opt.deck) ? opt : roofStay;
+  if (!target) {
+    clearRoofVisit();
+    return;
+  }
+  const out = roofKidsOut();
+  if (!out) {
+    if (roofStay) roofStay.kidsOut = false;
+    clearRoofVisit();
+    return;
+  }
+  const hiddenOnly = !!(opt && opt.hiddenOnly);
+  if (hiddenOnly) refreshFigureView();
+  else {
+    clearRoofVisit();
+    if (roofStay) roofStay.kidsOut = true;
+  }
   const n = 2 + ((Math.random() * 3) | 0);
-  const x0 = roofStay.x0, x1 = roofStay.x1, z0 = roofStay.z0, z1 = roofStay.z1;
+  const x0 = target.x0, x1 = target.x1, z0 = target.z0, z1 = target.z1;
   if (!(x1 - x0 > 1.2) || !(z1 - z0 > 1.2)) return;
-  const blocks = roofStay.blocks || [];
+  const deckY = target.y;
+  const blocks = target.blocks || [];
   const boxes = [];
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i];
@@ -42323,23 +42518,39 @@ function spawnRoofVisit() {
     boxes.push({ x0: xA, x1: xB, z0: zA, z1: zB });
   }
   const group = {
-    deck: roofStay.deck,
+    deck: target.deck,
     minX: x0, maxX: x1, minZ: z0, maxZ: z1,
     boxes: boxes, kids: [], mode: "play", until: 0, it: 0, tagAt: 0,
-    rand: mulberry32((x0 * 13 + z0 * 17 + roofStay.y) | 0)
+    rand: mulberry32((x0 * 13 + z0 * 17 + deckY) | 0)
   };
-  const door = roofStay.door;
+  const door = target.door;
+  const hasLand = opt && opt.landX != null && opt.landZ != null;
+  let clearedHidden = false;
   for (let i = 0; i < n; i++) {
-    let spot = roofPick(group);
-    if (!spot) break;
-    for (let t = 0; t < 6 && door && Math.hypot(spot.x - door.upX, spot.z - door.upZ) < 1.3; t++) {
-      const nextSpot = roofPick(group);
-      if (nextSpot) spot = nextSpot;
+    let spot = null;
+    const tries = hiddenOnly ? 16 : 8;
+    for (let t = 0; t < tries; t++) {
+      const cand = roofPick(group);
+      if (!cand) break;
+      if (door && Math.hypot(cand.x - door.upX, cand.z - door.upZ) < 1.3 && (hiddenOnly || t < tries - 1)) continue;
+      if (hasLand && Math.hypot(cand.x - opt.landX, cand.z - opt.landZ) < 1.5 && t < tries - 1) continue;
+      if (hiddenOnly && figureViewGap(cand.x, deckY + 0.75, cand.z, 1.35) >= -0.25) continue;
+      spot = cand;
+      break;
+    }
+    if (!spot) {
+      if (hiddenOnly) continue;
+      spot = roofPick(group);
+      if (!spot) break;
+    }
+    if (hiddenOnly && !clearedHidden) {
+      clearRoofVisit();
+      clearedHidden = true;
     }
     const key = STUDIO_KIDS[(Math.random() * STUDIO_KIDS.length) | 0];
     const spec = wearCopy(STUDIO[key], { gait: "walk" });
     const fig = makeCitizen(spec);
-    const home = { x: spot.x, z: spot.z, y: roofStay.y, group: group, goalX: spot.x, goalZ: spot.z, pauseUntil: 0 };
+    const home = { x: spot.x, z: spot.z, y: deckY, group: group, goalX: spot.x, goalZ: spot.z, pauseUntil: 0 };
     roofClamp(group, home);
     fig.userData.roof = home;
     fig.userData.offset = i * 0.85;
@@ -42352,6 +42563,7 @@ function spawnRoofVisit() {
     roofVisit.push(fig);
     group.kids.push(fig);
   }
+  if (hiddenOnly && clearedHidden && roofStay) roofStay.kidsOut = true;
 }
 function stepRoofVisit(now) {
   if (!roofVisit.length || !roofStay) return;
@@ -42447,10 +42659,23 @@ function stepRoofKids(now) {
   }
   const out = roofKidsOut();
   if (roofStay.kidsOut !== out) {
-    if (out) spawnRoofVisit();
-    else {
-      roofStay.kidsOut = false;
-      if (roofVisit.length) clearRoofVisit();
+    if (out) {
+      spawnRoofVisit({ hiddenOnly: true });
+    } else {
+      refreshFigureView();
+      let seen = false;
+      for (let i = 0; i < roofVisit.length; i++) {
+        const fig = roofVisit[i];
+        const home = fig && fig.userData && fig.userData.roof;
+        if (home && figureRemember(fig.userData, home.x, home.y + 0.75, home.z)) {
+          seen = true;
+          break;
+        }
+      }
+      if (!seen) {
+        roofStay.kidsOut = false;
+        if (roofVisit.length) clearRoofVisit();
+      }
     }
   }
   if (roofVisit.length) stepRoofVisit(now);
