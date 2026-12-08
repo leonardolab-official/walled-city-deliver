@@ -15125,7 +15125,10 @@ function elderCentre() {
   massCount += 1;
 }
 elderCentre();
-function refuseNet(cx, cz, w, d, y, filth, sag) {
+function refuseNetMat(filth) {
+  const cache = refuseNetMat.cache || (refuseNetMat.cache = [null, null]);
+  const slot = filth ? 1 : 0;
+  if (cache[slot]) return cache[slot];
   const c = document.createElement("canvas");
   c.width = 128;
   c.height = 128;
@@ -15162,6 +15165,11 @@ function refuseNet(cx, cz, w, d, y, filth, sag) {
     roughness: 0.9, metalness: 0.08, color: filth ? 0x6a655c : 0x3c3a36,
     opacity: filth ? 0.95 : 1, depthWrite: cutout, clippingPlanes: clips
   });
+  cache[slot] = mat;
+  return mat;
+}
+function refuseNet(cx, cz, w, d, y, filth, sag) {
+  const mat = refuseNetMat(!!filth);
   const drop = sag == null ? 0.45 : sag;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d, 8, 5), mat);
   const pos = mesh.geometry.attributes.position;
@@ -20574,96 +20582,153 @@ const laundryWire = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness:
 const drips = [];
 // Eave water, sized like the hanging drips at rainy-711: a bead about
 // 2cm by 8mm, and a falling streak that stays under a centimetre wide.
-// The quad is rebuilt in the shader so it faces the camera after the shear.
+// Batched into one instanced draw call with GPU kinematics and frustum culling.
 const dripOpacity = { value: 0 };
+const dripTime = { value: 0 };
 const dripColor = { value: new THREE.Color(0x7d909c) };
-const dripGeo = new THREE.PlaneBufferGeometry(1, 1);
-function dripMaterial() {
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      uBead: { value: 0 },
-      uFade: { value: 1 },
-      uW: { value: 0.008 },
-      uH: { value: 0.02 },
-      uOpacity: dripOpacity,
-      uColor: dripColor,
-      uNight: rainUniforms.uNight,
-      uLampPos: rainUniforms.uLampPos,
-      uLampCol: rainUniforms.uLampCol
-    },
-    transparent: true,
-    depthWrite: false,
-    depthTest: true,
-    side: THREE.DoubleSide,
-    toneMapped: false,
-    fog: false,
-    vertexShader: [
-      "varying vec2 vC;",
-      "varying vec3 vLit;",
-      "uniform float uW, uH;",
-      LAMP_LIT,
-      "void main() {",
-      "  vec3 center = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;",
-      "  vec3 toC = cameraPosition - center;",
-      "  vec3 rt = cross(vec3(0.0, 1.0, 0.0), toC);",
-      "  float rtL = length(rt);",
-      "  rt = rtL < 0.001 ? vec3(1.0, 0.0, 0.0) : rt / rtL;",
-      "  vec3 q = center + rt * position.x * uW + vec3(0.0, position.y * uH, 0.0);",
-      "  vC = position.xy;",
-      "  vLit = vec3(1.0);",
-      "  if (uNight > 0.001) vLit = mix(vec3(1.0), lampLit(center), uNight);",
-      "  gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0);",
-      "}"
-    ].join("\n"),
-    fragmentShader: [
-      "varying vec2 vC;",
-      "varying vec3 vLit;",
-      "uniform float uBead, uFade, uOpacity;",
-      "uniform vec3 uColor;",
-      "void main() {",
-      "  vec2 p = vC * 2.0;",
-      "  float x = 1.0 - abs(p.x);",
-      "  float down = clamp(0.5 - vC.y, 0.0, 1.0);",
-      "  float streak = x * x * (0.22 + 0.78 * down);",
-      "  float head = smoothstep(0.42, 0.0, vC.y + 0.5) * x;",
-      "  streak = max(streak, head * 0.85);",
-      "  float py = p.y + 0.1;",
-      "  float pinch = mix(1.0, 0.62, smoothstep(-0.1, 0.85, py));",
-      "  float body = length(vec2(p.x / pinch, py * 0.82));",
-      "  float bead = smoothstep(1.02, 0.22, body);",
-      "  float a = mix(streak * 0.45, bead * 0.72, uBead) * uFade * uOpacity;",
-      "  if (a < 0.015) discard;",
-      "  vec3 col = uColor * vLit;",
-      "  float spec = smoothstep(0.16, 0.0, length(p - vec2(-0.16, 0.24)));",
-      "  col = mix(col, vec3(0.92, 0.96, 1.0), spec * mix(0.55, 0.95, uBead));",
-      "  gl_FragColor = vec4(col, min(a, 0.3));",
-      "  #include <encodings_fragment>",
-      "}"
-    ].join("\n")
-  });
-}
-// Seat each eave drip cluster against an actual adjacent building facade/canopy lip instead of mid-alley air.
-[[138.75, 50], [138.75, 66], [104.25, 101], [57.75, 86], [180.75, 74]].forEach(([x, z]) => {
-  const wallSeat = mountFitting(x, 6.9, z);
-  const bx = wallSeat ? (wallSeat.x + (wallSeat.x - wallSeat.bx) * 4.5) : x;
-  const bz = wallSeat ? (wallSeat.z + (wallSeat.z - wallSeat.bz) * 4.5) : z;
-  const by = wallSeat ? wallSeat.y : 6.9;
-  const alongZ = wallSeat ? wallSeat.alongZ : false;
-  for (let i = 0; i < 5; i++) {
-    const off = (i - 2) * 0.18;
-    const dx = alongZ ? bx : bx + off;
-    const dz = alongZ ? bz + off : bz;
-    const d = new THREE.Mesh(dripGeo, dripMaterial());
-    d.position.set(dx, by, dz);
-    d.userData = { x: dx, z: dz, t: i * 0.46, eave: by, live: 1 };
-    d.renderOrder = 4;
-    d.frustumCulled = false;
-    pinSquare(d);
-    d.visible = false;
-    vfx.add(d);
-    drips.push(d);
+const dripBaseGeo = new THREE.PlaneBufferGeometry(1, 1);
+const dripInstGeo = new THREE.InstancedBufferGeometry();
+dripInstGeo.index = dripBaseGeo.index;
+dripInstGeo.setAttribute("position", dripBaseGeo.attributes.position);
+(function buildDripField() {
+  const clusters = [[138.75, 50], [138.75, 66], [104.25, 101], [57.75, 86], [180.75, 74]];
+  const arr = new Float32Array(clusters.length * 5 * 4);
+  let n = 0;
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  // Seat each eave drip cluster against an actual adjacent building facade/canopy lip instead of mid-alley air.
+  for (let c = 0; c < clusters.length; c++) {
+    const x = clusters[c][0], z = clusters[c][1];
+    const wallSeat = mountFitting(x, 6.9, z);
+    const bx = wallSeat ? (wallSeat.x + (wallSeat.x - wallSeat.bx) * 4.5) : x;
+    const bz = wallSeat ? (wallSeat.z + (wallSeat.z - wallSeat.bz) * 4.5) : z;
+    const by = wallSeat ? wallSeat.y : 6.9;
+    const alongZ = wallSeat ? wallSeat.alongZ : false;
+    for (let i = 0; i < 5; i++) {
+      const off = (i - 2) * 0.18;
+      const dx = alongZ ? bx : bx + off;
+      const dz = alongZ ? bz + off : bz;
+      const az = anchorNear(dx, dz);
+      const sqZ = az == null ? dz : az;
+      const lx = dx + SHEAR_K * (sqZ - dz);
+      const o = n * 4;
+      arr[o] = lx;
+      arr[o + 1] = by;
+      arr[o + 2] = dz;
+      arr[o + 3] = i * 0.46;
+      n++;
+      if (lx < minX) minX = lx;
+      if (lx > maxX) maxX = lx;
+      if (by - 0.8 < minY) minY = by - 0.8;
+      if (by > maxY) maxY = by;
+      if (dz < minZ) minZ = dz;
+      if (dz > maxZ) maxZ = dz;
+    }
   }
-});
+  dripInstGeo.setAttribute("aDrip", new THREE.InstancedBufferAttribute(arr, 4));
+  dripInstGeo.instanceCount = n;
+  const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5, cz = (minZ + maxZ) * 0.5;
+  let maxR2 = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = arr[i * 4] - cx, dy = arr[i * 4 + 1] - cy, dz = arr[i * 4 + 2] - cz;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 > maxR2) maxR2 = d2;
+  }
+  dripInstGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), Math.sqrt(maxR2) + 1.5);
+})();
+const dripMesh = new THREE.Mesh(dripInstGeo, new THREE.ShaderMaterial({
+  uniforms: {
+    uDripTime: dripTime,
+    uOpacity: dripOpacity,
+    uColor: dripColor,
+    uNight: rainUniforms.uNight,
+    uLampPos: rainUniforms.uLampPos,
+    uLampCol: rainUniforms.uLampCol
+  },
+  transparent: true,
+  depthWrite: false,
+  depthTest: true,
+  side: THREE.DoubleSide,
+  toneMapped: false,
+  fog: false,
+  vertexShader: [
+    "attribute vec4 aDrip;",
+    "varying vec2 vC;",
+    "varying vec3 vLit;",
+    "varying float vBead;",
+    "varying float vFade;",
+    "uniform float uDripTime;",
+    LAMP_LIT,
+    "void main() {",
+    "  float u = mod(uDripTime + aDrip.w, 2.05) / 2.05;",
+    "  float w, h, fade, bead;",
+    "  vec3 localP;",
+    "  if (u < 0.56) {",
+    "    float f = u / 0.56;",
+    "    float accel = f * f;",
+    "    float drop = accel * 0.62;",
+    "    h = 0.02 + accel * 0.07;",
+    "    w = 0.0048;",
+    "    fade = f > 0.88 ? (1.0 - (f - 0.88) / 0.12) : 1.0;",
+    "    bead = 0.0;",
+    "    localP = vec3(aDrip.x + accel * 0.012, aDrip.y - drop - h * 0.5, aDrip.z);",
+    "  } else {",
+    "    float k = (u - 0.56) / 0.44;",
+    "    float swell = 0.78 + 0.22 * sin(k * 1.5707963);",
+    "    h = 0.024 * swell;",
+    "    w = 0.008 * swell;",
+    "    fade = 1.0;",
+    "    bead = 1.0;",
+    "    localP = vec3(aDrip.x, aDrip.y - h * 0.5, aDrip.z);",
+    "  }",
+    "  vec3 center = (modelMatrix * vec4(localP, 1.0)).xyz;",
+    "  vec3 toC = cameraPosition - center;",
+    "  vec3 rt = cross(vec3(0.0, 1.0, 0.0), toC);",
+    "  float rtL = length(rt);",
+    "  rt = rtL < 0.001 ? vec3(1.0, 0.0, 0.0) : rt / rtL;",
+    "  vec3 q = center + rt * position.x * w + vec3(0.0, position.y * h, 0.0);",
+    "  vC = position.xy;",
+    "  vBead = bead;",
+    "  vFade = fade;",
+    "  vLit = vec3(1.0);",
+    "  if (uNight > 0.001) vLit = mix(vec3(1.0), lampLit(center), uNight);",
+    "  gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0);",
+    "}"
+  ].join("\n"),
+  fragmentShader: [
+    "varying vec2 vC;",
+    "varying vec3 vLit;",
+    "varying float vBead;",
+    "varying float vFade;",
+    "uniform float uOpacity;",
+    "uniform vec3 uColor;",
+    "void main() {",
+    "  vec2 p = vC * 2.0;",
+    "  float x = 1.0 - abs(p.x);",
+    "  float down = clamp(0.5 - vC.y, 0.0, 1.0);",
+    "  float streak = x * x * (0.22 + 0.78 * down);",
+    "  float head = smoothstep(0.42, 0.0, vC.y + 0.5) * x;",
+    "  streak = max(streak, head * 0.85);",
+    "  float py = p.y + 0.1;",
+    "  float pinch = mix(1.0, 0.62, smoothstep(-0.1, 0.85, py));",
+    "  float body = length(vec2(p.x / pinch, py * 0.82));",
+    "  float bead = smoothstep(1.02, 0.22, body);",
+    "  float a = mix(streak * 0.45, bead * 0.72, vBead) * vFade * uOpacity;",
+    "  if (a < 0.015) discard;",
+    "  vec3 col = uColor * vLit;",
+    "  float spec = smoothstep(0.16, 0.0, length(p - vec2(-0.16, 0.24)));",
+    "  col = mix(col, vec3(0.92, 0.96, 1.0), spec * mix(0.55, 0.95, vBead));",
+    "  gl_FragColor = vec4(col, min(a, 0.3));",
+    "  #include <encodings_fragment>",
+    "}"
+  ].join("\n")
+}));
+dripMesh.userData = { keepShear: true, live: 1 };
+dripMesh.renderOrder = 4;
+dripMesh.frustumCulled = true;
+dripMesh.visible = false;
+vfx.add(dripMesh);
+drips.push(dripMesh);
 fittingWalls.length = 0;
 const winHosts = [];
 const winSeen = new Set();
@@ -39689,8 +39754,6 @@ clipPavement();
 function squareMovers() {
   if (Math.abs(SHEAR_K) < 1e-6) return;
   for (let i = 0; i < laundry.length; i++) applySquare(laundry[i], false);
-  if (wxNow.rain < 0.04) return;
-  for (let i = 0; i < drips.length; i++) applySquare(drips[i], false);
 }
 // Tenement shells share a facade texture. Bake each block's tint and UV
 // shift into one mesh per quadrant so the walls are a handful of draws.
@@ -42364,7 +42427,8 @@ function renderRoofReflection() {
   renderRoofReflection.n = (renderRoofReflection.n || 0) + 1;
   const roofSkip = (drs.scale <= 0.50 || drs.avg > 0.028) ? 2 : ((drs.scale <= 0.625 || drs.avg > 0.020) ? 1 : 0);
   const restN = pace.reflRest + 2 + roofSkip * 2;
-  const moveN = (walkMode && roofStay) ? 1 : ((walkMode ? pace.roofMove : Math.max(2, pace.roofMove)) + roofSkip);
+  const baseRoofMove = (walkMode && roofStay) ? Math.min(2, pace.roofMove) : (walkMode ? pace.roofMove : Math.max(2, pace.roofMove));
+  const moveN = baseRoofMove + roofSkip;
   const samePlane = Math.abs(renderRoofReflection.plane - planeY) < 0.2;
   if (uRoofReflOn.value > 0.001 && samePlane && ((resting && (renderRoofReflection.n % restN) !== 0) || (!resting && moveN > 1 && (renderRoofReflection.n % moveN) !== 0))) {
     uRoofReflOn.value = roofOn;
@@ -42389,8 +42453,8 @@ function renderRoofReflection() {
   uRoofMatrix.value.copy(renderRoofReflection.tex);
   wetReflBuf.set(renderer.domElement.width || 1, renderer.domElement.height || 1);
   const nearRoof = above < 80;
-  const scale = nearRoof ? 0.72 : Math.max(pace.roofScale, 0.34);
-  const roofMax = nearRoof ? Math.max(pace.roofMax, 560) : Math.max(pace.roofMax, 360);
+  const scale = nearRoof ? (pace.tier === 0 ? 0.36 : pace.tier === 1 ? 0.52 : 0.72) : pace.roofScale;
+  const roofMax = nearRoof ? (pace.tier === 0 ? 300 : pace.tier === 1 ? 420 : 560) : pace.roofMax;
   const tw = Math.max(180, Math.min(roofMax, wetReflBuf.x * scale | 0));
   const th = Math.max(110, Math.min((roofMax * 0.62) | 0, wetReflBuf.y * scale | 0));
   if (roofReflect.width !== tw || roofReflect.height !== th) roofReflect.setSize(tw, th);
@@ -42669,7 +42733,8 @@ const BODY_LIGHT_N = 10;
 const bodyLight = {
   pos: Array.from({ length: BODY_LIGHT_N }, function () { return new THREE.Vector3(0, -40, 0); }),
   col: Array.from({ length: BODY_LIGHT_N }, function () { return new THREE.Color(0, 0, 0); }),
-  reach: new Float32Array(BODY_LIGHT_N)
+  reach: new Float32Array(BODY_LIGHT_N),
+  activeU: { value: 0 }
 };
 bodyLight.posU = { value: bodyLight.pos };
 bodyLight.colU = { value: bodyLight.col };
@@ -42678,6 +42743,7 @@ const BODY_LIGHT_DECL = [
   "uniform vec3 uBodyPos[" + BODY_LIGHT_N + "];",
   "uniform vec3 uBodyCol[" + BODY_LIGHT_N + "];",
   "uniform float uBodyReach[" + BODY_LIGHT_N + "];",
+  "uniform float uBodyActive;",
   "varying vec3 vBodyWorld;",
   "varying vec3 vBodyN;"
 ].join("\n");
@@ -42693,26 +42759,37 @@ const BODY_LIGHT_VERT = [
   "vBodyN = bodyWn;"
 ].join("\n");
 function bodyLightChunk(wrapK, wrapB, fill) {
-  const lines = [
-    "float bodyLow = mix(0.28, 1.0, 1.0 - smoothstep(14.0, 28.0, vBodyWorld.y));",
-    "vec3 bodyNn = normalize(vBodyN);"
-  ];
   const wk = wrapK.toFixed(2);
   const wb = wrapB.toFixed(2);
   const fl = fill.toFixed(2);
+  const lines = [
+    "if (uBodyActive > 0.5) {",
+    "  float bodyScale = mix(0.28, 1.0, 1.0 - smoothstep(14.0, 28.0, vBodyWorld.y)) * RECIPROCAL_PI;",
+    "  vec3 bodyNn = normalize(vBodyN);",
+    "  vec3 bodyAcc = vec3(0.0);",
+    "  for (int bOnce = 0; bOnce < 1; bOnce++) {"
+  ];
   for (let i = 0; i < BODY_LIGHT_N; i++) {
     lines.push(
-      "{ float reach = uBodyReach[" + i + "];",
-      "if (reach > 0.001) {",
-      "vec3 lp = uBodyPos[" + i + "]; vec3 lc = uBodyCol[" + i + "];",
-      "vec3 toL = lp - vBodyWorld; float dist = length(toL);",
-      "float ndl = dot(bodyNn, toL / max(dist, 1e-4));",
-      "float wrap = clamp(ndl * " + wk + " + " + wb + ", 0.0, 1.0);",
-      "float atten = pow(clamp(1.0 - dist / max(reach, 0.001), 0.0, 1.0), 1.45);",
-      "reflectedLight.directDiffuse += lc * (wrap + " + fl + ") * atten * bodyLow * RECIPROCAL_PI * material.diffuseColor; }",
-      "}"
+      "    { float reach = uBodyReach[" + i + "];",
+      "      if (reach <= 0.001) break;",
+      "      vec3 toL = uBodyPos[" + i + "] - vBodyWorld;",
+      "      float d2 = dot(toL, toL);",
+      "      if (d2 < reach * reach) {",
+      "        float invD = inversesqrt(max(d2, 1e-8));",
+      "        float t = 1.0 - (d2 * invD) / reach;",
+      "        float atten = t * (0.91 * sqrt(t) + 0.09);",
+      "        float wrap = clamp(dot(bodyNn, toL * invD) * " + wk + " + " + wb + ", 0.0, 1.0);",
+      "        bodyAcc += uBodyCol[" + i + "] * ((wrap + " + fl + ") * atten);",
+      "      }",
+      "    }"
     );
   }
+  lines.push(
+    "  }",
+    "  reflectedLight.directDiffuse += bodyAcc * bodyScale * material.diffuseColor;",
+    "}"
+  );
   return lines.join("\n");
 }
 // Buildings keep a soft wrap. Vehicles use a tighter one so a side facing
@@ -42720,11 +42797,12 @@ function bodyLightChunk(wrapK, wrapB, fill) {
 const BODY_LIGHT_SOFT = bodyLightChunk(0.4, 0.6, 0);
 const BODY_LIGHT_FORM = bodyLightChunk(0.88, 0.14, 0.1);
 const BODY_LIGHT_FIGURE = bodyLightChunk(0.72, 0.26, 0.08);
-const QUIET_LIGHTS = "GeometricContext geometry;\n\ngeometry.position = - vViewPosition;\ngeometry.normal = normal;\ngeometry.viewDir = ( isOrthographic ) ? vec3( 0, 0, 1 ) : normalize( vViewPosition );\n\n#ifdef CLEARCOAT\n\n\tgeometry.clearcoatNormal = clearcoatNormal;\n\n#endif\n\nIncidentLight directLight;\n\n\n#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )\n\n\tDirectionalLight directionalLight;\n\t#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0\n\tDirectionalLightShadow directionalLightShadow;\n\t#endif\n\n\t#pragma unroll_loop_start\n\tfor ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {\n\n\t\tdirectionalLight = directionalLights[ i ];\n\n\t\tgetDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );\n\n\t\t#if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )\n\t\tdirectionalLightShadow = directionalLightShadows[ i ];\n\t\tdirectLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;\n\t\t#endif\n\n\t\tRE_Direct( directLight, geometry, material, reflectedLight );\n\n\t}\n\t#pragma unroll_loop_end\n\n#endif\n\n#if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )\n\n\tRectAreaLight rectAreaLight;\n\n\t#pragma unroll_loop_start\n\tfor ( int i = 0; i < NUM_RECT_AREA_LIGHTS; i ++ ) {\n\n\t\trectAreaLight = rectAreaLights[ i ];\n\t\tRE_Direct_RectArea( rectAreaLight, geometry, material, reflectedLight );\n\n\t}\n\t#pragma unroll_loop_end\n\n#endif\n\n#if defined( RE_IndirectDiffuse )\n\n\tvec3 iblIrradiance = vec3( 0.0 );\n\n\tvec3 irradiance = getAmbientLightIrradiance( ambientLightColor );\n\n\tirradiance += getLightProbeIrradiance( lightProbe, geometry );\n\n\t#if ( NUM_HEMI_LIGHTS > 0 )\n\n\t\t#pragma unroll_loop_start\n\t\tfor ( int i = 0; i < NUM_HEMI_LIGHTS; i ++ ) {\n\n\t\t\tirradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometry );\n\n\t\t}\n\t\t#pragma unroll_loop_end\n\n\t#endif\n\n#endif\n\n#if defined( RE_IndirectSpecular )\n\n\tvec3 radiance = vec3( 0.0 );\n\tvec3 clearcoatRadiance = vec3( 0.0 );\n\n#endif";
+const QUIET_LIGHTS = "GeometricContext geometry;\n\ngeometry.position = - vViewPosition;\ngeometry.normal = normal;\ngeometry.viewDir = ( isOrthographic ) ? vec3( 0, 0, 1 ) : normalize( vViewPosition );\n\n#ifdef CLEARCOAT\n\n\tgeometry.clearcoatNormal = clearcoatNormal;\n\n#endif\n\nIncidentLight directLight;\n\n\n#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )\n\n\tDirectionalLight directionalLight;\n\t#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0\n\tDirectionalLightShadow directionalLightShadow;\n\t#endif\n\n\t#pragma unroll_loop_start\n\tfor ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {\n\n\t\tdirectionalLight = directionalLights[ i ];\n\n\t\tgetDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );\n\n\t\t#if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )\n\t\tdirectionalLightShadow = directionalLightShadows[ i ];\n\t\tdirectLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;\n\t\t#endif\n\n\t\tRE_Direct( directLight, geometry, material, reflectedLight );\n\n\t}\n\t#pragma unroll_loop_end\n\n#endif\n\n#if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )\n\n\tRectAreaLight rectAreaLight;\n\n\t#pragma unroll_loop_start\n\tfor ( int i = 0; i < NUM_RECT_AREA_LIGHTS; i ++ ) {\n\n\t\trectAreaLight = rectAreaLights[ i ];\n\t\tRE_Direct_RectArea( rectAreaLight, geometry, material, reflectedLight );\n\n\t}\n\t#pragma unroll_loop_end\n\n#endif\n\n#if defined( RE_IndirectDiffuse )\n\n\tvec3 iblIrradiance = vec3( 0.0 );\n\n\tvec3 irradiance = getAmbientLightIrradiance( ambientLightColor );\n\n\tirradiance += getLightProbeIrradiance( lightProbe, geometry );\n\n\t#if ( NUM_HEMI_LIGHTS > 0 )\n\n\t\t#pragma unroll_loop_start\n\t\tfor ( int i = 0; i < NUM_HEMI_LIGHTS; i ++ ) {\n\n\t\t\tirradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometry );\n\n\t\t}\n\t\t#pragma unroll_loop_end\n\n#endif\n\n#endif\n\n#if defined( RE_IndirectSpecular )\n\n\tvec3 radiance = vec3( 0.0 );\n\tvec3 clearcoatRadiance = vec3( 0.0 );\n\n#endif";
 function quietLightShader(shader, shaped) {
   shader.uniforms.uBodyPos = bodyLight.posU;
   shader.uniforms.uBodyCol = bodyLight.colU;
   shader.uniforms.uBodyReach = bodyLight.reachU;
+  shader.uniforms.uBodyActive = bodyLight.activeU;
   const chunk = (shaped === "figure" || shaped === "prop") ? BODY_LIGHT_FIGURE : shaped ? BODY_LIGHT_FORM : BODY_LIGHT_SOFT;
   if (shader.fragmentShader.indexOf("uBodyPos") < 0) {
     const next = shader.fragmentShader.replace(
@@ -43023,21 +43101,33 @@ function shopInteriorShader(shader) {
   if (shader.fragmentShader.indexOf("uniform float uDark") < 0) {
     shader.fragmentShader = "uniform float uDark;\n" + shader.fragmentShader;
   }
-  const chunk = [
+  const lines = [
     "float shopDark = clamp(uDark, 0.0, 1.0);",
     "if (shopDark > 0.12) {",
+    "  float shopY = vBodyWorld.y;",
+    "  float shopFall = 1.0 - smoothstep(1.15, 2.35, abs(shopY - 2.05));",
     "  float shopLive = 0.0;",
-    "  for (int si = 0; si < " + BODY_LIGHT_N + "; si++) {",
-    "    float sr = uBodyReach[si];",
-    "    if (sr > 0.001) {",
-    "      float sd = length(uBodyPos[si] - vBodyWorld);",
-    "      float sm = clamp(1.0 - sd / max(sr * 0.45, 0.001), 0.0, 1.0);",
-    "      shopLive = max(shopLive, sm * min(1.0, dot(uBodyCol[si], vec3(0.4, 0.5, 0.4))));",
+    "  if (uBodyActive > 0.5 && shopFall > 0.001) {",
+    "    for (int sOnce = 0; sOnce < 1; sOnce++) {"
+  ];
+  for (let si = 0; si < BODY_LIGHT_N; si++) {
+    lines.push(
+      "      { float sr = uBodyReach[" + si + "];",
+      "        if (sr <= 0.001) break;",
+      "        float srIn = sr * 0.45;",
+      "        vec3 sdv = uBodyPos[" + si + "] - vBodyWorld;",
+      "        float sd2 = dot(sdv, sdv);",
+      "        if (sd2 < srIn * srIn) {",
+      "          float sm = 1.0 - sqrt(sd2) / max(srIn, 0.001);",
+      "          shopLive = max(shopLive, sm * min(1.0, dot(uBodyCol[" + si + "], vec3(0.4, 0.5, 0.4))));",
+      "        }",
+      "      }"
+    );
+  }
+  lines.push(
     "    }",
     "  }",
     "  vec3 shopN = normalize(vBodyN);",
-    "  float shopY = vBodyWorld.y;",
-    "  float shopFall = 1.0 - smoothstep(1.15, 2.35, abs(shopY - 2.05));",
     "  float shopUp = clamp(shopN.y, 0.0, 1.0);",
     "  float shopDown = clamp(-shopN.y, 0.0, 1.0);",
     "  float shopContact = smoothstep(0.55, 0.18, shopY) * (0.35 + shopDown * 0.65);",
@@ -43048,10 +43138,10 @@ function shopInteriorShader(shader) {
     "  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * shopWarm, shopK * 0.55);",
     "  diffuseColor.rgb *= mix(1.0, 0.62, shopCavity * shopDark);",
     "}"
-  ].join("\n");
+  );
   const next = shader.fragmentShader.replace(
     "#include <metalnessmap_fragment>",
-    "#include <metalnessmap_fragment>\n" + chunk
+    "#include <metalnessmap_fragment>\n" + lines.join("\n")
   );
   if (next !== shader.fragmentShader) shader.fragmentShader = next;
 }
@@ -43371,11 +43461,10 @@ function fillBodyLights(now, dt) {
     }
   }
 
+  let outN = 0;
   for (let i = 0; i < BODY_LIGHT_N; i++) {
     const slot = slots[i];
     const want = assigned[i];
-    const pos = bodyLight.pos[i];
-    const col = bodyLight.col[i];
     if (!want || want.id !== slot.id) {
       slot.curI += (0 - slot.curI) * Math.min(1, fadeRate * 1.8);
       if (slot.curI < 0.02 || first) {
@@ -43399,16 +43488,19 @@ function fillBodyLights(now, dt) {
       slot.reach += (want.reach - slot.reach) * fadeRate;
       slot.curI += (want.intensity - slot.curI) * fadeRate;
     }
-    if (!slot.id || slot.curI < 0.008) {
-      pos.set(0, -40, 0);
-      col.setRGB(0, 0, 0);
-      bodyLight.reach[i] = 0;
-    } else {
-      pos.set(slot.x, slot.y, slot.z);
-      col.setRGB(slot.r * slot.curI, slot.g * slot.curI, slot.b * slot.curI);
-      bodyLight.reach[i] = slot.reach;
+    if (slot.id && slot.curI >= 0.008 && slot.reach > 0.001) {
+      bodyLight.pos[outN].set(slot.x, slot.y, slot.z);
+      bodyLight.col[outN].setRGB(slot.r * slot.curI, slot.g * slot.curI, slot.b * slot.curI);
+      bodyLight.reach[outN] = slot.reach;
+      outN++;
     }
   }
+  for (let i = outN; i < BODY_LIGHT_N; i++) {
+    bodyLight.pos[i].set(0, -40, 0);
+    bodyLight.col[i].setRGB(0, 0, 0);
+    bodyLight.reach[i] = 0;
+  }
+  bodyLight.activeU.value = outN;
 }
 function markQuiet(root) {
   const skip = new Set();
@@ -43791,48 +43883,9 @@ function flushFigure(fig) {
     if (!cloth.matrixAutoUpdate && Math.abs(SHEAR_K) < 1e-6) cloth.updateMatrix();
   });
   dripOpacity.value = wxNow.rain * 0.85;
-  // A dry phone was still rewriting twenty-five hidden drip meshes a frame.
-  // The first dry frame hides them; after that they stay hidden until rain.
-  const dripDry = wxNow.rain <= 0.04;
-  if (!(dripDry && tick.dripsDry)) {
-  const dripDt = simAtmoDt;
-  drips.forEach(d => {
-    d.visible = wxNow.rain > 0.04;
-    if (!d.visible) return;
-    d.userData.t += dripDt;
-    const u = (d.userData.t % 2.05) / 2.05;
-    const eave = d.userData.eave;
-    const uni = d.material.uniforms;
-    let w, h, fade, bead;
-    if (u < 0.56) {
-      // A short streak, slow at the lip and faster once it has left.
-      const f = u / 0.56;
-      const accel = f * f;
-      const drop = accel * 0.62;
-      h = 0.02 + accel * 0.07;
-      w = 0.0048;
-      fade = f > 0.88 ? 1 - (f - 0.88) / 0.12 : 1;
-      bead = 0;
-      d.position.set(d.userData.x + accel * 0.012, eave - drop - h * 0.5, d.userData.z);
-    } else {
-      // What stays on the eave hangs as a bead and swells for the next run.
-      const k = (u - 0.56) / 0.44;
-      const swell = 0.78 + 0.22 * Math.sin(k * Math.PI * 0.5);
-      h = 0.024 * swell;
-      w = 0.008 * swell;
-      fade = 1;
-      bead = 1;
-      d.position.set(d.userData.x, eave - h * 0.5, d.userData.z);
-    }
-    d.scale.set(1, 1, 1);
-    if (!d.matrixAutoUpdate && Math.abs(SHEAR_K) < 1e-6) d.updateMatrix();
-    uni.uW.value = w;
-    uni.uH.value = h;
-    uni.uFade.value = fade;
-    uni.uBead.value = bead;
-  });
-  tick.dripsDry = dripDry;
-  }
+  const dripLive = wxNow.rain > 0.04;
+  if (dripMesh.visible !== dripLive) dripMesh.visible = dripLive;
+  if (dripLive) dripTime.value += simAtmoDt;
   syncPavement(now);
   if (traffic.step) {
     const dt = (runPaused() || run.sheet) ? 0 : Math.min(0.05, Math.max(0, now - (traffic.t || now)));
