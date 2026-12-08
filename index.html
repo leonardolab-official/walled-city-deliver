@@ -3110,7 +3110,7 @@ function syncFxGrade() {
     || (pace.tier <= 1 && drs.scale <= 0.625);
   uFxGrade.value = (walk && !heavy) ? 1 : 0.5;
   uFxVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  if (!walkGlide) applyTexGrade(walk);
+  if (!walkGlide || (typeof streetPropsLive === "function" && streetPropsLive())) applyTexGrade(walk);
 }
 function fxGateGlsl(worldExpr) {
   return [
@@ -28914,22 +28914,50 @@ function figureRemember(rec, x, y, z) {
 // Every NPC body is in the scene only while the player is this close.
 // Past it the mesh is dropped or hidden, and a resident comes back on return.
 const NPC_AWAY = 16;
+const NPC_VIEW_REACH = 38;
+const NPC_HOLD_REACH = 44;
 function npcAway(x, z) {
   return Math.hypot((x || 0) - walkX, (z || 0) - walkZ) > NPC_AWAY;
+}
+function figureSpawnInView(x, y, z, dist) {
+  const lead = (typeof streamMotion !== "undefined" && streamMotion) ? streamMotion.angLead * (dist || 0) : 0;
+  return figureViewGap(x, y, z, FIGURE_LIMB + 1.25 + lead) >= 0;
+}
+// Rejects solid tenement blocks (>= ~1.0 m wide x >= 0.85 m deep) while ignoring thin pillars, hydrants, and lamp posts.
+function npcWallOccluded(x0, z0, x1, z1) {
+  const dx = x1 - x0, dz = z1 - z0;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 2.2) return false;
+  const ux = dx / dist, uz = dz / dist;
+  const px = -uz * 0.48, pz = ux * 0.48;
+  const opts = npcWallOccluded.opts || (npcWallOccluded.opts = {
+    pad: 0, bodies: false, clutter: false, sleepers: false
+  });
+  const limit = dist - 0.9;
+  for (let d = 1.0; d < limit; d += 0.65) {
+    const cx = x0 + ux * d, cz = z0 + uz * d;
+    if (!walkBlocked(cx, cz, opts)) continue;
+    if (!walkBlocked(cx + px, cz + pz, opts) || !walkBlocked(cx - px, cz - pz, opts)) continue;
+    const dNext = Math.min(limit, d + 0.85);
+    if (dNext <= d + 0.25) return true;
+    const nx = x0 + ux * dNext, nz = z0 + uz * dNext;
+    if (walkBlocked(nx, nz, opts) && walkBlocked(nx + px, nz + pz, opts) && walkBlocked(nx - px, nz - pz, opts)) {
+      return true;
+    }
+  }
+  return false;
 }
 // Flow bodies are skinned through the near bubble, including off camera, so a
 // turn of the head does not build the figure on the frame it walks into view.
 // Farther out they are skinned only as they reach the edge of the lens.
 function flowRecordAway(ud, x, y, z) {
-  if (figureRemember(ud, x, y, z)) return false;
   const d = Math.hypot((x || 0) - walkX, (z || 0) - walkZ);
+  if (d <= FLOW_DROP && figureRemember(ud, x, y, z)) return false;
   if (d <= FLOW_MESH) return false;
-  if (d < FLOW_DROP && figureViewGap(x, y, z, FIGURE_LIMB) > -1.15) return false;
+  if (d < FLOW_DROP && figureViewGap(x, y, z, FIGURE_LIMB) > -1.45) return false;
   return true;
 }
-// Bodies stream in two a frame, nearest first. Distance, not the lens, decides
-// who is loaded. Closing time still lets a bout that is in the picture finish
-// until the frame has left it.
+// Bodies stream in two a frame off-camera, or burst up to 4-6 when visible in an open sightline.
 const FIGURE_CLEAR = -0.08;
 function emptyFigureOffer() {
   return { a: -1, b: -1, ag: -Infinity, bg: -Infinity, ad: Infinity, bd: Infinity };
@@ -28941,6 +28969,42 @@ function offerFigure(slot, gap, dist2, index) {
   } else if (gap > slot.bg || (gap === slot.bg && dist2 < slot.bd)) {
     slot.bg = gap; slot.b = index; slot.bd = dist2;
   }
+}
+const TOP_FIG_CAP = 6;
+function makeTopFigureBuffer() {
+  return {
+    n: 0,
+    visTotal: 0,
+    idx: new Int32Array(TOP_FIG_CAP),
+    pri: new Float64Array(TOP_FIG_CAP),
+    d2: new Float64Array(TOP_FIG_CAP),
+    vis: new Uint8Array(TOP_FIG_CAP)
+  };
+}
+function resetTopFigures(buf) {
+  buf.n = 0;
+  buf.visTotal = 0;
+  return buf;
+}
+function offerTopFigure(buf, priority, dist2, index, isVis) {
+  if (isVis) buf.visTotal++;
+  let n = buf.n;
+  if (n === TOP_FIG_CAP && (priority < buf.pri[n - 1] || (priority === buf.pri[n - 1] && dist2 >= buf.d2[n - 1]))) {
+    return;
+  }
+  let pos = n < TOP_FIG_CAP ? n++ : (TOP_FIG_CAP - 1);
+  while (pos > 0 && (priority > buf.pri[pos - 1] || (priority === buf.pri[pos - 1] && dist2 < buf.d2[pos - 1]))) {
+    buf.idx[pos] = buf.idx[pos - 1];
+    buf.pri[pos] = buf.pri[pos - 1];
+    buf.d2[pos] = buf.d2[pos - 1];
+    buf.vis[pos] = buf.vis[pos - 1];
+    pos--;
+  }
+  buf.idx[pos] = index;
+  buf.pri[pos] = priority;
+  buf.d2[pos] = dist2;
+  buf.vis[pos] = isVis ? 1 : 0;
+  buf.n = n;
 }
 // After eleven the pavements thin out. The same one in three stays, and
 // the rest are back after eight. The shop gates keep their own hours.
@@ -29274,22 +29338,41 @@ function runIsKeeperJobPost(postIdx) {
 function syncKeepers(now) {
   // Gate ground-floor shopkeepers off while walking across rooftops or elevated aerial views.
   const onStreet = walkMode && !roofStay && camera.position.y < 14;
-  if (syncKeepers.wasOnStreet === onStreet && now < (syncKeepers.nextAt || 0)) return;
+  if (!syncKeepers.quat) syncKeepers.quat = new THREE.Quaternion();
+  const modeChanged = syncKeepers.wasOnStreet !== onStreet;
+  let camMoved = false;
+  if (onStreet && !modeChanged && now >= (syncKeepers.fastAt || 0)) {
+    const mdx = walkX - (syncKeepers.lastX || 0);
+    const mdz = walkZ - (syncKeepers.lastZ || 0);
+    const turned = Math.abs(syncKeepers.quat.dot(camera.quaternion));
+    camMoved = (mdx * mdx + mdz * mdz >= 1.44) || turned <= 0.9985;
+  }
+  if (!modeChanged && !camMoved && now < (syncKeepers.nextAt || 0)) return;
   syncKeepers.wasOnStreet = onStreet;
-  syncKeepers.nextAt = now + 0.18;
+  syncKeepers.fastAt = now + 0.032;
+  syncKeepers.nextAt = now + 0.16;
+  syncKeepers.lastX = walkX;
+  syncKeepers.lastZ = walkZ;
+  syncKeepers.quat.copy(camera.quaternion);
   noteShopHours();
   refreshFigureView();
-  const offer = emptyFigureOffer();
-  const budget = pace.tier === 0 ? 1 : 2;
+  const top = resetTopFigures(syncKeepers.top || (syncKeepers.top = makeTopFigureBuffer()));
+  const offCap = pace.tier === 0 ? 1 : 2;
+  const burstCap = pace.tier === 0 ? 4 : 6;
   for (let i = 0; i < keeperPosts.length; i++) {
     const post = keeperPosts[i];
     const py = post.y + 0.85;
+    const dx = post.x - walkX;
+    const dz = post.z - walkZ;
+    const d2 = dx * dx + dz * dz;
+    const dist = Math.sqrt(d2);
     const isTarget = runIsKeeperJobPost(post.i);
     // Keep a targeted delivery recipient at their post until handoff finishes so the arrow & keeper never vanish mid-run.
     const want = onStreet && (shopOpenNow(post.kind) || isTarget);
-    const held = onStreet && figureRemember(post, post.x, py, post.z);
-    const away = !onStreet || (npcAway(post.x, post.z) && !held);
+    const holdCap = isTarget ? RECEIVER_DROP_DIST : NPC_HOLD_REACH;
+    const held = onStreet && dist <= holdCap && figureRemember(post, post.x, py, post.z);
     if (post.fig) {
+      const away = !onStreet || (dist > NPC_AWAY && !held);
       if (!onStreet) {
         post.dropAt = 0;
         dropKeeper(post);
@@ -29303,22 +29386,37 @@ function syncKeepers(now) {
         }
       } else {
         post.dropAt = 0;
-        if (held || figurePlaying(post.x, py, post.z)) wakeFigure(post.fig);
+        if (held || (dist <= holdCap && figurePlaying(post.x, py, post.z))) wakeFigure(post.fig);
         else dozeFigure(post.fig);
       }
       continue;
     }
-    if (!want || away) continue;
-    const dx = post.x - walkX;
-    const dz = post.z - walkZ;
-    const dist = Math.hypot(dx, dz);
-    const inView = figurePlaying(post.x, py, post.z);
-    // Prioritize active delivery targets first, then visible in-frustum storefronts, then nearest distance.
-    const priority = (isTarget ? 40 : 0) + (inView ? 12 : 0) - dist;
-    offerFigure(offer, priority, dx * dx + dz * dz, i);
+    if (!want) continue;
+    const maxSpawnD = isTarget ? RECEIVER_VIEW_MAX : NPC_VIEW_REACH;
+    if (dist > maxSpawnD) continue;
+    const inLens = figureSpawnInView(post.x, py, post.z, dist);
+    if (dist > NPC_AWAY && !isTarget && !inLens) continue;
+    const facingPlayer = ((walkX - post.x) * post.fx + (walkZ - post.z) * post.fz) >= -1.2;
+    const clearView = inLens && facingPlayer
+      && !npcWallOccluded(walkX, walkZ, post.x + post.fx * 1.15, post.z + post.fz * 1.15);
+    if (dist > NPC_AWAY && !isTarget && !clearView) continue;
+    // Prioritize active delivery targets first, then unoccluded visible storefronts, then nearest distance.
+    const priority = (isTarget ? 48 : 0) + (clearView ? 16 : 0) - dist;
+    offerTopFigure(top, priority, d2, i, isTarget || clearView);
   }
-  if (offer.a >= 0) spawnKeeper(keeperPosts[offer.a], now);
-  if (budget > 1 && offer.b >= 0) spawnKeeper(keeperPosts[offer.b], now);
+  let spawned = 0, offSpawned = 0, visSpawned = 0;
+  for (let k = 0; k < top.n && spawned < burstCap; k++) {
+    if (top.vis[k]) {
+      spawnKeeper(keeperPosts[top.idx[k]], now);
+      spawned++;
+      visSpawned++;
+    } else if (offSpawned < offCap) {
+      spawnKeeper(keeperPosts[top.idx[k]], now);
+      spawned++;
+      offSpawned++;
+    }
+  }
+  if (top.visTotal > visSpawned) syncKeepers.nextAt = now + 0.032;
 }
 function spawnFolk(ud) {
   if (ud.fig) return;
@@ -29351,23 +29449,45 @@ function dropFolk(ud) {
 // picture keeps walking until the frame has let them go.
 function syncCityFolk(now) {
   const onStreet = walkMode && !roofStay && camera.position.y < 14;
-  const doScan = (syncCityFolk.wasOnStreet !== onStreet) || now >= (syncCityFolk.nextAt || 0);
+  if (!syncCityFolk.quat) syncCityFolk.quat = new THREE.Quaternion();
+  const modeChanged = syncCityFolk.wasOnStreet !== onStreet;
+  let camMoved = false;
+  if (onStreet && !modeChanged && now >= (syncCityFolk.fastAt || 0)) {
+    const mdx = walkX - (syncCityFolk.lastX || 0);
+    const mdz = walkZ - (syncCityFolk.lastZ || 0);
+    const turned = Math.abs(syncCityFolk.quat.dot(camera.quaternion));
+    camMoved = (mdx * mdx + mdz * mdz >= 1.44) || turned <= 0.9985;
+  }
+  const doScan = modeChanged || camMoved || now >= (syncCityFolk.nextAt || 0);
   if (doScan) {
     syncCityFolk.wasOnStreet = onStreet;
-    syncCityFolk.nextAt = now + 0.18;
-    stepStreetCrowd(now);
+    syncCityFolk.fastAt = now + 0.032;
+    syncCityFolk.nextAt = now + 0.16;
+    syncCityFolk.lastX = walkX;
+    syncCityFolk.lastZ = walkZ;
+    syncCityFolk.quat.copy(camera.quaternion);
+    if (modeChanged || now >= (syncCityFolk.crowdAt || 0)) {
+      syncCityFolk.crowdAt = now + 0.18;
+      stepStreetCrowd(now);
+    }
     refreshFigureView();
-    const offer = emptyFigureOffer();
-    const budget = pace.tier === 0 ? 1 : 2;
+    const top = resetTopFigures(syncCityFolk.top || (syncCityFolk.top = makeTopFigureBuffer()));
+    const offCap = pace.tier === 0 ? 1 : 2;
+    const burstCap = pace.tier === 0 ? 4 : 6;
     for (let i = 0; i < cityFolk.length; i++) {
       const ud = cityFolk[i];
       const py = (ud.y || 0) + 0.85;
-      const held = onStreet && figureRemember(ud, ud.x, py, ud.z);
+      const dx = (ud.x || 0) - walkX;
+      const dz = (ud.z || 0) - walkZ;
+      const d2 = dx * dx + dz * dz;
+      const dist = Math.sqrt(d2);
+      const holdCap = ud.flow ? FLOW_DROP : NPC_HOLD_REACH;
+      const held = onStreet && dist <= holdCap && figureRemember(ud, ud.x, py, ud.z);
       const want = onStreet && !folkOut(ud);
-      const away = !onStreet ? true : (held ? false : (ud.flow
-        ? flowRecordAway(ud, ud.x, py, ud.z)
-        : (npcAway(ud.x, ud.z) && !figurePlaying(ud.x, py, ud.z))));
       if (ud.fig) {
+        const away = !onStreet ? true : (held ? false : (ud.flow
+          ? flowRecordAway(ud, ud.x, py, ud.z)
+          : (dist > NPC_AWAY)));
         if (!onStreet) {
           ud.dropAt = 0;
           dropFolk(ud);
@@ -29381,20 +29501,36 @@ function syncCityFolk(now) {
           }
         } else {
           ud.dropAt = 0;
-          if (held || figurePlaying(ud.x, py, ud.z)) wakeFigure(ud.fig);
+          if (held || (dist <= holdCap && figurePlaying(ud.x, py, ud.z))) wakeFigure(ud.fig);
           else dozeFigure(ud.fig);
         }
         continue;
       }
-      if (!want || away || nearEntrySpot(ud.x, ud.z, 4.5)) continue;
-      const dx = ud.x - walkX;
-      const dz = ud.z - walkZ;
-      const dist = Math.hypot(dx, dz);
-      const inView = figurePlaying(ud.x, py, ud.z);
-      offerFigure(offer, (inView ? 14 : 0) - dist, dx * dx + dz * dz, i);
+      if (!want || nearEntrySpot(ud.x, ud.z, 4.5)) continue;
+      if (ud.flow) {
+        if (flowRecordAway(ud, ud.x, py, ud.z)) continue;
+      } else if (dist > NPC_VIEW_REACH) {
+        continue;
+      }
+      const inLens = dist <= NPC_VIEW_REACH && figureSpawnInView(ud.x, py, ud.z, dist);
+      if (!ud.flow && dist > NPC_AWAY && !inLens) continue;
+      const clearView = inLens && !npcWallOccluded(walkX, walkZ, ud.x, ud.z);
+      if (!ud.flow && dist > NPC_AWAY && !clearView) continue;
+      offerTopFigure(top, (clearView ? 16 : 0) - dist, d2, i, clearView);
     }
-    if (offer.a >= 0) spawnFolk(cityFolk[offer.a]);
-    if (budget > 1 && offer.b >= 0) spawnFolk(cityFolk[offer.b]);
+    let spawned = 0, offSpawned = 0, visSpawned = 0;
+    for (let k = 0; k < top.n && spawned < burstCap; k++) {
+      if (top.vis[k]) {
+        spawnFolk(cityFolk[top.idx[k]]);
+        spawned++;
+        visSpawned++;
+      } else if (offSpawned < offCap) {
+        spawnFolk(cityFolk[top.idx[k]]);
+        spawned++;
+        offSpawned++;
+      }
+    }
+    if (top.visTotal > visSpawned) syncCityFolk.nextAt = now + 0.032;
   }
   if (!onStreet) return;
   for (let i = 0; i < cityFolk.length; i++) {
@@ -30337,29 +30473,33 @@ function stepGangFight(now, dt) {
   }
   if (gangFight.length && (!walkMode || !hourOpen)) gang.leaving = true;
   refreshFigureView();
-  const offer = emptyFigureOffer();
-  const budget = pace.tier === 0 ? 1 : 2;
-  const want = walkMode && hourOpen && !gang.leaving;
+  const top = resetTopFigures(stepGangFight.top || (stepGangFight.top = makeTopFigureBuffer()));
+  const offCap = pace.tier === 0 ? 1 : 2;
+  const burstCap = 4;
+  const want = walkMode && !roofStay && hourOpen && !gang.leaving;
   let bout = false;
   for (let i = gangFight.length - 1; i >= 0; i--) {
     const rec = gangFight[i];
     const py = (rec.y || GROUND_Y) + 0.9;
-    const gap = figureViewGap(rec.x, py, rec.z, 0.95);
+    const fdx = rec.x - walkX, fdz = rec.z - walkZ;
+    const d2 = fdx * fdx + fdz * fdz;
+    const dist = Math.sqrt(d2);
+    const gap = dist <= NPC_HOLD_REACH ? figureViewGap(rec.x, py, rec.z, 0.95) : -1;
     const seen = gap >= 0;
-    const held = figureRemember(rec, rec.x, py, rec.z);
-    const away = npcAway(rec.x, rec.z) && !held;
+    const held = dist <= NPC_HOLD_REACH && figureRemember(rec, rec.x, py, rec.z);
+    const away = dist > NPC_AWAY && !held;
     if (rec.fig) {
       if ((gang.leaving || !hourOpen) && !rec.flee) startGangFlee(rec);
       if (rec.flee) {
         advanceWalker(rec, now, rec.fig);
-        if (rec.depart && !figureRemember(rec, rec.x, py, rec.z)) dropGangOne(rec);
+        if (rec.depart && !(dist <= NPC_HOLD_REACH && figureRemember(rec, rec.x, py, rec.z))) dropGangOne(rec);
         continue;
       }
       if (away || (!want && !seen && !held)) {
         dropGangOne(rec);
         continue;
       }
-      if (figurePlaying(rec.x, py, rec.z)) {
+      if (dist <= NPC_HOLD_REACH && figurePlaying(rec.x, py, rec.z)) {
         wakeFigure(rec.fig);
         rec.wait = 2.2;
         rec.act = "guard";
@@ -30371,11 +30511,11 @@ function stepGangFight(now, dt) {
         const pause = Math.sin(gang.t * 2.4 + seed) > 0.6 ? 0.1 : 1;
         let pressX = 0, pressZ = 0;
         if (rec.foe && rec.foe.x != null) {
-          const fdx = rec.foe.x - rec.x, fdz = rec.foe.z - rec.z;
-          const fdist = Math.hypot(fdx, fdz) || 1;
+          const fdx2 = rec.foe.x - rec.x, fdz2 = rec.foe.z - rec.z;
+          const fdist = Math.hypot(fdx2, fdz2) || 1;
           if (fdist > 0.9) {
-            pressX = (fdx / fdist) * 0.06 * burst;
-            pressZ = (fdz / fdist) * 0.06 * burst;
+            pressX = (fdx2 / fdist) * 0.06 * burst;
+            pressZ = (fdz2 / fdist) * 0.06 * burst;
           }
         }
         const driftX = Math.sin(gang.t * 1.9 + seed) * 0.05 * burst * pause * (rec.slip || 1);
@@ -30407,14 +30547,25 @@ function stepGangFight(now, dt) {
       } else dozeFigure(rec.fig);
       continue;
     }
-    if (!want || away) continue;
-    const dx = rec.x - walkX;
-    const dz = rec.z - walkZ;
-    offerFigure(offer, -Math.hypot(dx, dz), dx * dx + dz * dz, i);
+    if (!want || dist > NPC_VIEW_REACH) continue;
+    const inLens = figureSpawnInView(rec.x, py, rec.z, dist);
+    if (dist > NPC_AWAY && !inLens) continue;
+    const clearView = inLens && !npcWallOccluded(walkX, walkZ, rec.x, rec.z);
+    if (dist > NPC_AWAY && !clearView) continue;
+    offerTopFigure(top, (clearView ? 16 : 0) - dist, d2, i, clearView);
   }
   if (want) {
-    if (offer.a >= 0) attachGang(gangFight[offer.a]);
-    if (budget > 1 && offer.b >= 0) attachGang(gangFight[offer.b]);
+    let spawned = 0, offSpawned = 0;
+    for (let k = 0; k < top.n && spawned < burstCap; k++) {
+      if (top.vis[k]) {
+        attachGang(gangFight[top.idx[k]]);
+        spawned++;
+      } else if (offSpawned < offCap) {
+        attachGang(gangFight[top.idx[k]]);
+        spawned++;
+        offSpawned++;
+      }
+    }
   }
   // Separation. Push overlapping fighters apart so they do not clip.
   const minGap = 0.72;
@@ -30765,29 +30916,47 @@ function dropSleepMeshes() {
   for (let i = 0; i < alleySleep.length; i++) dropSleep(alleySleep[i]);
 }
 function stepAlleySleep(now) {
-  const want = walkMode && sleepNight();
+  const onStreet = walkMode && !roofStay && camera.position.y < 14;
+  const want = onStreet && sleepNight();
   if (!alleySleep) {
     if (!want) return;
     alleySleep = gatherSleepSpots();
   }
   refreshFigureView();
-  const offer = emptyFigureOffer();
-  const budget = pace.tier === 0 ? 1 : 2;
+  const top = resetTopFigures(stepAlleySleep.top || (stepAlleySleep.top = makeTopFigureBuffer()));
+  const offCap = pace.tier === 0 ? 1 : 2;
+  const burstCap = pace.tier === 0 ? 3 : 5;
+  const py = GROUND_Y + 0.45;
   for (let i = 0; i < alleySleep.length; i++) {
     const rec = alleySleep[i];
-    const wantBody = want && !npcAway(rec.x, rec.z);
+    const dx = rec.x - walkX;
+    const dz = rec.z - walkZ;
+    const d2 = dx * dx + dz * dz;
+    const dist = Math.sqrt(d2);
+    const held = onStreet && dist <= NPC_HOLD_REACH && figureRemember(rec, rec.x, py, rec.z);
     if (rec.fig) {
-      if (!wantBody) dropSleep(rec);
+      if (!onStreet || ((!want || dist > NPC_AWAY + 1.5) && !held)) dropSleep(rec);
       else poseSleep(rec.fig, rec, now);
       continue;
     }
-    if (!wantBody) continue;
-    const dx = rec.x - walkX;
-    const dz = rec.z - walkZ;
-    offerFigure(offer, -Math.hypot(dx, dz), dx * dx + dz * dz, i);
+    if (!want || dist > NPC_VIEW_REACH) continue;
+    const inLens = figureSpawnInView(rec.x, py, rec.z, dist);
+    if (dist > NPC_AWAY && !inLens) continue;
+    const clearView = inLens && !npcWallOccluded(walkX, walkZ, rec.x, rec.z);
+    if (dist > NPC_AWAY && !clearView) continue;
+    offerTopFigure(top, (clearView ? 16 : 0) - dist, d2, i, clearView);
   }
-  if (offer.a >= 0) attachSleep(alleySleep[offer.a]);
-  if (budget > 1 && offer.b >= 0) attachSleep(alleySleep[offer.b]);
+  let spawned = 0, offSpawned = 0;
+  for (let k = 0; k < top.n && spawned < burstCap; k++) {
+    if (top.vis[k]) {
+      attachSleep(alleySleep[top.idx[k]]);
+      spawned++;
+    } else if (offSpawned < offCap) {
+      attachSleep(alleySleep[top.idx[k]]);
+      spawned++;
+      offSpawned++;
+    }
+  }
 }
 // Ah Fai and Siu Keung ride the two roadsters in traffic (seatCycleRiders) with
 // ground-feather fade, rain slowdown, and road headlamp/taillight pools.
@@ -34329,13 +34498,23 @@ function tryRoofCross(nx, nz, ux, uz) {
     const dist = Math.hypot(lx - walkX, lz - walkZ);
     const dur = Math.max(0.45, Math.min(1.25, dist / 2.6));
     const targetYaw = Math.atan2(-lk.dirX, -lk.dirZ);
+    const preSpawn = prevCluster < 0 || prevCluster !== next.cluster || (roofKidsOut() && !roofVisit.length);
+    if (preSpawn) {
+      spawnRoofVisit({
+        deck: next, door: exitDoor, y: next.y, blocks: next.blocks,
+        x0: next.x + ROOF_EDGE, z0: next.z + ROOF_EDGE,
+        x1: next.x + next.w - ROOF_EDGE, z1: next.z + next.d - ROOF_EDGE,
+        landX: lx, landZ: lz
+      });
+    }
     roofBridgeWalk = {
       fromX: walkX, fromZ: walkZ, fromY: roofStay.y,
       toX: lx, toZ: lz, toY: next.y,
       bridgeY: bridgeTop,
       targetYaw: targetYaw,
       nextDeck: next, exitDoor: exitDoor,
-      prevCluster: prevCluster, prevKidsOut: prevKidsOut,
+      prevCluster: prevCluster, prevKidsOut: roofStay.kidsOut,
+      preSpawned: preSpawn,
       u: 0, dur: dur
     };
     const need = Math.max(next.y, bridgeTop) + 4.5;
@@ -36585,7 +36764,7 @@ function runPerson(job) {
   const targetDeck = job.roof ? roofJobDeck(job) : null;
   const onDeck = !!(job.roof && roofStay && roofSameCluster(roofStay.deck, targetDeck));
   const foot = job.roof ? job.y : groundFootAt(job.x, job.z);
-  const viewed = here <= RECEIVER_VIEW_MAX && figurePlaying(job.x, foot + 0.85, job.z);
+  const viewed = here <= RECEIVER_VIEW_MAX && figureSpawnInView(job.x, foot + 0.85, job.z, here);
   if (!walkMode || (here > NPC_AWAY && !onDeck && !viewed)) return;
   const wear = wearCopy(studioPick(STUDIO_STREET, job.id), { gait: "walk", role: null, prop: null });
   if (job.sit && (wear.hair === "bob" || wear.hair === "bun")) wear.skirt = false;
@@ -36966,12 +37145,12 @@ function runPosePeople(now, dt) {
     }
     runPerson(job);
     if (!job.fig) continue;
-    job.fig.visible = here <= NPC_AWAY || onDeck || (here <= RECEIVER_VIEW_MAX && figurePlaying(job.x, (job.roof ? job.y : GROUND_Y) + 0.85, job.z));
+    const foot = job.roof ? job.y : groundFootAt(job.x, job.z);
+    job.fig.visible = here <= NPC_AWAY || onDeck || (here <= RECEIVER_VIEW_MAX && figureRemember(job, job.x, foot + 0.85, job.z));
     if (!job.fig.visible) continue;
     const ud = job.fig.userData;
     if (job.pointUntil && now < job.pointUntil) ud.act = "point";
     else ud.act = "gaze";
-    const foot = job.roof ? job.y : groundFootAt(job.x, job.z);
     const wantWave = figurePlaying(job.x, foot + 0.85, job.z);
     job.waveMix = (job.waveMix || 0) + ((wantWave ? 1 : 0) - (job.waveMix || 0)) * Math.min(1, (dt || 0.016) * 5);
     if (job.fig.studio) job.fig.studio.wave = job.waveMix || 0;
@@ -38976,12 +39155,14 @@ function stepWalk(dt) {
         deck: next, door: bw.exitDoor, y: next.y, blocks: next.blocks,
         x0: next.x + ROOF_EDGE, z0: next.z + ROOF_EDGE,
         x1: next.x + next.w - ROOF_EDGE, z1: next.z + next.d - ROOF_EDGE,
-        kidsOut: bw.prevKidsOut
+        kidsOut: roofStay ? roofStay.kidsOut : bw.prevKidsOut
       };
       walkX = bw.toX;
       walkZ = bw.toZ;
       roofBridgeWalk = null;
-      if (bw.prevCluster < 0 || bw.prevCluster !== next.cluster || (roofKidsOut() && !roofVisit.length)) spawnRoofVisit();
+      if (!bw.preSpawned && (bw.prevCluster < 0 || bw.prevCluster !== next.cluster || (roofKidsOut() && !roofVisit.length))) {
+        spawnRoofVisit({ hiddenOnly: true });
+      }
     }
     runNoteMove(travel, dt);
     placeWalkEye(dt);
@@ -40076,11 +40257,13 @@ function initViewCull() {
     if (!bs || !(bs.radius > 0)) return;
     const u = obj.userData || {};
     const onRoads = underRoads(obj);
-    let reach = 110;
+    let reach = 112;
     let pad = 4.5;
-    if (u.lod === "detail") { reach = 74; pad = 3.5; }
-    else if (u.packed && !u.cityMass && !u.roof) { reach = 88; pad = 3.5; }
-    else if (onRoads) { reach = 105; pad = 3.5; }
+    if (u.northKerb === 2) { reach = 102; pad = 4.0; }
+    else if (u.northKerb === 1) { reach = 90; pad = 4.0; }
+    else if (u.lod === "detail") { reach = 88; pad = 4.0; }
+    else if (u.packed && !u.cityMass && !u.roof) { reach = 100; pad = 4.0; }
+    else if (onRoads) { reach = 108; pad = 4.0; }
     const worldSphere = bs.clone().applyMatrix4(obj.matrixWorld);
     worldSphere.radius += pad;
     obj.frustumCulled = true;
@@ -40089,6 +40272,7 @@ function initViewCull() {
       sphere: worldSphere,
       reach: reach,
       isKit: !!u.kit,
+      highSkyline: (worldSphere.center.y + worldSphere.radius) > 16,
       northKerb: u.northKerb || 0,
       cast: !!obj.castShadow
     });
@@ -40114,6 +40298,9 @@ function stepDetailChunks() {
   const cx = camera.position.x, cz = camera.position.z;
   refreshFigureView();
   const camFrustum = keeperView.frustum;
+  const dynPad = (typeof streamMotion !== "undefined" && streamMotion && streamMotion.angLead > 0.002)
+    ? Math.min(6.0, streamMotion.angLead * 24)
+    : 0;
 
   let wetMirrorOn = false, roofMirrorOnly = false, wetMirrorY = 0;
   if (uWet.value > 0.03) {
@@ -40139,26 +40326,32 @@ function stepDetailChunks() {
     const it = viewCullList[i];
     const m = it.mesh;
     const s = it.sphere;
+    const heldVis = !m.userData.cullHeld && m.visible;
     let show = true;
     if (street) {
-      if (it.northKerb) {
-        const maxKerbZ = it.northKerb === 2 ? 56 : 42;
-        if (cz > maxKerbZ) show = false;
-      } else {
-        const reach = (streetLow && it.isKit) ? 42 : it.reach;
-        const dx = s.center.x - cx, dz = s.center.z - cz;
-        const maxD = reach + s.radius;
-        if (dx * dx + dz * dz > maxD * maxD) show = false;
-      }
+      const reach = (streetLow && it.isKit) ? (it.highSkyline ? 92 : 68) : it.reach;
+      const dx = s.center.x - cx, dz = s.center.z - cz;
+      const maxD = reach + s.radius + (heldVis ? 5.0 : 0);
+      if (dx * dx + dz * dz > maxD * maxD) show = false;
     }
-    if (show && !camFrustum.intersectsSphere(s)) {
-      let inMirror = false;
-      if (wetMirrorOn && (!roofMirrorOnly || it.isKit || (m.layers.mask & 4) !== 0) && s.center.y + s.radius >= wetMirrorY - 0.5) {
-        viewCullTmpSphere.center.set(s.center.x, 2 * wetMirrorY - s.center.y, s.center.z);
-        viewCullTmpSphere.radius = s.radius;
-        inMirror = camFrustum.intersectsSphere(viewCullTmpSphere);
+    if (show) {
+      let inDirect = false;
+      if (dynPad > 0) {
+        viewCullTmpSphere.center.copy(s.center);
+        viewCullTmpSphere.radius = s.radius + dynPad;
+        inDirect = camFrustum.intersectsSphere(viewCullTmpSphere);
+      } else {
+        inDirect = camFrustum.intersectsSphere(s);
       }
-      if (!inMirror) show = false;
+      if (!inDirect) {
+        let inMirror = false;
+        if (wetMirrorOn && (!roofMirrorOnly || it.isKit || (m.layers.mask & 4) !== 0) && s.center.y + s.radius >= wetMirrorY - 0.5) {
+          viewCullTmpSphere.center.set(s.center.x, 2 * wetMirrorY - s.center.y, s.center.z);
+          viewCullTmpSphere.radius = s.radius + dynPad * 0.5;
+          inMirror = camFrustum.intersectsSphere(viewCullTmpSphere);
+        }
+        if (!inMirror) show = false;
+      }
     }
     if (!show) {
       if (m.visible) {
@@ -40186,12 +40379,14 @@ function stepDetailChunks() {
     for (let i = 0; i < traffic.length; i++) {
       const root = traffic[i];
       if (!root || root.userData._inVehiclePool) continue;
+      const heldVis = !root.userData.cullHeld && root.visible;
       viewCullTmpSphere.center.set(root.position.x, root.position.y + 1.4, root.position.z);
-      viewCullTmpSphere.radius = 6.5;
+      viewCullTmpSphere.radius = 6.5 + dynPad;
       let show = true;
       if (street) {
         const dx = root.position.x - cx, dz = root.position.z - cz;
-        if (dx * dx + dz * dz > 111.5 * 111.5) show = false;
+        const maxTD = heldVis ? 116.5 : 111.5;
+        if (dx * dx + dz * dz > maxTD * maxTD) show = false;
       }
       if (show && !camFrustum.intersectsSphere(viewCullTmpSphere)) {
         let inMirror = false;
@@ -40260,10 +40455,11 @@ function captureShopStreams() {
     const stay = mesh.userData && mesh.userData.shopStay;
     const hours = mesh.userData && mesh.userData.shopHours;
     if (!stay || !mesh.isInstancedMesh || mesh.count < 1 || stay.length !== mesh.count) return;
-    let inside = false, timed = false;
+    let inside = false, timed = false, hasPermStay = false;
     for (let i = 0; i < stay.length; i++) {
       if (!stay[i]) inside = true;
       if (hours && hours[i]) timed = true;
+      if (stay[i] === 1 && !(hours && hours[i])) hasPermStay = true;
     }
     if (!inside && !timed) return;
     const n = mesh.count;
@@ -40272,14 +40468,33 @@ function captureShopStreams() {
     const pz = new Float32Array(n);
     const pr = new Float32Array(n);
     const ub = shopPieceBounds(mesh.geometry);
+    let minX = 1e9, minY = 1e9, minZ = 1e9, maxX = -1e9, maxY = -1e9, maxZ = -1e9;
     for (let i = 0; i < n; i++) {
       mesh.getMatrixAt(i, m);
       scl.setFromMatrixScale(m);
       const e = m.elements;
-      px[i] = e[0] * ub.cx + e[4] * ub.cy + e[8] * ub.cz + e[12];
-      py[i] = e[1] * ub.cx + e[5] * ub.cy + e[9] * ub.cz + e[13];
-      pz[i] = e[2] * ub.cx + e[6] * ub.cy + e[10] * ub.cz + e[14];
-      pr[i] = ub.r * Math.max(Math.abs(scl.x), Math.abs(scl.y), Math.abs(scl.z), 0.05);
+      const x = e[0] * ub.cx + e[4] * ub.cy + e[8] * ub.cz + e[12];
+      const y = e[1] * ub.cx + e[5] * ub.cy + e[9] * ub.cz + e[13];
+      const z = e[2] * ub.cx + e[6] * ub.cy + e[10] * ub.cz + e[14];
+      const r = ub.r * Math.max(Math.abs(scl.x), Math.abs(scl.y), Math.abs(scl.z), 0.05);
+      px[i] = x;
+      py[i] = y;
+      pz[i] = z;
+      pr[i] = r;
+      if (x - r < minX) minX = x - r;
+      if (y - r < minY) minY = y - r;
+      if (z - r < minZ) minZ = z - r;
+      if (x + r > maxX) maxX = x + r;
+      if (y + r > maxY) maxY = y + r;
+      if (z + r > maxZ) maxZ = z + r;
+    }
+    const cellCx = (minX + maxX) * 0.5;
+    const cellCy = (minY + maxY) * 0.5;
+    const cellCz = (minZ + maxZ) * 0.5;
+    let cellR = 0.25;
+    for (let i = 0; i < n; i++) {
+      const d = Math.hypot(px[i] - cellCx, py[i] - cellCy, pz[i] - cellCz) + pr[i];
+      if (d > cellR) cellR = d;
     }
     const bay = mesh.userData.bayData || null;
     const trade = mesh.userData.shopTrade || null;
@@ -40287,6 +40502,8 @@ function captureShopStreams() {
     const col = mesh.instanceColor ? mesh.instanceColor.array : null;
     mesh.userData.shopStream = {
       stay: stay, hours: hours || null, trade: trade, px: px, py: py, pz: pz, pr: pr, n: n,
+      cellCx: cellCx, cellCy: cellCy, cellCz: cellCz, cellR: cellR,
+      hasPermStay: hasPermStay, permOnly: 0, anyDynamicShown: 0,
       base: mesh.instanceMatrix.array.slice(0, n * 16),
       color: col ? col.slice(0, n * 3) : null,
       shown: new Uint8Array(n),
@@ -40305,6 +40522,13 @@ function gpuStubMat() {
     gpuStub.mat.setUsage(THREE.DynamicDrawUsage);
   }
   return gpuStub.mat;
+}
+function gpuStubColor() {
+  if (!gpuStub.col) {
+    gpuStub.col = new THREE.InstancedBufferAttribute(new Float32Array([1, 1, 1]), 3);
+    gpuStub.col.setUsage(THREE.DynamicDrawUsage);
+  }
+  return gpuStub.col;
 }
 // The attribute has to be on a geometry the renderer has actually drawn,
 // or dispose never reaches the buffer. A one-pixel target keeps this off
@@ -40342,6 +40566,14 @@ function releaseGpuAttr(attr, asIndex) {
 function releaseGpuIndex(attr) {
   releaseGpuAttr(attr, true);
 }
+function meshNeedsInstColor(mesh) {
+  if (!mesh) return false;
+  if (mesh.instanceColor && mesh.instanceColor !== gpuStub.col) return true;
+  if (mesh.material && instColorVariantSet.has(mesh.material)) return true;
+  const ud = mesh.userData;
+  if (ud && ((ud.shopStream && ud.shopStream.color) || (ud.alleyStream && ud.alleyStream.color))) return true;
+  return !!(mesh.instanceColor === gpuStub.col);
+}
 function parkInstanceMesh(mesh, hardRelease) {
   // During active walk streaming, hide in-place and keep the high-water-mark VBO
   // so turning down an alley never triggers mid-frame GPU allocations or 1x1 FBO flushes.
@@ -40350,7 +40582,9 @@ function parkInstanceMesh(mesh, hardRelease) {
     mesh.visible = false;
     return;
   }
+  const keepColor = meshNeedsInstColor(mesh);
   if (mesh.userData.gpuParked) {
+    if (keepColor && !mesh.instanceColor) mesh.instanceColor = gpuStubColor();
     mesh.count = 0;
     mesh.visible = false;
     return;
@@ -40365,12 +40599,14 @@ function parkInstanceMesh(mesh, hardRelease) {
         attr.gpuHeld = 0;
       }
     }
+    if (mesh.instanceMatrix === gpuStub.mat) mesh.instanceMatrix = null;
+    if (mesh.instanceColor === gpuStub.col) mesh.instanceColor = null;
     mesh.dispose();
   }
   mesh.userData.gpuArmed = false;
   mesh.userData.gpuParked = true;
   mesh.instanceMatrix = gpuStubMat();
-  mesh.instanceColor = null;
+  mesh.instanceColor = keepColor ? gpuStubColor() : null;
   mesh.count = 0;
   mesh.visible = false;
 }
@@ -40380,11 +40616,15 @@ function armInstanceMesh(mesh, count, colorCount) {
   const mat = mesh.instanceMatrix;
   const col = mesh.instanceColor;
   const have = mat && mat !== gpuStub.mat ? mat.count : 0;
-  const haveC = needColor && col ? col.count : 0;
+  const haveC = needColor && col && col !== gpuStub.col ? col.count : 0;
   // Monotonic high-water mark: reuse existing VBO whenever it fits, growing with headroom to prevent thrashing.
   if (mesh.userData.gpuArmed && !mesh.userData.gpuParked && have >= need && (!needColor || haveC >= need)) return false;
   const cap = Math.max(need, Math.ceil(need * 1.35) + 16);
-  if (mesh.userData.gpuArmed && mat && mat !== gpuStub.mat) mesh.dispose();
+  if (mesh.userData.gpuArmed) {
+    if (mesh.instanceMatrix === gpuStub.mat) mesh.instanceMatrix = null;
+    if (mesh.instanceColor === gpuStub.col) mesh.instanceColor = null;
+    if (mesh.instanceMatrix || mesh.instanceColor) mesh.dispose();
+  }
   mesh.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.instanceColor = needColor
@@ -40471,11 +40711,60 @@ function textureCanRebuild(tex) {
   if (img.data && img.width > 0 && img.height > 0) return true;
   return typeof img.naturalWidth === "number" || typeof img.close === "function";
 }
+const streamMotion = {
+  ready: false,
+  lastT: 0,
+  pos: new THREE.Vector3(),
+  quat: new THREE.Quaternion(),
+  angVel: 0,
+  angLead: 0,
+  wet: { on: false, y: 0 }
+};
+function stepStreamMotion(nowS) {
+  if (!streamMotion.ready) {
+    streamMotion.ready = true;
+    streamMotion.lastT = nowS;
+    streamMotion.pos.copy(camera.position);
+    streamMotion.quat.copy(camera.quaternion);
+    streamMotion.angVel = 0;
+    streamMotion.angLead = 0;
+    return;
+  }
+  const dt = nowS - streamMotion.lastT;
+  if (dt <= 1e-4) return;
+  streamMotion.lastT = nowS;
+  const dot = Math.min(1, Math.abs(streamMotion.quat.dot(camera.quaternion)));
+  const dTheta = dot >= 0.9999995 ? 0 : 2 * Math.acos(dot);
+  const safeDt = Math.min(0.25, Math.max(0.004, dt));
+  const instAngVel = dt > 0.35 ? 0 : (dTheta / safeDt);
+  const decay = Math.exp(-safeDt * 11);
+  streamMotion.angVel = Math.max(instAngVel, streamMotion.angVel * decay);
+  streamMotion.angLead = Math.min(0.28, streamMotion.angVel * 0.065);
+  streamMotion.pos.copy(camera.position);
+  streamMotion.quat.copy(camera.quaternion);
+}
+function streamWetMirrorState() {
+  const w = streamMotion.wet;
+  w.on = false;
+  w.y = 0;
+  if (uWet.value > 0.03 && walkMode && !roofStay) {
+    const reflY = pourTopAt(walkX, walkZ) >= 0.24
+      ? 0.285
+      : (walkZ <= 0.10 && walkZ >= -3.24 ? NORTH_WALK_Y : (walkZ < -3.24 ? 0.085 : 0.015));
+    if (camera.position.y > reflY) {
+      w.on = true;
+      w.y = reflY;
+    }
+  }
+  return w;
+}
 function packShopStay(mesh) {
   // Alley rooms stream with the walk camera. A front on the outer roads, or
   // on the open ground outside the wall, is marked stay and remains in the
   // aerial view. A shut gate on that front still draws; an open one does not.
   const s = mesh.userData.shopStream;
+  s.permOnly = 0;
+  s.anyDynamicShown = 0;
   const src = s.base;
   const ids = s.ids;
   let n = 0;
@@ -40523,12 +40812,76 @@ function packShopStay(mesh) {
   if (col) mesh.instanceColor.needsUpdate = true;
   if (s.packedBay) mesh.userData.bayData = s.packedBay;
 }
-function packShopMesh(mesh) {
+function packShopPermStay(mesh) {
   const s = mesh.userData.shopStream;
+  if (!s.hasPermStay) {
+    if (s.anyDynamicShown) {
+      s.shown.fill(0);
+      s.anyDynamicShown = 0;
+    }
+    s.permOnly = 1;
+    if (s.lastN !== 0 || mesh.visible) {
+      s.lastN = 0;
+      s.lastHash = 0;
+      parkInstanceMesh(mesh);
+    }
+    return;
+  }
+  if (s.permOnly && !s.anyDynamicShown) return;
+  const src = s.base;
+  const ids = s.ids;
+  let n = 0;
+  for (let i = 0; i < s.n; i++) {
+    const flag = s.hours ? s.hours[i] : 0;
+    const show = !flag && s.stay[i] === 1;
+    s.shown[i] = show ? 1 : 0;
+    if (show) ids[n++] = i;
+  }
+  s.permOnly = 1;
+  s.anyDynamicShown = 0;
+  if (n < 1) {
+    s.lastN = 0;
+    s.lastHash = 0;
+    parkInstanceMesh(mesh);
+    return;
+  }
+  let h = 2166136261;
+  for (let p = 0; p < n; p++) h = Math.imul(h ^ ids[p], 16777619);
+  const rearmed = armInstanceMesh(mesh, n, s.color ? n : 0);
+  if (!rearmed && mesh.visible && mesh.count === n && s.lastN === n && s.lastHash === h) return;
+  s.lastN = n;
+  s.lastHash = h;
+  const dst = mesh.instanceMatrix.array;
+  const col = s.color ? mesh.instanceColor.array : null;
+  for (let p = 0; p < n; p++) {
+    const i = ids[p];
+    const a = i * 16;
+    const b = p * 16;
+    for (let k = 0; k < 16; k++) dst[b + k] = src[a + k];
+    if (col) {
+      const ca = i * 3;
+      const cb = p * 3;
+      col[cb] = s.color[ca];
+      col[cb + 1] = s.color[ca + 1];
+      col[cb + 2] = s.color[ca + 2];
+    }
+    if (s.packedBay) s.packedBay[p] = s.bay[i];
+  }
+  mesh.visible = true;
+  mesh.count = n;
+  mesh.instanceMatrix.needsUpdate = true;
+  if (col) mesh.instanceColor.needsUpdate = true;
+  if (s.packedBay) mesh.userData.bayData = s.packedBay;
+}
+function packShopMesh(mesh, angLead, wetOn, wetY) {
+  const s = mesh.userData.shopStream;
+  s.permOnly = 0;
   const src = s.base;
   const cam = camera.position;
   const ids = s.ids;
+  const lead = angLead || 0;
   let n = 0;
+  let dynShown = 0;
   for (let i = 0; i < s.n; i++) {
     const flag = s.hours ? s.hours[i] : 0;
     const trade = s.trade ? s.trade[i] : 0;
@@ -40541,17 +40894,30 @@ function packShopMesh(mesh) {
       const dx = s.px[i] - cam.x;
       const dy = s.py[i] - cam.y;
       const dz = s.pz[i] - cam.z;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      const r0 = s.pr[i];
       const held = s.shown[i];
-      const reach = held ? 108 : 96;
-      keeperView.sphere.center.set(s.px[i], s.py[i], s.pz[i]);
-      keeperView.sphere.radius = s.pr[i] + (held ? 2.6 : 0.55);
-      show = dx * dx + dy * dy + dz * dz < reach * reach
-        && keeperView.frustum.intersectsSphere(keeperView.sphere);
+      const maxD = (held ? 108 : 96) + r0;
+      if (d2 < maxD * maxD) {
+        const dist = Math.sqrt(d2);
+        const baseGuard = 1.65 + (0.095 + lead) * dist;
+        const guard = held ? Math.max(2.6, baseGuard + 0.9) : baseGuard;
+        keeperView.sphere.center.set(s.px[i], s.py[i], s.pz[i]);
+        keeperView.sphere.radius = r0 + guard;
+        show = keeperView.frustum.intersectsSphere(keeperView.sphere);
+        if (!show && wetOn && d2 < 42 * 42 && s.py[i] + r0 >= wetY - 0.5 && s.py[i] - r0 <= wetY + 14) {
+          keeperView.sphere.center.y = 2 * wetY - s.py[i];
+          keeperView.sphere.radius = r0 + 1.25;
+          show = keeperView.frustum.intersectsSphere(keeperView.sphere);
+        }
+      }
+      if (show) dynShown = 1;
     }
     s.shown[i] = show ? 1 : 0;
     if (!show) continue;
     ids[n++] = i;
   }
+  s.anyDynamicShown = dynShown;
   if (n < 1) {
     s.lastN = 0;
     s.lastHash = 0;
@@ -40586,11 +40952,15 @@ function packShopMesh(mesh) {
   if (s.packedBay) mesh.userData.bayData = s.packedBay;
 }
 function syncShopFronts() {
-  if (!shopStreams.length) return;
+  const len = shopStreams.length;
+  if (!len) return;
   const flipped = shopsHourFlip;
   shopsHourFlip = false;
-  const budget = pace.tier === 0 ? 12 : 20;
+  const stayBudget = pace.tier === 0 ? 48 : 96;
   if (!streetPropsLive()) {
+    streamMotion.ready = false;
+    streamMotion.angVel = 0;
+    streamMotion.angLead = 0;
     if (shopCam.walk || flipped || !shopCam.stayPacked) {
       shopCam.walk = false;
       shopCam.stayPacked = true;
@@ -40599,10 +40969,10 @@ function syncShopFronts() {
       shopCam.cursor = 0;
     }
     if (shopCam.pending && shopCam.mode === "stay") {
-      const end = Math.min(shopStreams.length, shopCam.cursor + budget);
+      const end = Math.min(len, shopCam.cursor + stayBudget);
       for (let i = shopCam.cursor; i < end; i++) packShopStay(shopStreams[i]);
       shopCam.cursor = end;
-      if (end >= shopStreams.length) {
+      if (end >= len) {
         shopCam.pending = false;
         if (!walkMode) releaseUnusedTextures();
       }
@@ -40610,32 +40980,93 @@ function syncShopFronts() {
     return;
   }
   const nowS = performance.now() * 0.001;
+  stepStreamMotion(nowS);
   let startPass = false;
   if (flipped || !shopCam.walk || shopCam.mode !== "walk") {
     startPass = true;
-  } else if (!shopCam.pending && nowS >= (shopCam.nextAt || 0)) {
+  } else {
+    const d2 = shopCam.pos.distanceToSquared(camera.position);
     const turned = Math.abs(shopCam.quat.dot(camera.quaternion));
-    // Repack only after ~2.5 m movement or ~10 deg turn, capped at ~8 Hz.
-    if (shopCam.pos.distanceToSquared(camera.position) >= 6.25 || turned <= 0.996) {
+    // Immediate restart on rapid turns (>= ~7.6 deg) or >= 2 m travel even mid-pass;
+    // steady-state repacks fire at >= ~4.4 deg or >= 1.1 m capped at ~22 Hz.
+    if (d2 >= 4.0 || turned <= 0.9978 || (nowS >= (shopCam.nextAt || 0) && (d2 >= 1.21 || turned <= 0.99926))) {
       startPass = true;
     }
   }
+  if (!shopCam.todo || shopCam.todo.length !== len) {
+    shopCam.todo = new Uint8Array(len);
+    shopCam.farStart = 0;
+  }
   if (startPass) {
-    shopCam.nextAt = nowS + 0.12;
+    shopCam.nextAt = nowS + 0.045;
     shopCam.walk = true;
     shopCam.stayPacked = false;
     shopCam.mode = "walk";
     shopCam.pending = true;
     shopCam.cursor = 0;
+    shopCam.todo.fill(1);
     shopCam.pos.copy(camera.position);
     shopCam.quat.copy(camera.quaternion);
   }
   if (!shopCam.pending) return;
   refreshFigureView();
-  const end = Math.min(shopStreams.length, shopCam.cursor + budget);
-  for (let i = shopCam.cursor; i < end; i++) packShopMesh(shopStreams[i]);
-  shopCam.cursor = end;
-  if (end >= shopStreams.length) shopCam.pending = false;
+  const wm = streamWetMirrorState();
+  const cam = camera.position;
+  const angLead = streamMotion.angLead;
+  const farBudget = pace.tier === 0 ? 36 : 64;
+  const todo = shopCam.todo;
+  const startIdx = shopCam.farStart || 0;
+  let farUsed = 0;
+  let stillPending = 0;
+  let nextStart = startIdx;
+  for (let step = 0; step < len; step++) {
+    const idx = (startIdx + step) % len;
+    if (!todo[idx]) continue;
+    const mesh = shopStreams[idx];
+    const s = mesh.userData.shopStream;
+    const cdx = s.cellCx - cam.x;
+    const cdy = s.cellCy - cam.y;
+    const cdz = s.cellCz - cam.z;
+    const cd2 = cdx * cdx + cdy * cdy + cdz * cdz;
+    const maxCellD = 108 + s.cellR;
+    let cellVis = cd2 < maxCellD * maxCellD;
+    let cDist = 0;
+    if (cellVis) {
+      cDist = Math.sqrt(cd2);
+      const maxGuard = Math.max(2.6, 1.65 + (0.095 + angLead) * (cDist + s.cellR) + 0.9);
+      keeperView.sphere.center.set(s.cellCx, s.cellCy, s.cellCz);
+      keeperView.sphere.radius = s.cellR + maxGuard;
+      cellVis = keeperView.frustum.intersectsSphere(keeperView.sphere);
+      if (!cellVis && wm.on && cDist - s.cellR < 42 && s.cellCy + s.cellR >= wm.y - 0.5 && s.cellCy - s.cellR <= wm.y + 14) {
+        keeperView.sphere.center.y = 2 * wm.y - s.cellCy;
+        keeperView.sphere.radius = s.cellR + 1.5;
+        cellVis = keeperView.frustum.intersectsSphere(keeperView.sphere);
+      }
+    }
+    if (!cellVis) {
+      packShopPermStay(mesh);
+      todo[idx] = 0;
+      continue;
+    }
+    // Always pack nearby visible cells (within 56 m) atomically on Frame 0 so storefronts never assemble piece-by-piece.
+    if (cDist - s.cellR <= 56) {
+      packShopMesh(mesh, angLead, wm.on, wm.y);
+      todo[idx] = 0;
+      continue;
+    }
+    if (farUsed < farBudget) {
+      packShopMesh(mesh, angLead, wm.on, wm.y);
+      todo[idx] = 0;
+      farUsed++;
+      nextStart = (idx + 1) % len;
+    } else {
+      if (!stillPending) nextStart = idx;
+      stillPending++;
+    }
+  }
+  shopCam.farStart = nextStart;
+  shopCam.cursor = stillPending ? nextStart : len;
+  shopCam.pending = stillPending > 0;
 }
 separateInstColorMaterials(scene);
 captureShopStreams();
@@ -40858,10 +41289,21 @@ const alleyStreams = [];
 const alleyNets = [];
 function captureAlleyStreams() {
   const m = new THREE.Matrix4();
+  city.updateMatrixWorld(true);
   city.traverse(mesh => {
     if (!mesh.userData) return;
     if (!mesh.isInstancedMesh) {
-      if (mesh.userData.alley && mesh.isMesh) alleyNets.push(mesh);
+      if (mesh.userData.alley && mesh.isMesh) {
+        if (mesh.geometry) {
+          if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+          if (mesh.geometry.boundingSphere) {
+            const ns = mesh.geometry.boundingSphere.clone().applyMatrix4(mesh.matrixWorld);
+            if (!(ns.radius > 0)) ns.radius = 2.4;
+            mesh.userData.netSphere = ns;
+          }
+        }
+        alleyNets.push(mesh);
+      }
       return;
     }
     if (!mesh.userData.alley && !mesh.userData.cageProp) return;
@@ -40872,16 +41314,35 @@ function captureAlleyStreams() {
     const pz = new Float32Array(n);
     const pr = new Float32Array(n);
     const ub = shopPieceBounds(mesh.geometry);
+    let minX = 1e9, minY = 1e9, minZ = 1e9, maxX = -1e9, maxY = -1e9, maxZ = -1e9;
     for (let i = 0; i < n; i++) {
       mesh.getMatrixAt(i, m);
       const e = m.elements;
-      px[i] = e[12];
-      py[i] = e[13];
-      pz[i] = e[14];
+      const x = e[0] * ub.cx + e[4] * ub.cy + e[8] * ub.cz + e[12];
+      const y = e[1] * ub.cx + e[5] * ub.cy + e[9] * ub.cz + e[13];
+      const z = e[2] * ub.cx + e[6] * ub.cy + e[10] * ub.cz + e[14];
       const sx = Math.hypot(e[0], e[1], e[2]);
       const sy = Math.hypot(e[4], e[5], e[6]);
       const sz = Math.hypot(e[8], e[9], e[10]);
-      pr[i] = ub.r * Math.max(sx, sy, sz, 0.05) + 0.35;
+      const r = ub.r * Math.max(sx, sy, sz, 0.05) + 0.35;
+      px[i] = x;
+      py[i] = y;
+      pz[i] = z;
+      pr[i] = r;
+      if (x - r < minX) minX = x - r;
+      if (y - r < minY) minY = y - r;
+      if (z - r < minZ) minZ = z - r;
+      if (x + r > maxX) maxX = x + r;
+      if (y + r > maxY) maxY = y + r;
+      if (z + r > maxZ) maxZ = z + r;
+    }
+    const cellCx = (minX + maxX) * 0.5;
+    const cellCy = (minY + maxY) * 0.5;
+    const cellCz = (minZ + maxZ) * 0.5;
+    let cellR = 0.25;
+    for (let i = 0; i < n; i++) {
+      const d = Math.hypot(px[i] - cellCx, py[i] - cellCy, pz[i] - cellCz) + pr[i];
+      if (d > cellR) cellR = d;
     }
     const col = mesh.instanceColor ? mesh.instanceColor.array : null;
     const axisAttr = mesh.geometry && mesh.geometry.attributes && mesh.geometry.attributes.sheetAxis;
@@ -40889,6 +41350,7 @@ function captureAlleyStreams() {
     mesh.userData.alleyStream = {
       n: n,
       px: px, py: py, pz: pz, pr: pr,
+      cellCx: cellCx, cellCy: cellCy, cellCz: cellCz, cellR: cellR,
       base: mesh.instanceMatrix.array.slice(0, n * 16),
       color: col ? col.slice(0, n * 3) : null,
       axis: axisAttr ? axisAttr.array.slice(0) : null,
@@ -40900,7 +41362,10 @@ function captureAlleyStreams() {
   });
 }
 function streetPropsLive() {
-  return !!(walkMode && !walkGlide && camera.position.y < 48);
+  if (!walkMode || camera.position.y >= 48) return false;
+  if (!walkGlide) return true;
+  const u = walkGlide.u || 0;
+  return camera.position.y < 36 && u >= (walkGlide.direct ? 0.42 : 0.62);
 }
 function syncAlleyStreams() {
   const live = streetPropsLive();
@@ -40924,22 +41389,54 @@ function syncAlleyStreams() {
     syncAlleyStreams.quat = new THREE.Quaternion();
   }
   const nowA = performance.now() * 0.001;
-  if (!syncAlleyStreams.parked && nowA < (syncAlleyStreams.nextAt || 0)) return;
-  const moved = syncAlleyStreams.parked
-    || syncAlleyStreams.cam.distanceToSquared(camera.position) > 2.25
-    || Math.abs(syncAlleyStreams.quat.dot(camera.quaternion)) < 0.996;
+  stepStreamMotion(nowA);
+  const wasParked = !!syncAlleyStreams.parked;
+  const d2Cam = wasParked ? 1e9 : syncAlleyStreams.cam.distanceToSquared(camera.position);
+  const turned = wasParked ? 0 : Math.abs(syncAlleyStreams.quat.dot(camera.quaternion));
+  const moved = wasParked
+    || d2Cam >= 4.0
+    || turned <= 0.9978
+    || (nowA >= (syncAlleyStreams.nextAt || 0) && (d2Cam >= 1.21 || turned <= 0.99926));
   syncAlleyStreams.parked = false;
   syncAlleyStreams.hardParked = false;
   if (!moved) return;
-  syncAlleyStreams.nextAt = nowA + 0.12;
+  syncAlleyStreams.nextAt = nowA + 0.045;
   syncAlleyStreams.cam.copy(camera.position);
   syncAlleyStreams.quat.copy(camera.quaternion);
   refreshFigureView();
+  const wm = streamWetMirrorState();
+  const angLead = streamMotion.angLead;
   const cam = camera.position;
-  const reach = 78 * 78;
+  const baseReach = 82;
   for (let s = 0; s < alleyStreams.length; s++) {
     const mesh = alleyStreams[s];
     const rec = mesh.userData.alleyStream;
+    const cdx = rec.cellCx - cam.x;
+    const cdy = rec.cellCy - cam.y;
+    const cdz = rec.cellCz - cam.z;
+    const cd2 = cdx * cdx + cdy * cdy + cdz * cdz;
+    const maxCellD = baseReach + rec.cellR;
+    let cellVis = cd2 <= maxCellD * maxCellD;
+    if (cellVis) {
+      const cDist = Math.sqrt(cd2);
+      const cellGuard = 1.65 + (0.095 + angLead) * (cDist + rec.cellR);
+      keeperView.sphere.center.set(rec.cellCx, rec.cellCy, rec.cellCz);
+      keeperView.sphere.radius = rec.cellR + cellGuard;
+      cellVis = keeperView.frustum.intersectsSphere(keeperView.sphere);
+      if (!cellVis && wm.on && cDist - rec.cellR < 42 && rec.cellCy + rec.cellR >= wm.y - 0.5 && rec.cellCy - rec.cellR <= wm.y + 14) {
+        keeperView.sphere.center.y = 2 * wm.y - rec.cellCy;
+        keeperView.sphere.radius = rec.cellR + 1.5;
+        cellVis = keeperView.frustum.intersectsSphere(keeperView.sphere);
+      }
+    }
+    if (!cellVis) {
+      if (rec.lastN !== 0 || mesh.visible) {
+        rec.lastN = 0;
+        rec.lastHash = 0;
+        parkInstanceMesh(mesh);
+      }
+      continue;
+    }
     const src = rec.base;
     const ids = rec.ids;
     let n = 0;
@@ -40947,10 +41444,21 @@ function syncAlleyStreams() {
       const dx = rec.px[i] - cam.x;
       const dy = rec.py[i] - cam.y;
       const dz = rec.pz[i] - cam.z;
-      if (dx * dx + dy * dy + dz * dz > reach) continue;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      const r0 = rec.pr[i];
+      const maxD = baseReach + r0;
+      if (d2 > maxD * maxD) continue;
+      const dist = Math.sqrt(d2);
+      const guard = 1.65 + (0.095 + angLead) * dist;
       keeperView.sphere.center.set(rec.px[i], rec.py[i], rec.pz[i]);
-      keeperView.sphere.radius = rec.pr[i];
-      if (!keeperView.frustum.intersectsSphere(keeperView.sphere)) continue;
+      keeperView.sphere.radius = r0 + guard;
+      let show = keeperView.frustum.intersectsSphere(keeperView.sphere);
+      if (!show && wm.on && d2 < 42 * 42 && rec.py[i] + r0 >= wm.y - 0.5 && rec.py[i] - r0 <= wm.y + 14) {
+        keeperView.sphere.center.y = 2 * wm.y - rec.py[i];
+        keeperView.sphere.radius = r0 + 1.25;
+        show = keeperView.frustum.intersectsSphere(keeperView.sphere);
+      }
+      if (!show) continue;
       ids[n++] = i;
     }
     if (!n) {
@@ -40991,13 +41499,23 @@ function syncAlleyStreams() {
   }
   for (let i = 0; i < alleyNets.length; i++) {
     const net = alleyNets[i];
-    const p = net.position;
-    const dx = p.x - cam.x;
-    const dy = p.y - cam.y;
-    const dz = p.z - cam.z;
-    keeperView.sphere.center.set(p.x, p.y, p.z);
-    keeperView.sphere.radius = 2.4;
-    const show = dx * dx + dy * dy + dz * dz < reach && keeperView.frustum.intersectsSphere(keeperView.sphere);
+    const ns = net.userData.netSphere;
+    const nx = ns ? ns.center.x : net.position.x;
+    const ny = ns ? ns.center.y : net.position.y;
+    const nz = ns ? ns.center.z : net.position.z;
+    const nr = ns ? ns.radius : 2.4;
+    const dx = nx - cam.x;
+    const dy = ny - cam.y;
+    const dz = nz - cam.z;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    const maxD = baseReach + nr;
+    let show = d2 <= maxD * maxD;
+    if (show) {
+      const dist = Math.sqrt(d2);
+      keeperView.sphere.center.set(nx, ny, nz);
+      keeperView.sphere.radius = nr + 1.65 + (0.095 + angLead) * dist;
+      show = keeperView.frustum.intersectsSphere(keeperView.sphere);
+    }
     if (!show) parkNet(net);
     else {
       net.userData.geoParked = false;
@@ -42003,15 +42521,29 @@ function clearRoofVisit() {
   }
   roofVisit.length = 0;
 }
-function spawnRoofVisit() {
-  clearRoofVisit();
-  if (!roofStay) return;
-  roofStay.kidsOut = roofKidsOut();
-  if (!roofStay.kidsOut) return;
+function spawnRoofVisit(opt) {
+  const target = (opt && opt.deck) ? opt : roofStay;
+  if (!target) {
+    clearRoofVisit();
+    return;
+  }
+  const out = roofKidsOut();
+  if (!out) {
+    if (roofStay) roofStay.kidsOut = false;
+    clearRoofVisit();
+    return;
+  }
+  const hiddenOnly = !!(opt && opt.hiddenOnly);
+  if (hiddenOnly) refreshFigureView();
+  else {
+    clearRoofVisit();
+    if (roofStay) roofStay.kidsOut = true;
+  }
   const n = 2 + ((Math.random() * 3) | 0);
-  const x0 = roofStay.x0, x1 = roofStay.x1, z0 = roofStay.z0, z1 = roofStay.z1;
+  const x0 = target.x0, x1 = target.x1, z0 = target.z0, z1 = target.z1;
   if (!(x1 - x0 > 1.2) || !(z1 - z0 > 1.2)) return;
-  const blocks = roofStay.blocks || [];
+  const deckY = target.y;
+  const blocks = target.blocks || [];
   const boxes = [];
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i];
@@ -42023,23 +42555,39 @@ function spawnRoofVisit() {
     boxes.push({ x0: xA, x1: xB, z0: zA, z1: zB });
   }
   const group = {
-    deck: roofStay.deck,
+    deck: target.deck,
     minX: x0, maxX: x1, minZ: z0, maxZ: z1,
     boxes: boxes, kids: [], mode: "play", until: 0, it: 0, tagAt: 0,
-    rand: mulberry32((x0 * 13 + z0 * 17 + roofStay.y) | 0)
+    rand: mulberry32((x0 * 13 + z0 * 17 + deckY) | 0)
   };
-  const door = roofStay.door;
+  const door = target.door;
+  const hasLand = opt && opt.landX != null && opt.landZ != null;
+  let clearedHidden = false;
   for (let i = 0; i < n; i++) {
-    let spot = roofPick(group);
-    if (!spot) break;
-    for (let t = 0; t < 6 && door && Math.hypot(spot.x - door.upX, spot.z - door.upZ) < 1.3; t++) {
-      const nextSpot = roofPick(group);
-      if (nextSpot) spot = nextSpot;
+    let spot = null;
+    const tries = hiddenOnly ? 16 : 8;
+    for (let t = 0; t < tries; t++) {
+      const cand = roofPick(group);
+      if (!cand) break;
+      if (door && Math.hypot(cand.x - door.upX, cand.z - door.upZ) < 1.3 && (hiddenOnly || t < tries - 1)) continue;
+      if (hasLand && Math.hypot(cand.x - opt.landX, cand.z - opt.landZ) < 1.5 && t < tries - 1) continue;
+      if (hiddenOnly && figureViewGap(cand.x, deckY + 0.75, cand.z, 1.35) >= -0.25) continue;
+      spot = cand;
+      break;
+    }
+    if (!spot) {
+      if (hiddenOnly) continue;
+      spot = roofPick(group);
+      if (!spot) break;
+    }
+    if (hiddenOnly && !clearedHidden) {
+      clearRoofVisit();
+      clearedHidden = true;
     }
     const key = STUDIO_KIDS[(Math.random() * STUDIO_KIDS.length) | 0];
     const spec = wearCopy(STUDIO[key], { gait: "walk" });
     const fig = makeCitizen(spec);
-    const home = { x: spot.x, z: spot.z, y: roofStay.y, group: group, goalX: spot.x, goalZ: spot.z, pauseUntil: 0 };
+    const home = { x: spot.x, z: spot.z, y: deckY, group: group, goalX: spot.x, goalZ: spot.z, pauseUntil: 0 };
     roofClamp(group, home);
     fig.userData.roof = home;
     fig.userData.offset = i * 0.85;
@@ -42052,6 +42600,7 @@ function spawnRoofVisit() {
     roofVisit.push(fig);
     group.kids.push(fig);
   }
+  if (hiddenOnly && clearedHidden && roofStay) roofStay.kidsOut = true;
 }
 function stepRoofVisit(now) {
   if (!roofVisit.length || !roofStay) return;
@@ -42147,10 +42696,23 @@ function stepRoofKids(now) {
   }
   const out = roofKidsOut();
   if (roofStay.kidsOut !== out) {
-    if (out) spawnRoofVisit();
-    else {
-      roofStay.kidsOut = false;
-      if (roofVisit.length) clearRoofVisit();
+    if (out) {
+      spawnRoofVisit({ hiddenOnly: true });
+    } else {
+      refreshFigureView();
+      let seen = false;
+      for (let i = 0; i < roofVisit.length; i++) {
+        const fig = roofVisit[i];
+        const home = fig && fig.userData && fig.userData.roof;
+        if (home && figureRemember(fig.userData, home.x, home.y + 0.75, home.z)) {
+          seen = true;
+          break;
+        }
+      }
+      if (!seen) {
+        roofStay.kidsOut = false;
+        if (roofVisit.length) clearRoofVisit();
+      }
     }
   }
   if (roofVisit.length) stepRoofVisit(now);
@@ -42709,10 +43271,81 @@ function releaseCanvasSources() {
     }
   });
 }
+let streamTexList = null;
+let walkTexCursor = 0;
+function collectStreamTextures() {
+  if (streamTexList) return streamTexList;
+  const seen = new Set();
+  const out = [];
+  function addTex(tex) {
+    if (!tex || !tex.isTexture || tex.isRenderTargetTexture || tex.isCubeTexture) return;
+    if (tex === wetReflect.texture || tex === roofReflect.texture) return;
+    if (seen.has(tex)) return;
+    seen.add(tex);
+    out.push(tex);
+  }
+  function addMat(mat) {
+    if (!mat) return;
+    if (Array.isArray(mat)) {
+      for (let i = 0; i < mat.length; i++) addMat(mat[i]);
+      return;
+    }
+    for (let k = 0; k < PARK_TEX_KEYS.length; k++) addTex(mat[PARK_TEX_KEYS[k]]);
+    const uniforms = mat.uniforms;
+    if (uniforms) {
+      for (const key in uniforms) {
+        const val = uniforms[key] && uniforms[key].value;
+        if (val && val.isTexture) addTex(val);
+      }
+    }
+  }
+  const groups = [
+    typeof shopStreams !== "undefined" ? shopStreams : null,
+    typeof alleyStreams !== "undefined" ? alleyStreams : null,
+    typeof alleyNets !== "undefined" ? alleyNets : null
+  ];
+  for (let g = 0; g < groups.length; g++) {
+    const arr = groups[g];
+    if (!arr) continue;
+    for (let i = 0; i < arr.length; i++) {
+      const m = arr[i] && (arr[i].mesh || arr[i]);
+      if (m && m.material) addMat(m.material);
+    }
+  }
+  if (typeof shopCache !== "undefined" && shopCache) {
+    const keys = Object.keys(shopCache);
+    for (let i = 0; i < keys.length; i++) {
+      const v = shopCache[keys[i]];
+      if (!v) continue;
+      if (v.isTexture) addTex(v);
+      if (v.isMaterial) addMat(v);
+      if (v.mat && v.mat.isMaterial) addMat(v.mat);
+    }
+  }
+  streamTexList = out;
+  return out;
+}
+function stepWalkTexPrewarm(budget) {
+  if (glContextLost || typeof renderer.initTexture !== "function") return true;
+  const list = collectStreamTextures();
+  let uploaded = 0;
+  while (walkTexCursor < list.length && uploaded < budget) {
+    const tex = list[walkTexCursor++];
+    if (!tex || !tex.image) continue;
+    const props = renderer.properties.get(tex);
+    if (props && props.__webglTexture) continue;
+    if (tex.userData && tex.userData.srcReleased) continue;
+    renderer.initTexture(tex);
+    uploaded++;
+  }
+  return walkTexCursor >= list.length;
+}
 let canvasReleasePass = 0;
 let canvasReleaseWalk = false;
 function renderFrame() {
   if (glContextLost) return;
+  if (!walkMode) walkTexCursor = 0;
+  else if (walkTexCursor < (streamTexList ? streamTexList.length : 1e9)) stepWalkTexPrewarm(walkGlide ? 3 : 2);
   syncFxGrade();
   renderWetReflection();
   renderRoofReflection();
@@ -42732,7 +43365,7 @@ function renderFrame() {
   if (canvasReleasePass < 2) {
     canvasReleasePass++;
     if (canvasReleasePass === 2) releaseCanvasSources();
-  } else if (walkMode && !walkGlide && !canvasReleaseWalk) {
+  } else if (walkMode && !walkGlide && !canvasReleaseWalk && (!streamTexList || walkTexCursor >= streamTexList.length)) {
     canvasReleaseWalk = true;
     setTimeout(releaseCanvasSources, 450);
   }
@@ -43784,14 +44417,52 @@ function flushFigure(fig) {
     const prevRain = rain ? rain.visible : false;
     const prevSplash = splash ? splash.visible : false;
     const prevDrip = typeof dripMesh !== "undefined" && dripMesh ? dripMesh.visible : false;
-    if (rain) rain.visible = true;
-    if (splash) splash.visible = true;
-    if (typeof dripMesh !== "undefined" && dripMesh) dripMesh.visible = true;
-    camera.updateMatrixWorld();
-    renderer.compile(scene, camera);
-    if (rain) rain.visible = prevRain;
-    if (splash) splash.visible = prevSplash;
-    if (typeof dripMesh !== "undefined" && dripMesh) dripMesh.visible = prevDrip;
+    const heldStreams = [];
+    const seenMatVariants = new Set();
+    const streamGroups = [
+      typeof shopStreams !== "undefined" ? shopStreams : null,
+      typeof alleyStreams !== "undefined" ? alleyStreams : null,
+      typeof alleyNets !== "undefined" ? alleyNets : null
+    ];
+    for (let g = 0; g < streamGroups.length; g++) {
+      const arr = streamGroups[g];
+      if (!arr) continue;
+      for (let i = 0; i < arr.length; i++) {
+        const m = arr[i] && (arr[i].mesh || arr[i]);
+        if (!m || !m.material) continue;
+        if (m.isInstancedMesh && meshNeedsInstColor(m) && !m.instanceColor) m.instanceColor = gpuStubColor();
+        const matKey = (Array.isArray(m.material) ? m.material.map(x => x && x.uuid).join(",") : m.material.uuid)
+          + "|" + (m.isInstancedMesh ? 1 : 0)
+          + "|" + (m.instanceColor ? 1 : 0)
+          + "|" + (m.geometry && m.geometry.attributes && m.geometry.attributes.sheetAxis ? 1 : 0);
+        if (seenMatVariants.has(matKey)) continue;
+        seenMatVariants.add(matKey);
+        if (!m.visible || (m.isInstancedMesh && m.count < 1)) {
+          heldStreams.push({ mesh: m, vis: m.visible, count: m.isInstancedMesh ? m.count : 0 });
+          m.visible = true;
+          if (m.isInstancedMesh && m.count < 1) m.count = 1;
+        }
+      }
+    }
+    try {
+      if (rain) rain.visible = true;
+      if (splash) splash.visible = true;
+      if (typeof dripMesh !== "undefined" && dripMesh) dripMesh.visible = true;
+      camera.updateMatrixWorld();
+      renderer.compile(scene, camera);
+    } finally {
+      for (let i = 0; i < heldStreams.length; i++) {
+        const h = heldStreams[i];
+        h.mesh.visible = h.vis;
+        if (h.mesh.isInstancedMesh) h.mesh.count = h.count;
+      }
+      if (rain) rain.visible = prevRain;
+      if (splash) splash.visible = prevSplash;
+      if (typeof dripMesh !== "undefined" && dripMesh) dripMesh.visible = prevDrip;
+    }
+    if (pace.tier >= 1 && typeof stepWalkTexPrewarm === "function") {
+      stepWalkTexPrewarm(1e6);
+    }
     if (dummy) {
       if (typeof releaseCitizen === "function" && releaseCitizen(dummy)) {
         // Retained in citizenPool for immediate walk-entry reuse.
@@ -44039,9 +44710,8 @@ function flushFigure(fig) {
     }
   }
   syncKeepers(now);
-  const shopWaking = streetPropsLive() && !shopCam.walk;
   syncShopFronts();
-  if (!shopWaking) syncAlleyStreams();
+  syncAlleyStreams();
   for (let ki = 0; ki < keepers.length; ki++) {
     const kf = keepers[ki];
     if (kf && kf.visible && !(kf.userData && kf.userData.doze)) stepKeeper(kf, now);
