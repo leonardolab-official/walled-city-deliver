@@ -1,4 +1,4 @@
-// Hex color validation and normalization utilities for JSON config authoring ("#rrggbb" -> Three.js hex int, RGB byte tuple, or CSS hex).
+// Hex color validation and normalization utilities for JSON config authoring ("#rrggbb" -> Three.js hex int, RGB byte tuple, unit RGB, or CSS hex).
 
 const HEX6_RE = /^#[0-9a-fA-F]{6}$/;
 const HEX3_RE = /^#[0-9a-fA-F]{3}$/;
@@ -49,6 +49,11 @@ export class ColorUtils {
     return Object.freeze([(n >> 16) & 255, (n >> 8) & 255, n & 255]);
   }
 
+  static toUnitRgb(value) {
+    const [r, g, b] = ColorUtils.toRgbTuple(value);
+    return Object.freeze([r / 255, g / 255, b / 255]);
+  }
+
   static mapHexObject(record) {
     if (!record || typeof record !== "object") {
       throw new TypeError("Expected color map object");
@@ -56,6 +61,28 @@ export class ColorUtils {
     const out = {};
     for (const [key, val] of Object.entries(record)) {
       out[key] = ColorUtils.toHexInt(val);
+    }
+    return Object.freeze(out);
+  }
+
+  static mapCssObject(record) {
+    if (!record || typeof record !== "object") {
+      throw new TypeError("Expected CSS color map object");
+    }
+    const out = {};
+    for (const [key, val] of Object.entries(record)) {
+      out[key] = ColorUtils.toCssHex(val);
+    }
+    return Object.freeze(out);
+  }
+
+  static mapUnitRgbObject(record) {
+    if (!record || typeof record !== "object") {
+      throw new TypeError("Expected unit-RGB color map object");
+    }
+    const out = {};
+    for (const [key, val] of Object.entries(record)) {
+      out[key] = ColorUtils.toUnitRgb(val);
     }
     return Object.freeze(out);
   }

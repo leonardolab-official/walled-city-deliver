@@ -1,0 +1,614 @@
+{
+  "tvYaw": 2.48,
+  "openYc": 1.28,
+  "winLightCell": 12,
+  "winCell": 36,
+  "materials": {
+    "brickColor": "#6a645c",
+    "yamenStoneColor": "#7a746c",
+    "doorRedColor": "#7a2e28",
+    "woodColor": "#8a7868",
+    "darkHoleColor": "#141210",
+    "censerColor": "#6e726e",
+    "lanternColor": "#9d1c1c"
+  },
+  "compound": {
+    "youthCentre": {
+      "x": 82,
+      "z": 39.05,
+      "w": 41.18,
+      "d": 12.43,
+      "h": 5.6,
+      "floors": 2,
+      "name": "青年中心",
+      "sign": "w",
+      "open": [
+        "w"
+      ],
+      "cement": true,
+      "wet": true,
+      "door": {
+        "face": "w",
+        "along0": 5.495,
+        "width": 1.44,
+        "notch": 0.85,
+        "capY": 2.18
+      }
+    },
+    "yiHokBuilding": {
+      "x": 82,
+      "z": 51.43,
+      "w": 17.24,
+      "d": 26.87,
+      "h": 20,
+      "floors": 8,
+      "name": "義學大樓",
+      "sign": "w",
+      "open": [
+        "w"
+      ],
+      "cement": true,
+      "wet": true,
+      "plaque": "door",
+      "noticeText": "通告",
+      "noticeBg": "#344638",
+      "noticeInk": "#e8e2cf",
+      "door": {
+        "face": "w",
+        "along0": 12.874999999999998,
+        "width": 1.12,
+        "notch": 0.85,
+        "capY": 2.1
+      }
+    },
+    "elderCentre": {
+      "x": 99.18,
+      "z": 51.43,
+      "w": 24,
+      "d": 33.12,
+      "mainD": 26.82,
+      "notchX": 4.24,
+      "storey": 3.15,
+      "floors": 2,
+      "name": "老人中心",
+      "southExtensionZ0": 78.25,
+      "southExtensionZ1": 84.55,
+      "southExtensionX0": 103.42,
+      "eastX1": 123.18
+    },
+    "yamenGate": {
+      "x": 91.15,
+      "z": 78.22,
+      "w": 12.27,
+      "d": 6.33,
+      "name": "衙門",
+      "lintelText": "ALMSHOUSE",
+      "lintelBg": "#cfc6b6",
+      "lintelInk": "#2a241c",
+      "flank": [
+        "w"
+      ]
+    }
+  },
+  "greatWell": {
+    "x": 57.75,
+    "z": 74.25,
+    "zone": "well",
+    "street": "大井街",
+    "name": "大井",
+    "curbBlocks": 10,
+    "curbH": 0.22,
+    "midR": 0.57,
+    "solidRadius": 0.66,
+    "probeClearRadius": 2.2,
+    "altStoneColor": "#d5cfc3"
+  },
+  "tinHauTemple": {
+    "h": 3.5,
+    "zone": "temple",
+    "street": "天后廟街",
+    "name": "天后廟",
+    "wallColor": "#8a847c",
+    "plaqueBg": "#5c2420",
+    "plaqueInk": "#f0ddb0",
+    "tabletText": "天后",
+    "tabletBg": "#6a1814",
+    "tabletInk": "#f3e6c4",
+    "incenseCoils": [
+      [
+        -0.36,
+        2.52
+      ],
+      [
+        0.06,
+        2.74
+      ],
+      [
+        0.42,
+        2.38
+      ]
+    ]
+  },
+  "shrine": {
+    "x": 21.2,
+    "z": 99,
+    "zone": "szkung",
+    "street": "社公街",
+    "name": "社壇",
+    "probeClearRadius": 2,
+    "tabletText": "社公",
+    "tabletBg": "#6e1814",
+    "tabletInk": "#f3e2b0"
+  },
+  "southEntryThreshold": {
+    "stoneColor": "#5a544c",
+    "gate": {
+      "w": 3,
+      "h": 0.12,
+      "d": 1.4,
+      "x": 104.5,
+      "y": 0.32,
+      "z": 119.2
+    },
+    "path": {
+      "w": 2.2,
+      "h": 0.06,
+      "d": 1.2,
+      "x": 104.5,
+      "y": 0.4,
+      "z": 119.5
+    }
+  },
+  "laneMouthReserves": [
+    {
+      "x": 81.85,
+      "z": 45.26,
+      "along": "z",
+      "half": 1.5
+    },
+    {
+      "x": 81.85,
+      "z": 64.86,
+      "along": "z",
+      "half": 1.6
+    },
+    {
+      "x": 113.3,
+      "z": 84.6,
+      "along": "x",
+      "half": 1.45
+    },
+    {
+      "x": 97.28,
+      "z": 84.6,
+      "along": "x",
+      "half": 1.7
+    },
+    {
+      "templeSouthOffsetZ": 0.15,
+      "along": "x",
+      "half": 1.35
+    }
+  ],
+  "skybridges": {
+    "color": "#5c564e",
+    "northSouth": [
+      {
+        "x": 9.75,
+        "width": 1.5,
+        "z0": 36,
+        "z1": 72,
+        "step": 14,
+        "floors": [
+          4,
+          7
+        ]
+      },
+      {
+        "x": 138.75,
+        "width": 1.5,
+        "z0": 42,
+        "z1": 74,
+        "step": 14,
+        "floors": [
+          4,
+          7
+        ]
+      },
+      {
+        "x": 180.75,
+        "width": 1.5,
+        "z0": 64,
+        "z1": 88,
+        "step": 14,
+        "floors": [
+          4,
+          7
+        ]
+      }
+    ],
+    "eastWest": [
+      {
+        "z": 90.75,
+        "width": 1.5,
+        "x0": 24,
+        "x1": 42,
+        "step": 9,
+        "floors": [
+          6
+        ]
+      }
+    ]
+  },
+  "northKerbFixtures": {
+    "kerbZ": -2.48,
+    "standpipeXs": [
+      24,
+      44,
+      68,
+      86,
+      112,
+      124,
+      156,
+      178
+    ],
+    "standpipeColor": "#7c8a7a",
+    "brassColor": "#7a6642",
+    "hydrantXs": [
+      12,
+      52,
+      98,
+      142,
+      184
+    ],
+    "hydrantRedColor": "#b2221c",
+    "hydrantIronColor": "#2c2824"
+  },
+  "alleyLamps": [
+    {
+      "x": 9.75,
+      "y": 3.2,
+      "z": 48,
+      "color": "#d7f0e4"
+    },
+    {
+      "x": 57.75,
+      "y": 2.6,
+      "z": 82,
+      "color": "#d4eee2"
+    },
+    {
+      "x": 104.25,
+      "y": 3.6,
+      "z": 100,
+      "color": "#c5ead2"
+    },
+    {
+      "x": 138.75,
+      "y": 3.4,
+      "z": 52,
+      "color": "#b7e2c8"
+    },
+    {
+      "x": 180.75,
+      "y": 3.2,
+      "z": 72,
+      "color": "#d7f0e4"
+    },
+    {
+      "x": 160,
+      "y": 2.4,
+      "z": 95.25,
+      "color": "#cbe9d8"
+    }
+  ],
+  "carriageLamps": {
+    "xStart": -16,
+    "xEnd": 236,
+    "xStep": 36,
+    "z": -2.55,
+    "aim": -1,
+    "reach": 2.05,
+    "poleH": 7.45,
+    "armRise": 0.52,
+    "metalColor": "#aab0b4",
+    "housingColor": "#7e858a",
+    "haloColor": "#ffd28a",
+    "lightColor": "#ffc982"
+  },
+  "alleyLaundryLines": [
+    {
+      "x": 9.75,
+      "y": 8,
+      "z": 52,
+      "turn": 0,
+      "color": "#6a4038"
+    },
+    {
+      "x": 57.75,
+      "y": 11,
+      "z": 84,
+      "turn": 0,
+      "color": "#5c584e"
+    },
+    {
+      "x": 138.75,
+      "y": 9,
+      "z": 58,
+      "turn": 0,
+      "color": "#4a6064"
+    },
+    {
+      "x": 36,
+      "y": 7,
+      "z": 90.75,
+      "turn": 1,
+      "color": "#6a5838"
+    }
+  ],
+  "perimeterClothColors": [
+    "#6a4038",
+    "#5c584e",
+    "#4a6064",
+    "#6a5838",
+    "#1c3036"
+  ],
+  "flyers": {
+    "barColors": [
+      "#c43a3a",
+      "#e6c15a",
+      "#3a6ec4",
+      "#141414"
+    ],
+    "sheets": [
+      {
+        "bg": "#f4efe4",
+        "ink": "#9c1c1c",
+        "lines": [
+          "牙科",
+          "補牙  脫牙"
+        ],
+        "phone": "3-712····",
+        "tall": 1
+      },
+      {
+        "bg": "#f6d2cc",
+        "ink": "#7a1418",
+        "lines": [
+          "牙科"
+        ],
+        "phone": "3-838····",
+        "tall": 1
+      },
+      {
+        "bg": "#f3e27a",
+        "ink": "#1c1a16",
+        "lines": [
+          "吉屋出租"
+        ],
+        "phone": "3-716····",
+        "tall": 1
+      },
+      {
+        "bg": "#f7f4ee",
+        "ink": "#b42318",
+        "lines": [
+          "吉",
+          "出租"
+        ],
+        "phone": "",
+        "tall": 0
+      },
+      {
+        "bg": "#8d1e1c",
+        "ink": "#f4e6c8",
+        "lines": [
+          "跌打"
+        ],
+        "phone": "3-964····",
+        "tall": 1
+      },
+      {
+        "bg": "#e7f0e4",
+        "ink": "#1d4a32",
+        "lines": [
+          "涼茶"
+        ],
+        "phone": "",
+        "tall": 0
+      },
+      {
+        "bg": "#e4eef6",
+        "ink": "#163a66",
+        "lines": [
+          "水電",
+          "通渠"
+        ],
+        "phone": "3-712····",
+        "tall": 1
+      },
+      {
+        "bg": "#f6e7a8",
+        "ink": "#3a2a14",
+        "lines": [
+          "通渠"
+        ],
+        "phone": "3-850····",
+        "tall": 0
+      },
+      {
+        "bg": "#fff8f2",
+        "ink": "#a32018",
+        "lines": [
+          "魚蛋",
+          "雲吞"
+        ],
+        "phone": "",
+        "tall": 1
+      },
+      {
+        "bg": "#f0d2b4",
+        "ink": "#6a2414",
+        "lines": [
+          "燒味"
+        ],
+        "phone": "",
+        "tall": 0
+      },
+      {
+        "bg": "#1c2438",
+        "ink": "#f2e2a8",
+        "lines": [
+          "錄影帶",
+          "新片"
+        ],
+        "phone": "3-728····",
+        "tall": 1,
+        "bars": 1
+      },
+      {
+        "bg": "#c43a62",
+        "ink": "#fff4ea",
+        "lines": [
+          "成人影視"
+        ],
+        "phone": "3-891····",
+        "tall": 1
+      },
+      {
+        "bg": "#f6f3ec",
+        "ink": "#1a1a1a",
+        "lines": [
+          "招聘",
+          "日薪"
+        ],
+        "phone": "",
+        "tall": 1
+      },
+      {
+        "bg": "#d9cbb6",
+        "ink": "#4a4038",
+        "lines": [],
+        "phone": "",
+        "fade": 1
+      },
+      {
+        "bg": "#f3efe6",
+        "ink": "#2a241c",
+        "lines": [
+          "補鞋"
+        ],
+        "phone": "3-765····",
+        "tall": 0
+      },
+      {
+        "bg": "#f7f1e4",
+        "ink": "#1e3a5c",
+        "lines": [
+          "鐘錶"
+        ],
+        "phone": "",
+        "tall": 0
+      }
+    ]
+  },
+  "outerBlades": {
+    "words": {
+      "n": [
+        "牙科",
+        "牙醫",
+        "鑲牙",
+        "脫牙",
+        "醫務",
+        "西醫",
+        "跌打",
+        "藥房",
+        "涼茶",
+        "診所",
+        "牙科診所",
+        "鑲牙脫牙"
+      ],
+      "e": [
+        "牙科",
+        "醫務",
+        "藥房",
+        "士多",
+        "涼茶",
+        "理髮",
+        "五金",
+        "冰室",
+        "米舖",
+        "診所",
+        "跌打"
+      ],
+      "s": [
+        "士多",
+        "冰室",
+        "米舖",
+        "理髮",
+        "藥房",
+        "涼茶",
+        "醫務",
+        "燒味"
+      ],
+      "w": [
+        "牙科",
+        "牙醫",
+        "鑲牙",
+        "醫務",
+        "士多",
+        "冰室",
+        "涼茶",
+        "理髮",
+        "五金",
+        "藥房",
+        "跌打"
+      ]
+    },
+    "palettes": [
+      {
+        "bg": "#f4f1ea",
+        "ink": "#1a1612",
+        "glow": 0.22
+      },
+      {
+        "bg": "#f7f4ee",
+        "ink": "#9d1c1c",
+        "glow": 0.3
+      },
+      {
+        "bg": "#fffdf8",
+        "ink": "#8d1a1a",
+        "glow": 0.26
+      },
+      {
+        "bg": "#f3efe4",
+        "ink": "#142033",
+        "glow": 0.2
+      },
+      {
+        "bg": "#9d1c1c",
+        "ink": "#f6efe4",
+        "glow": 0.36
+      },
+      {
+        "bg": "#f6e7a0",
+        "ink": "#1a1612",
+        "glow": 0.24
+      },
+      {
+        "bg": "#f7f7f4",
+        "ink": "#1a3a6b",
+        "glow": 0.22
+      }
+    ]
+  },
+  "windowGrillePaints": [
+    "#524740",
+    "#c76b42",
+    "#85b38a",
+    "#dbd1b8",
+    "#85a8c2",
+    "#805742"
+  ]
+}

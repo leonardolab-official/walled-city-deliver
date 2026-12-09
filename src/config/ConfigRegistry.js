@@ -20,6 +20,17 @@ const REQUIRED_SITE_NUMBERS = [
 
 const LOCALES = ["zh", "en", "ja"];
 
+const NORMALIZERS = {
+  "world.site": (raw) => ConfigRegistry.normalizeSite(raw),
+  "world.zonesLots": (raw) => ConfigRegistry.normalizeZonesLots(raw),
+  "world.landmarksProps": (raw) => ConfigRegistry.normalizeLandmarksProps(raw),
+  "world.textures": (raw) => ConfigRegistry.normalizeTextures(raw),
+  "world.atmosphere": (raw) => ConfigRegistry.normalizeAtmosphere(raw),
+  "world.traffic": (raw) => ConfigRegistry.normalizeTraffic(raw),
+  "shops.trades": (raw) => ConfigRegistry.normalizeTrades(raw),
+  "shops.signageCopy": (raw) => ConfigRegistry.normalizeSignageCopy(raw)
+};
+
 export class ConfigRegistry {
   constructor({ manifest, entries }) {
     if (!entries || typeof entries !== "object") {
@@ -37,12 +48,10 @@ export class ConfigRegistry {
     }
     this.raw = ConfigRegistry.deepFreeze(rawTree);
 
-    // Normalized domain namespaces
     const normalizedTree = {};
     for (const [dotKey, cloned] of this._entries.entries()) {
-      const normalized = dotKey === "world.site"
-        ? ConfigRegistry.normalizeSite(cloned)
-        : cloned;
+      const normalizer = NORMALIZERS[dotKey];
+      const normalized = normalizer ? normalizer(cloned) : cloned;
       ConfigRegistry._assignDotPath(normalizedTree, dotKey, normalized);
     }
 
@@ -53,7 +62,7 @@ export class ConfigRegistry {
     this.audio = ConfigRegistry.deepFreeze(normalizedTree.audio || {});
     this.i18n = ConfigRegistry.deepFreeze(normalizedTree.i18n || {});
 
-    this._validatePhase1();
+    this._validateCore();
 
     this._bootStrings = ConfigRegistry.deepFreeze({
       zh: this.i18n.zh.boot,
@@ -152,7 +161,272 @@ export class ConfigRegistry {
     });
   }
 
-  _validatePhase1() {
+  static normalizeZonesLots(raw) {
+    if (!raw || typeof raw !== "object") {
+      throw new TypeError("world.zonesLots configuration must be an object");
+    }
+    for (const arrKey of ["cityEdge", "footLots", "footStreets", "mains", "schoolLaneExtension"]) {
+      if (!Array.isArray(raw[arrKey]) || raw[arrKey].length === 0) {
+        throw new TypeError(`world.zonesLots.${arrKey} must be a non-empty array`);
+      }
+    }
+    if (!raw.zones || typeof raw.zones !== "object" || !raw.temple || !raw.court) {
+      throw new TypeError("world.zonesLots requires zones, temple, and court objects");
+    }
+    return ConfigRegistry.deepFreeze(structuredClone(raw));
+  }
+
+  static normalizeLandmarksProps(raw) {
+    if (!raw || typeof raw !== "object") {
+      throw new TypeError("world.landmarksProps configuration must be an object");
+    }
+    const materials = ColorUtils.mapHexObject(raw.materials);
+    const alleyLamps = raw.alleyLamps.map((it) => ({
+      ...it,
+      color: ColorUtils.toHexInt(it.color)
+    }));
+    const carriageLamps = {
+      ...raw.carriageLamps,
+      metalColor: ColorUtils.toHexInt(raw.carriageLamps.metalColor),
+      housingColor: ColorUtils.toHexInt(raw.carriageLamps.housingColor),
+      haloColor: ColorUtils.toHexInt(raw.carriageLamps.haloColor),
+      lightColor: ColorUtils.toHexInt(raw.carriageLamps.lightColor)
+    };
+    const alleyLaundryLines = raw.alleyLaundryLines.map((it) => ({
+      ...it,
+      color: ColorUtils.toHexInt(it.color)
+    }));
+    const perimeterClothColors = raw.perimeterClothColors.map((c) => ColorUtils.toHexInt(c));
+    const skybridges = {
+      ...raw.skybridges,
+      color: ColorUtils.toHexInt(raw.skybridges.color)
+    };
+    const northKerbFixtures = {
+      ...raw.northKerbFixtures,
+      standpipeColor: ColorUtils.toHexInt(raw.northKerbFixtures.standpipeColor),
+      brassColor: ColorUtils.toHexInt(raw.northKerbFixtures.brassColor),
+      hydrantRedColor: ColorUtils.toHexInt(raw.northKerbFixtures.hydrantRedColor),
+      hydrantIronColor: ColorUtils.toHexInt(raw.northKerbFixtures.hydrantIronColor)
+    };
+    const southEntryThreshold = {
+      ...raw.southEntryThreshold,
+      stoneColor: ColorUtils.toHexInt(raw.southEntryThreshold.stoneColor)
+    };
+    const greatWell = {
+      ...raw.greatWell,
+      altStoneColor: ColorUtils.toHexInt(raw.greatWell.altStoneColor)
+    };
+    const tinHauTemple = {
+      ...raw.tinHauTemple,
+      wallColor: ColorUtils.toHexInt(raw.tinHauTemple.wallColor),
+      plaqueBg: ColorUtils.toCssHex(raw.tinHauTemple.plaqueBg),
+      plaqueInk: ColorUtils.toCssHex(raw.tinHauTemple.plaqueInk),
+      tabletBg: ColorUtils.toCssHex(raw.tinHauTemple.tabletBg),
+      tabletInk: ColorUtils.toCssHex(raw.tinHauTemple.tabletInk)
+    };
+    const shrine = {
+      ...raw.shrine,
+      tabletBg: ColorUtils.toCssHex(raw.shrine.tabletBg),
+      tabletInk: ColorUtils.toCssHex(raw.shrine.tabletInk)
+    };
+    const compound = {
+      ...raw.compound,
+      yiHokBuilding: {
+        ...raw.compound.yiHokBuilding,
+        noticeBg: ColorUtils.toCssHex(raw.compound.yiHokBuilding.noticeBg),
+        noticeInk: ColorUtils.toCssHex(raw.compound.yiHokBuilding.noticeInk)
+      },
+      yamenGate: {
+        ...raw.compound.yamenGate,
+        lintelBg: ColorUtils.toCssHex(raw.compound.yamenGate.lintelBg),
+        lintelInk: ColorUtils.toCssHex(raw.compound.yamenGate.lintelInk)
+      }
+    };
+    const flyers = {
+      barColors: raw.flyers.barColors.map((c) => ColorUtils.toCssHex(c)),
+      sheets: raw.flyers.sheets.map((s) => ({
+        ...s,
+        bg: ColorUtils.toCssHex(s.bg),
+        ink: ColorUtils.toCssHex(s.ink)
+      }))
+    };
+    const outerBlades = {
+      words: structuredClone(raw.outerBlades.words),
+      palettes: raw.outerBlades.palettes.map((p) => ({
+        bg: ColorUtils.toCssHex(p.bg),
+        ink: ColorUtils.toCssHex(p.ink),
+        glow: p.glow
+      }))
+    };
+    const windowGrillePaints = raw.windowGrillePaints.map((c) => ColorUtils.toUnitRgb(c));
+
+    return ConfigRegistry.deepFreeze({
+      ...raw,
+      materials,
+      compound,
+      greatWell,
+      tinHauTemple,
+      shrine,
+      southEntryThreshold,
+      skybridges,
+      northKerbFixtures,
+      alleyLamps,
+      carriageLamps,
+      alleyLaundryLines,
+      perimeterClothColors,
+      flyers,
+      outerBlades,
+      windowGrillePaints
+    });
+  }
+
+  static normalizeTextures(raw) {
+    if (!raw || typeof raw !== "object" || !Array.isArray(raw.facadeTints) || !raw.facadeTints.length) {
+      throw new TypeError("world.textures requires non-empty facadeTints array");
+    }
+    const facadeRgbTuples = raw.facadeTints.map((c) => ColorUtils.toRgbTuple(c));
+    const wornFloor = {
+      ...raw.wornFloor,
+      bases: {
+        alley: ColorUtils.toRgbTuple(raw.wornFloor.bases.alley),
+        default: ColorUtils.toRgbTuple(raw.wornFloor.bases.default)
+      }
+    };
+    const wearMaps = {};
+    for (const [k, v] of Object.entries(raw.wearMaps)) {
+      const copy = { ...v, base: ColorUtils.toCssHex(v.base) };
+      if (copy.nodeDark) copy.nodeDark = ColorUtils.toCssHex(copy.nodeDark);
+      if (copy.nodeLight) copy.nodeLight = ColorUtils.toCssHex(copy.nodeLight);
+      wearMaps[k] = copy;
+    }
+    const roofKit = {
+      ...raw.roofKit,
+      bases: ColorUtils.mapCssObject(raw.roofKit.bases)
+    };
+    return ConfigRegistry.deepFreeze({
+      ...raw,
+      facadeRgbTuples,
+      wornFloor,
+      wearMaps,
+      roofKit
+    });
+  }
+
+  static normalizeAtmosphere(raw) {
+    if (!raw || typeof raw !== "object" || !raw.wx || !raw.airliner) {
+      throw new TypeError("world.atmosphere requires wx and airliner sections");
+    }
+    const colKeys = raw.wxColorKeys;
+    const wx = {};
+    for (const [wxName, phases] of Object.entries(raw.wx)) {
+      wx[wxName] = {};
+      for (const [phaseName, spec] of Object.entries(phases)) {
+        const entry = { ...spec };
+        for (const ck of colKeys) {
+          entry[ck] = ColorUtils.toHexInt(entry[ck]);
+        }
+        wx[wxName][phaseName] = entry;
+      }
+    }
+    const smokeVents = {
+      ...raw.smokeVents,
+      oddColor: ColorUtils.toHexInt(raw.smokeVents.oddColor),
+      evenColor: ColorUtils.toHexInt(raw.smokeVents.evenColor)
+    };
+    const rain = {
+      ...raw.rain,
+      streakColor: ColorUtils.toHexInt(raw.rain.streakColor),
+      splashColor: ColorUtils.toHexInt(raw.rain.splashColor),
+      defaultLampColor: ColorUtils.toHexInt(raw.rain.defaultLampColor),
+      dripColor: ColorUtils.toHexInt(raw.rain.dripColor)
+    };
+    const airliner = {
+      ...raw.airliner,
+      materials: ColorUtils.mapHexObject(raw.airliner.materials),
+      livery: ColorUtils.mapUnitRgbObject(raw.airliner.livery)
+    };
+    return ConfigRegistry.deepFreeze({
+      ...raw,
+      wx,
+      smokeVents,
+      rain,
+      airliner
+    });
+  }
+
+  static normalizeTraffic(raw) {
+    if (!raw || typeof raw !== "object" || !Array.isArray(raw.plates) || !Array.isArray(raw.lanes)) {
+      throw new TypeError("world.traffic requires plates and lanes arrays");
+    }
+    const paints = ColorUtils.mapHexObject(raw.paints);
+    const carriageway = {
+      ...raw.carriageway,
+      asphaltBase: ColorUtils.toRgbTuple(raw.carriageway.asphaltBase),
+      kerbBase: ColorUtils.toRgbTuple(raw.carriageway.kerbBase),
+      kerbTint: ColorUtils.toHexInt(raw.carriageway.kerbTint),
+      walkwayBase: ColorUtils.toRgbTuple(raw.carriageway.walkwayBase),
+      walkwayTint: ColorUtils.toHexInt(raw.carriageway.walkwayTint),
+      lanePaint: ColorUtils.toHexInt(raw.carriageway.lanePaint)
+    };
+    const vehicles = {
+      ...raw.vehicles,
+      bike: {
+        ...raw.vehicles.bike,
+        bagBands: raw.vehicles.bike.bagBands.map((c) => ColorUtils.toCssHex(c))
+      }
+    };
+    return ConfigRegistry.deepFreeze({
+      ...raw,
+      carriageway,
+      paints,
+      vehicles
+    });
+  }
+
+  static normalizeTrades(raw) {
+    if (!raw || typeof raw !== "object" || !raw.kinds || !raw.hours || !raw.mix) {
+      throw new TypeError("shops.trades requires kinds, hours, and mix sections");
+    }
+    const finishColors = ColorUtils.mapHexObject(raw.finishColors);
+    const awnings = {
+      zincBase: ColorUtils.toCssHex(raw.awnings.zincBase),
+      canvasStripes: raw.awnings.canvasStripes.map((pair) => pair.map((c) => ColorUtils.toCssHex(c))),
+      barberPole: raw.awnings.barberPole.map((c) => ColorUtils.toCssHex(c))
+    };
+    const kinds = {};
+    for (const [kind, spec] of Object.entries(raw.kinds)) {
+      const entry = { ...spec };
+      if (entry.blade != null) entry.blade = ColorUtils.toCssHex(entry.blade);
+      if (entry.ink != null) entry.ink = ColorUtils.toCssHex(entry.ink);
+      if (entry.fascia != null) entry.fascia = ColorUtils.toCssHex(entry.fascia);
+      if (entry.inkF != null) entry.inkF = ColorUtils.toCssHex(entry.inkF);
+      if (entry.tube != null) entry.tube = ColorUtils.toHexInt(entry.tube);
+      kinds[kind] = entry;
+    }
+    return ConfigRegistry.deepFreeze({
+      ...raw,
+      finishColors,
+      awnings,
+      kinds
+    });
+  }
+
+  static normalizeSignageCopy(raw) {
+    if (!raw || typeof raw !== "object" || !raw.shopCopy || !raw.stairStrips) {
+      throw new TypeError("shops.signageCopy requires shopCopy and stairStrips sections");
+    }
+    const stairStrips = {
+      ...raw.stairStrips,
+      bg: ColorUtils.toCssHex(raw.stairStrips.bg),
+      ink: ColorUtils.toCssHex(raw.stairStrips.ink)
+    };
+    return ConfigRegistry.deepFreeze({
+      ...raw,
+      stairStrips
+    });
+  }
+
+  _validateCore() {
     if (!this.world.site) {
       throw new Error('Missing required config namespace "world.site"');
     }
@@ -164,6 +438,13 @@ export class ConfigRegistry {
       for (const section of ["boot", "ui", "when", "run"]) {
         if (!pack[section] || typeof pack[section] !== "object") {
           throw new Error(`Locale config "i18n.${code}" is missing object section "${section}"`);
+        }
+      }
+    }
+    if (this.manifest && this.manifest.files) {
+      for (const dotKey of Object.keys(this.manifest.files)) {
+        if (!this._entries.has(dotKey)) {
+          throw new Error(`Manifest namespace "${dotKey}" was not loaded`);
         }
       }
     }
