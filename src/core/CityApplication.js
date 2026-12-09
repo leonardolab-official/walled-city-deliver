@@ -92,6 +92,7 @@ export class CityApplication {
     const pace = device.createPaceConfig(device.tier);
 
     const drs = new DynamicResolutionScaler(renderEngine.renderer, device.handset, this.win, this.doc);
+    if (device.tier === 0) drs.syncTier(0);
     drs.fitBuffer(width, height);
 
     shaderPatcher.installThreeHooks(THREE, renderEngine.renderer);
@@ -152,7 +153,7 @@ export class CityApplication {
     const camera = this.context.renderEngine.camera;
     const controls = this.context.renderEngine.controls;
     const drs = this.context.drs.state;
-    const drsSyncTier = () => this.context.drs.syncTier();
+    const drsSyncTier = (tier = pace.tier) => this.context.drs.syncTier(tier);
     const stepDrs = (fdt) => this.context.drs.step(fdt);
     const holdCameraAboveFloor = () => this.context.renderEngine.holdCameraAboveFloor();
     const dismissBoot = () => this.context.boot.dismissBoot();
@@ -167,9 +168,14 @@ function renderFrame() {
   if (!__bus.walkMode) __bus.walkTexCursor = 0;
   else if (__bus.walkTexCursor < (__bus.streamTexList ? __bus.streamTexList.length : 1e9)) __bus.stepWalkTexPrewarm(__bus.walkGlide ? 3 : 2);
   __bus.syncFxGrade();
-  __bus.renderWetReflection();
-  __bus.renderRoofReflection();
-  const holdShadow = !!(renderer.shadowMap && renderer.shadowMap.needsUpdate && __bus.viewShadowHold.length);
+  if (pace.tier > 0) {
+    __bus.renderWetReflection();
+    __bus.renderRoofReflection();
+  } else {
+    if (__bus.uWetReflOn) __bus.uWetReflOn.value = 0;
+    if (__bus.uRoofReflOn) __bus.uRoofReflOn.value = 0;
+  }
+  const holdShadow = !!(pace.tier > 0 && renderer.shadowMap && renderer.shadowMap.needsUpdate && __bus.viewShadowHold.length);
   if (holdShadow) {
     for (let i = 0; i < __bus.viewShadowHold.length; i++) __bus.viewShadowHold[i].visible = true;
   }
@@ -194,6 +200,7 @@ function renderFrame() {
 function syncPace() {
   const t = pace.tier;
   if (document.body) document.body.classList.toggle("low-tier", t === 0);
+  if (renderer.shadowMap) renderer.shadowMap.enabled = t > 0;
   pace.reflScaleHi = t === 0 ? 0.18 : t === 1 ? 0.24 : 0.28;
   pace.reflScaleLo = t === 0 ? 0.24 : t === 1 ? 0.32 : 0.38;
   pace.reflMax = t === 0 ? 300 : t === 1 ? 400 : 480;
@@ -251,8 +258,8 @@ function tick() {
     __bus.stepRun(lostNow, 0);
     return;
   }
-  requestAnimationFrame(tick);
   const now = performance.now() * 0.001;
+  try {
   const paused = (typeof __bus.runPaused === "function" && __bus.runPaused()) || (typeof __bus.run !== "undefined" && __bus.run && __bus.run.sheet);
   const rawAtmoDt = tick.atmoPrev == null ? 0 : Math.max(0, now - tick.atmoPrev);
   tick.atmoPrev = now;
@@ -433,8 +440,10 @@ function tick() {
   else __bus.holdViewOutside();
   controls.update();
   // OrbitControls rewrites the camera from its saved target. Walk and the place glide come after that.
-  const dt = Math.min(0.05, Math.max(0, now - (__bus.stepWalk.t || now)));
+  const rawWalkDt = Math.max(0, now - (__bus.stepWalk.t || now));
+  const dt = Math.min(0.05, rawWalkDt);
   __bus.stepWalk.t = now;
+  __bus.stepWalk.rawDt = rawWalkDt;
   if (__bus.walkMode) __bus.stepWalk(dt);
   else __bus.stepViewGlide(dt);
   // Position #roof-go before stepRun() so #run-prompt avoids fresh bounds, then draw minimap with current-frame jobs & slips.
@@ -527,6 +536,15 @@ function tick() {
   __bus.stepDetailChunks();
   __bus.poseStudioCast(now, dt);
   renderFrame();
+  } finally {
+    const frameElapsed = performance.now() * 0.001 - now;
+    if (pace.tier === 0 && frameElapsed > 0.03) {
+      const yieldMs = Math.max(48, Math.min(220, Math.round(frameElapsed * 1100)));
+      setTimeout(() => requestAnimationFrame(tick), yieldMs);
+    } else {
+      requestAnimationFrame(tick);
+    }
+  }
 }
 
     this.context.expose({
@@ -571,8 +589,15 @@ syncPace();
       },
       // Application Frame Stage 2
       () => {
-tick();
-  requestAnimationFrame(dismissBoot);
+        if (this.boot && typeof this.boot.refreshWatchdog === "function") {
+          this.boot.refreshWatchdog(45000);
+        }
+        tick();
+        if (this.win) this.win.__cityBooted = true;
+        if (this.boot && typeof this.boot.clearWatchdog === "function") {
+          this.boot.clearWatchdog();
+        }
+        requestAnimationFrame(dismissBoot);
       }
     ];
 
@@ -604,8 +629,7 @@ tick();
     return this._api.tick();
   }
 
-  mount(ctx = this.context) {
-    if (!ctx) return;
+  _initMountedSubsystems(ctx) {
     ctx.world.textures.init();
     ctx.world.lighting.init();
     ctx.world.shops.init();
@@ -626,87 +650,126 @@ tick();
     ctx.ui.i18n.init();
     ctx.ui.minimap.init();
     ctx.ui.hud.init();
+    if (typeof ctx.sealBusShape === "function") ctx.sealBusShape();
     this.initFrameCoordinator();
+  }
 
-    ctx.gameplay.collision.runStage(0);
-    ctx.world.lighting.runStage(0);
-    ctx.world.tenements.runStage(0);
-    ctx.world.lighting.runStage(1);
-    ctx.world.tenements.runStage(1);
-    ctx.world.lighting.runStage(2);
-    ctx.world.tenements.runStage(2);
-    ctx.world.textures.runStage(0);
-    ctx.world.tenements.runStage(3);
-    ctx.world.shops.runStage(0);
-    ctx.world.tenements.runStage(4);
-    ctx.gameplay.collision.runStage(1);
-    ctx.world.textures.runStage(1);
-    ctx.world.tenements.runStage(5);
-    ctx.world.traffic.runStage(0);
-    ctx.world.tenements.runStage(6);
-    ctx.ui.hud.runStage(0);
-    ctx.gameplay.player.runStage(0);
-    ctx.ui.hud.runStage(1);
-    ctx.gameplay.player.runStage(1);
-    ctx.ui.hud.runStage(2);
-    ctx.ui.i18n.runStage(0);
-    ctx.gameplay.player.runStage(2);
-    ctx.ui.i18n.runStage(1);
-    ctx.world.atmosphere.runStage(0);
-    ctx.world.tenements.runStage(7);
-    ctx.world.atmosphere.runStage(1);
-    ctx.world.tenements.runStage(8);
-    ctx.entities.crowd.runStage(0);
-    ctx.entities.rigs.runStage(0);
-    ctx.entities.crowd.runStage(1);
-    ctx.entities.alleyEvents.runStage(0);
-    ctx.entities.crowd.runStage(2);
-    ctx.entities.rigs.runStage(1);
-    ctx.entities.crowd.runStage(3);
-    ctx.entities.alleyEvents.runStage(1);
-    ctx.entities.crowd.runStage(4);
-    ctx.world.atmosphere.runStage(2);
-    ctx.audio.runStage(0);
-    ctx.ui.hud.runStage(3);
-    ctx.gameplay.collision.runStage(2);
-    ctx.gameplay.player.runStage(3);
-    ctx.gameplay.delivery.runStage(0);
-    ctx.gameplay.pathfinder.runStage(0);
-    ctx.gameplay.delivery.runStage(1);
-    ctx.ui.minimap.runStage(0);
-    ctx.gameplay.player.runStage(4);
-    ctx.ui.hud.runStage(4);
-    ctx.gameplay.player.runStage(5);
-    ctx.gameplay.collision.runStage(3);
-    ctx.entities.crowd.runStage(5);
-    ctx.gameplay.collision.runStage(4);
-    ctx.world.tenements.runStage(9);
-    ctx.gameplay.collision.runStage(5);
-    ctx.world.tenements.runStage(10);
-    ctx.streaming.batchPacker.runStage(0);
-    ctx.streaming.culler.runStage(0);
-    ctx.streaming.streams.runStage(0);
-    ctx.streaming.batchPacker.runStage(1);
-    ctx.streaming.streams.runStage(1);
-    ctx.streaming.batchPacker.runStage(2);
-    ctx.world.atmosphere.runStage(3);
-    ctx.entities.alleyEvents.runStage(2);
-    ctx.world.lighting.runStage(3);
-    ctx.world.textures.runStage(2);
-    this.runStage(0);
-    ctx.world.lighting.runStage(4);
-    ctx.world.traffic.runStage(1);
-    ctx.streaming.culler.runStage(1);
-    ctx.world.lighting.runStage(5);
-    this.runStage(1);
-    ctx.streaming.batchPacker.runStage(3);
-    ctx.streaming.streams.runStage(2);
-    this.runStage(2);
+  _getMountPlan(ctx) {
+    return [
+      () => {
+        ctx.gameplay.collision.runStage(0);
+        ctx.world.lighting.runStage(0);
+        ctx.world.tenements.runStage(0);
+        ctx.world.lighting.runStage(1);
+        ctx.world.tenements.runStage(1);
+        ctx.world.lighting.runStage(2);
+        ctx.world.tenements.runStage(2);
+        ctx.world.textures.runStage(0);
+        ctx.world.tenements.runStage(3);
+        ctx.world.shops.runStage(0);
+        ctx.world.tenements.runStage(4);
+        ctx.gameplay.collision.runStage(1);
+        ctx.world.textures.runStage(1);
+      },
+      () => {
+        ctx.world.tenements.runStage(5);
+      },
+      () => {
+        ctx.world.traffic.runStage(0);
+        ctx.world.tenements.runStage(6);
+        ctx.ui.hud.runStage(0);
+        ctx.gameplay.player.runStage(0);
+        ctx.ui.hud.runStage(1);
+        ctx.gameplay.player.runStage(1);
+        ctx.ui.hud.runStage(2);
+        ctx.ui.i18n.runStage(0);
+        ctx.gameplay.player.runStage(2);
+        ctx.ui.i18n.runStage(1);
+        ctx.world.atmosphere.runStage(0);
+        ctx.world.tenements.runStage(7);
+        ctx.world.atmosphere.runStage(1);
+        ctx.world.tenements.runStage(8);
+      },
+      () => {
+        ctx.entities.crowd.runStage(0);
+        ctx.entities.rigs.runStage(0);
+        ctx.entities.crowd.runStage(1);
+        ctx.entities.alleyEvents.runStage(0);
+        ctx.entities.crowd.runStage(2);
+        ctx.entities.rigs.runStage(1);
+        ctx.entities.crowd.runStage(3);
+        ctx.entities.alleyEvents.runStage(1);
+        ctx.entities.crowd.runStage(4);
+        ctx.world.atmosphere.runStage(2);
+        ctx.audio.runStage(0);
+        ctx.ui.hud.runStage(3);
+        ctx.gameplay.collision.runStage(2);
+        ctx.gameplay.player.runStage(3);
+        ctx.gameplay.delivery.runStage(0);
+        ctx.gameplay.pathfinder.runStage(0);
+        ctx.gameplay.delivery.runStage(1);
+        ctx.ui.minimap.runStage(0);
+        ctx.gameplay.player.runStage(4);
+        ctx.ui.hud.runStage(4);
+        ctx.gameplay.player.runStage(5);
+        ctx.gameplay.collision.runStage(3);
+        ctx.entities.crowd.runStage(5);
+        ctx.gameplay.collision.runStage(4);
+        ctx.world.tenements.runStage(9);
+        ctx.gameplay.collision.runStage(5);
+        ctx.world.tenements.runStage(10);
+        ctx.streaming.batchPacker.runStage(0);
+        ctx.streaming.culler.runStage(0);
+        ctx.streaming.streams.runStage(0);
+        ctx.streaming.batchPacker.runStage(1);
+        ctx.streaming.streams.runStage(1);
+        ctx.streaming.batchPacker.runStage(2);
+        ctx.world.atmosphere.runStage(3);
+        ctx.entities.alleyEvents.runStage(2);
+        ctx.world.lighting.runStage(3);
+        ctx.world.textures.runStage(2);
+        this.runStage(0);
+        ctx.world.lighting.runStage(4);
+        ctx.world.traffic.runStage(1);
+        ctx.streaming.culler.runStage(1);
+        ctx.world.lighting.runStage(5);
+        this.runStage(1);
+        ctx.streaming.batchPacker.runStage(3);
+        ctx.streaming.streams.runStage(2);
+      },
+      () => {
+        this.runStage(2);
+      }
+    ];
+  }
 
+  mount(ctx = this.context) {
+    if (!ctx) return;
+    this._initMountedSubsystems(ctx);
+    const plan = this._getMountPlan(ctx);
+    for (let i = 0; i < plan.length; i++) {
+      plan[i]();
+    }
     this._markReady();
   }
 
-  raise() {
+  async mountAsync(ctx = this.context, nextFrame = null) {
+    if (!ctx) return;
+    this._initMountedSubsystems(ctx);
+    const plan = this._getMountPlan(ctx);
+    for (let i = 0; i < plan.length; i++) {
+      if (this.boot && typeof this.boot.refreshWatchdog === "function") {
+        this.boot.refreshWatchdog(45000);
+      }
+      plan[i]();
+      if (i < plan.length - 1 && typeof nextFrame === "function") {
+        await nextFrame();
+      }
+    }
+    this._markReady();
+  }
+
+  raise(nextFrame = null) {
     const THREE = this.win ? this.win.THREE : (typeof globalThis !== "undefined" ? globalThis.THREE : undefined);
     if (!THREE || !THREE.OrbitControls) {
       this.boot.fail();
@@ -714,6 +777,9 @@ tick();
     }
     const ctx = this.initCore(THREE);
     this.initSubsystems(ctx);
+    if (typeof nextFrame === "function") {
+      return this.mountAsync(ctx, nextFrame);
+    }
     this.mount(ctx);
   }
 
@@ -742,8 +808,11 @@ tick();
         this.applyConfig(cfg);
         this.boot.applyInitialDom();
         this.boot.setStage("raise");
+        if (this.boot && typeof this.boot.refreshWatchdog === "function") {
+          this.boot.refreshWatchdog(45000);
+        }
         return nextFrame().then(() => {
-          this.raise();
+          return this.raise(nextFrame);
         });
       })
       .catch((err) => {

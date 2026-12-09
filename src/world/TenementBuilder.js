@@ -2546,8 +2546,10 @@ function dressAlleys() {
         if (Math.hypot(x - 21.2, z - 99) < 1.8) return false;
         if (x > TEMPLE_X - 0.4 && x < TEMPLE_X + TEMPLE_W + 0.4 && z > TEMPLE_Z - 1.2 && z < TEMPLE_Z + TEMPLE_D + 1.2) return false;
         if (nearFitting(x, z)) return false;
-        for (let i = 0; i < __bus.laneMouths.length; i++) {
-          const m = __bus.laneMouths[i];
+        const mouths = __bus.laneMouths;
+        const mouthsLen = mouths.length;
+        for (let i = 0; i < mouthsLen; i++) {
+          const m = mouths[i];
           const da = m.along === "x" ? Math.abs(x - m.x) : Math.abs(z - m.z);
           const dc = m.along === "x" ? Math.abs(z - m.z) : Math.abs(x - m.x);
           if (da < m.half && dc < 0.42) return false;
@@ -2878,8 +2880,10 @@ function dressAlleys() {
       // of the pour stays the walking line.
       const life = roofRand(cx + 6.4, span[0] + 0.3, 0xA11E);
       function mouthBusy(x, z) {
-        for (let i = 0; i < __bus.laneMouths.length; i++) {
-          const m = __bus.laneMouths[i];
+        const mouths = __bus.laneMouths;
+        const mouthsLen = mouths.length;
+        for (let i = 0; i < mouthsLen; i++) {
+          const m = mouths[i];
           const da = m.along === "x" ? Math.abs(x - m.x) : Math.abs(z - m.z);
           const dc = m.along === "x" ? Math.abs(z - m.z) : Math.abs(x - m.x);
           if (da < m.half && dc < 0.42) return true;
@@ -3324,8 +3328,10 @@ function dressAlleys() {
   }
   function anchorFaceOpen(anchor, letter) {
     if (!anchor || !letter) return false;
-    for (let i = 0; i < __bus.walkSolids.length; i++) {
-      const b = __bus.walkSolids[i];
+    const solids = __bus.walkSolids;
+    const solidsLen = solids.length;
+    for (let i = 0; i < solidsLen; i++) {
+      const b = solids[i];
       if (b.ground == null) continue;
       if (Math.abs(b.x - anchor.x) > 0.08 || Math.abs(b.z - anchor.z) > 0.08) continue;
       if (Math.abs((b.x2 - b.x) - (anchor.x2 - anchor.x)) > 0.08) continue;
@@ -3344,9 +3350,11 @@ function dressAlleys() {
       return true;
     }
     const alongX = box.face === "z" ? true : box.face === "x" ? false : box.sx > box.sz + 0.02;
+    const anchors = __bus.massAnchors;
+    const anchorsLen = anchors.length;
     let best = null, bestD = 1.15;
-    for (let i = 0; i < __bus.massAnchors.length; i++) {
-      const a = __bus.massAnchors[i];
+    for (let i = 0; i < anchorsLen; i++) {
+      const a = anchors[i];
       if (alongX) {
         if (box.x < a.x - 0.4 || box.x > a.x2 + 0.4) continue;
         const dS = Math.abs(box.z - a.z2), dN = Math.abs(box.z - a.z);
@@ -3398,8 +3406,10 @@ function dressAlleys() {
     bits[k] = bits[k].filter(box => !box.face || seatOnWall(box));
   });
   function blocksMouth(box) {
-    for (let i = 0; i < __bus.laneMouths.length; i++) {
-      const m = __bus.laneMouths[i];
+    const mouths = __bus.laneMouths;
+    const mouthsLen = mouths.length;
+    for (let i = 0; i < mouthsLen; i++) {
+      const m = mouths[i];
       const da = m.along === "x" ? Math.abs(box.x - m.x) : Math.abs(box.z - m.z);
       const dc = m.along === "x" ? Math.abs(box.z - m.z) : Math.abs(box.x - m.x);
       if (da < m.half + 0.10 && dc < 0.55) return true;
@@ -3427,8 +3437,10 @@ function dressAlleys() {
   // was a second skin on that same mouth, and a short step laid two bar
   // gates across each other. Drop both.
   function gateCoversMouth(box) {
-    for (let i = 0; i < __bus.laneMouths.length; i++) {
-      const m = __bus.laneMouths[i];
+    const mouths = __bus.laneMouths;
+    const mouthsLen = mouths.length;
+    for (let i = 0; i < mouthsLen; i++) {
+      const m = mouths[i];
       const alongX = m.along === "x";
       const reach = Math.max(m.half / 0.68, 0.5);
       const gate0 = (alongX ? box.x : box.z) - (alongX ? box.sx : box.sz) * 0.5;
@@ -3744,8 +3756,10 @@ function hangAlleyFlyers(list) {
     return hit.point;
   }
   function openInset(anchor, face) {
-    for (let i = 0; i < __bus.walkSolids.length; i++) {
-      const b = __bus.walkSolids[i];
+    const solids = __bus.walkSolids;
+    const solidsLen = solids.length;
+    for (let i = 0; i < solidsLen; i++) {
+      const b = solids[i];
       if (b.ground == null) continue;
       if (Math.abs(b.x - anchor.x) > 0.08 || Math.abs(b.z - anchor.z) > 0.08) continue;
       if (Math.abs((b.x2 - b.x) - (anchor.x2 - anchor.x)) > 0.08) continue;
@@ -3755,8 +3769,10 @@ function hangAlleyFlyers(list) {
     return 0.035;
   }
   function onMouth(x, z) {
-    for (let i = 0; i < __bus.laneMouths.length; i++) {
-      const m = __bus.laneMouths[i];
+    const mouths = __bus.laneMouths;
+    const mouthsLen = mouths.length;
+    for (let i = 0; i < mouthsLen; i++) {
+      const m = mouths[i];
       const da = m.along === "x" ? Math.abs(x - m.x) : Math.abs(z - m.z);
       const dc = m.along === "x" ? Math.abs(z - m.z) : Math.abs(x - m.x);
       if (da < m.half + 0.15 && dc < 0.75) return true;
@@ -3777,13 +3793,15 @@ function hangAlleyFlyers(list) {
   __bus.addShopMesh.az = null;
   __bus.addShopMesh.pinX = __bus.addShopMesh.pinZ = null;
   __bus.addShopMesh.blade = null;
+  const flyerAnchors = __bus.massAnchors;
+  const flyerAnchorsLen = flyerAnchors.length;
   let hung = 0;
   for (let i = 0; i < list.length; i++) {
     const f = list[i];
     const alongX = f.face === "z";
     let best = null, bestD = 0.8;
-    for (let a = 0; a < __bus.massAnchors.length; a++) {
-      const an = __bus.massAnchors[a];
+    for (let a = 0; a < flyerAnchorsLen; a++) {
+      const an = flyerAnchors[a];
       if (alongX) {
         if (f.x < an.x - 0.35 || f.x > an.x2 + 0.35) continue;
         const dS = Math.abs(f.z - an.z2), dN = Math.abs(f.z - an.z);
@@ -3871,12 +3889,14 @@ function laneSpan(ns, cross, along, thick, pad) {
   const k = SHEAR_K;
   const bite = 0.52;
   const margin = pad || 0;
+  const anchors = __bus.massAnchors;
+  const anchorsLen = anchors.length;
   if (ns) {
     const centerW = cross + k * along;
     const z0 = along - margin, z1 = along + margin;
     let west = null, east = null;
-    for (let i = 0; i < __bus.massAnchors.length; i++) {
-      const a = __bus.massAnchors[i];
+    for (let i = 0; i < anchorsLen; i++) {
+      const a = anchors[i];
       if (z0 < a.z + 0.05 || z1 > a.z2 - 0.05) continue;
       const wFace = a.x2 + k * a.az;
       const eFace = a.x + k * a.az;
@@ -3899,8 +3919,8 @@ function laneSpan(ns, cross, along, thick, pad) {
   const centerW = along + k * cross;
   const x0 = centerW - margin, x1 = centerW + margin;
   let south = null, north = null;
-  for (let i = 0; i < __bus.massAnchors.length; i++) {
-    const a = __bus.massAnchors[i];
+  for (let i = 0; i < anchorsLen; i++) {
+    const a = anchors[i];
     const ax0 = a.x + k * a.az, ax1 = a.x2 + k * a.az;
     if (x0 < ax0 + 0.05 || x1 > ax1 - 0.05) continue;
     if (a.z2 <= cross + 0.08) {

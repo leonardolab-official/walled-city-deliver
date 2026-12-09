@@ -1,6 +1,6 @@
 // Express shift gameplay state machine: order slips, fare tiers, cargo stack, shop/receiver holos & arrows, payoffs, and end-of-shift ledger.
 
-import { SITE_W, SITE_D, SHEAR_K } from "../config/CityConstants.js";
+import { SITE_W, SITE_D, MAX_F, SHEAR_K } from "../config/CityConstants.js";
 export class DeliveryRunManager {
   constructor(context) {
     this.context = context;
@@ -1322,7 +1322,7 @@ function runPlaceAtEntry() {
   if (__bus.roofStay) {
     __bus.clearRoofVisit();
     __bus.roofStay = null;
-    __bus.setFloor(14);
+    __bus.setFloor(MAX_F);
   }
   __bus.walkGlide = null;
   __bus.roofBridgeWalk = null;
@@ -1399,17 +1399,17 @@ function runOpenDay(now, restart) {
   run.timeFlash = 0;
   run.cashFlash = 0;
   run.cashDown = false;
+  run.layAt = 0;
+  run.recentStreets = [];
+  run.recentDoors = [];
+  run.recentSectors = [];
   runClearFx();
   if (restart) {
     run.purse = START_PURSE;
     run.slips = [];
     run.runs = [];
     run.openRun = null;
-    run.layAt = 0;
     run.seq = 1;
-    run.recentStreets = [];
-    run.recentDoors = [];
-    run.recentSectors = [];
     runForgetJobs();
   }
   const shops = run.shops || [];
@@ -1884,6 +1884,7 @@ function runTake(slip, now) {
     post: slip.dest.post, x: slip.dest.x, z: slip.dest.z, y: slip.dest.y, yaw: slip.dest.yaw,
     street: slip.dest.street, mark: slip.dest.mark, markKind: slip.dest.markKind || "", door: slip.dest.door,
     roofDeck: slip.dest.roofDeck || null, roofHops: slip.dest.roofHops || 0,
+    onRoof: false, dropDeck: null, dropDoor: null,
     dist: slip.dest.dist, state: "carried", t0: now,
     first: false, second: false,
     fig: null, box: null
@@ -2312,7 +2313,7 @@ function runPosePeople(now, dt) {
     if (job.state === "dropped") {
       const bDist = Math.hypot(__bus.walkX - (job.dx || 0), __bus.walkZ - (job.dz || 0));
       const sameLevel = job.onRoof
-        ? !!(__bus.roofStay && __bus.roofSameCluster(__bus.roofStay.deck, job.roofDeck))
+        ? !!(__bus.roofStay && __bus.roofSameCluster(__bus.roofStay.deck, job.dropDeck))
         : !__bus.roofStay;
       const wantBox = show && sameLevel && bDist <= (job.box ? 46 : 40);
       if (!wantBox) {
@@ -2442,8 +2443,8 @@ function runDropTop(now, hard) {
       j.dx = __bus.walkX;
       j.dz = __bus.walkZ;
       j.onRoof = !!__bus.roofStay;
-      j.roofDeck = __bus.roofStay ? __bus.roofStay.deck : null;
-      j.roofDoor = __bus.roofStay ? __bus.roofStay.door : null;
+      j.dropDeck = __bus.roofStay ? __bus.roofStay.deck : null;
+      j.dropDoor = __bus.roofStay ? __bus.roofStay.door : null;
       const box = runGroundProp(j.item);
       const foot = __bus.roofStay ? __bus.roofStay.y : __bus.groundFootAt(__bus.walkX, __bus.walkZ);
       j.dy = foot;
@@ -2591,7 +2592,7 @@ function runNearDrop() {
     const j = run.jobs[i];
     if (j.state !== "dropped") continue;
     if (j.onRoof) {
-      if (!__bus.roofOnDeck(j.roofDeck, j.roofDoor)) continue;
+      if (!__bus.roofOnDeck(j.dropDeck, j.dropDoor)) continue;
     } else if (__bus.roofStay) continue;
     const d = Math.hypot(__bus.walkX - j.dx, __bus.walkZ - j.dz);
     if (d < bestD) { bestD = d; best = j; }
@@ -2615,6 +2616,9 @@ function runPoint(now) {
 
 function runLift(job) {
   job.state = "carried";
+  job.onRoof = false;
+  job.dropDeck = null;
+  job.dropDoor = null;
   if (job.box) { releaseGroundProp(job.box); job.box = null; }
   __bus.playRunSfx("pickup", "lift");
 }
@@ -2633,7 +2637,7 @@ function runPromptTarget() {
     const j = jobs[i];
     if (j.state !== "dropped") continue;
     if (j.onRoof) {
-      if (!__bus.roofOnDeck(j.roofDeck, j.roofDoor)) continue;
+      if (!__bus.roofOnDeck(j.dropDeck, j.dropDoor)) continue;
     } else if (__bus.roofStay) continue;
     const d = Math.hypot(__bus.walkX - j.dx, __bus.walkZ - j.dz);
     if (d >= 1.15) continue;
@@ -3136,13 +3140,13 @@ function runRawGoal(job) {
     return { x: ex.upX, z: ex.upZ, ground: false, deck: ex.deck, exit: true };
   }
   if (job.state === "dropped") {
-    if (job.onRoof && (job.roofDeck || job.roofDoor)) {
-      const targetDeck = job.roofDeck || (job.roofDoor && job.roofDoor.deck);
-      if (__bus.roofOnDeck(job.roofDeck, job.roofDoor)) return { x: job.dx, z: job.dz, ground: false, deck: targetDeck };
+    if (job.onRoof && (job.dropDeck || job.dropDoor)) {
+      const targetDeck = job.dropDeck || (job.dropDoor && job.dropDoor.deck);
+      if (__bus.roofOnDeck(job.dropDeck, job.dropDoor)) return { x: job.dx, z: job.dz, ground: false, deck: targetDeck };
       if (__bus.roofStay && __bus.roofSameCluster(__bus.roofStay.deck, targetDeck)) {
         return { x: job.dx, z: job.dz, ground: false, deck: targetDeck };
       }
-      const bestEntry = __bus.roofBestClusterEntry(targetDeck, __bus.walkX, __bus.walkZ) || job.roofDoor;
+      const bestEntry = __bus.roofBestClusterEntry(targetDeck, __bus.walkX, __bus.walkZ) || job.dropDoor;
       const ex = exitGoal(bestEntry ? bestEntry.x : job.dx, bestEntry ? bestEntry.z : job.dz);
       if (ex) return ex;
       if (bestEntry) return { x: bestEntry.x, z: bestEntry.z, ground: true };
@@ -3293,8 +3297,10 @@ function stepRun(now, dt) {
     return;
   }
   if (rawGap > 0.25) runShiftClocks(rawGap - dt);
+  const introGlide = !!(run.day && !run.sheet && (!__bus.walkMode || __bus.walkGlide));
+  if (introGlide) runShiftClocks(dt);
   if (run.day && !run.seeded && !run.sheet && __bus.walkMode) runSeed(now);
-  if (run.day && !run.sheet && __bus.walkMode) {
+  if (run.day && !run.sheet && __bus.walkMode && !__bus.walkGlide) {
     run.shift -= dt;
     if (run.shift <= 0) {
       runSettle(now);
@@ -3314,10 +3320,10 @@ function stepRun(now, dt) {
     }
   }
   runWindows(now);
-  if (run.day) runWeather(dt);
+  if (run.day && !introGlide) runWeather(dt);
   if (__bus.walkMode && !run.sheet) {
     runOffer(now);
-    runBumps(now);
+    if (!__bus.walkGlide) runBumps(now);
   }
   runPosePeople(now, dt);
   runSpotHolos(now);
@@ -3332,8 +3338,19 @@ function runReturnToTitle() {
   run.sheet = false;
   run.day = false;
   run.ended = false;
+  run.seeded = false;
+  run.shift = SHIFT_SECS;
+  run.lastTickSec = -1;
+  run.timeFlash = 0;
+  run.cashFlash = 0;
+  run.cashDown = false;
   run.purse = START_PURSE;
   run.earned = 0;
+  run.layAt = 0;
+  run.seq = 1;
+  run.recentStreets = [];
+  run.recentDoors = [];
+  run.recentSectors = [];
   run.log = [];
   run.slips = [];
   run.runs = [];

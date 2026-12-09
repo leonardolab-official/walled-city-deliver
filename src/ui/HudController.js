@@ -1,6 +1,6 @@
 // HUD layout engine, explorer section-cut & room volume controls, obstacle-avoiding floating action prompts, and modal sheets (legend, settings, onboarding).
 
-import { SITE_W, SITE_D, FLOOR_H, MAX_F, SHEAR_K, USES } from "../config/CityConstants.js";
+import { SITE_W, SITE_D, FLOOR_H, MAX_F, SHEAR_K, PALETTE, USES } from "../config/CityConstants.js";
 export class HudController {
   constructor(context) {
     this.context = context;
@@ -1044,7 +1044,7 @@ function finishOnboardAndStart() {
 
 cutHelper = new THREE.Mesh(
   new THREE.PlaneGeometry(SITE_W, MAX_F * FLOOR_H),
-  new THREE.MeshBasicMaterial({ color: 0xe6e1d6, transparent: true, opacity: 0.05, side: THREE.DoubleSide, depthWrite: false })
+  new THREE.MeshBasicMaterial({ color: PALETTE.paper, transparent: true, opacity: 0.05, side: THREE.DoubleSide, depthWrite: false })
 );
 cutHelper.position.set(SITE_W / 2, MAX_F * FLOOR_H / 2, 70);
 scene.add(cutHelper);
@@ -1070,11 +1070,27 @@ Object.keys(USES).forEach(k => {
 dummy = new THREE.Object3D();
 rebuildRooms();
 document.getElementById("count").textContent = __bus.massCount;
+const statFootEl = document.getElementById("stat-foot-val");
+if (statFootEl) statFootEl.textContent = SITE_W + " × " + SITE_D + " m";
+const statAreaEl = document.getElementById("stat-area-val");
+if (statAreaEl) statAreaEl.textContent = Number(((SITE_W * SITE_D) / 10000).toFixed(2)) + " ha";
+document.querySelectorAll("#legend .swatch[data-use]").forEach(row => {
+  const useKey = row.getAttribute("data-use");
+  const sw = row.querySelector("i");
+  if (sw && USES[useKey] && typeof USES[useKey].color === "number") {
+    sw.style.background = "#" + (USES[useKey].color >>> 0).toString(16).padStart(6, "0");
+  }
+});
 
 uiText = { cutOff: "", cutOn: "" };
 fitDockGen = 0;
+const floorEl = document.getElementById("floor");
+if (floorEl) {
+  floorEl.max = String(MAX_F);
+  floorEl.value = String(MAX_F);
+}
 setSection(1);
-setFloor(14);
+setFloor(MAX_F);
 document.getElementById("section").value = 100;
 
 document.getElementById("section").addEventListener("input", e => setSection(e.target.value / 100));

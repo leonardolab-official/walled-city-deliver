@@ -94,4 +94,11 @@ export class CityContext {
     Object.defineProperties(this.bus, descriptors);
     return this;
   }
+
+  sealBusShape() {
+    function FastBus() {}
+    FastBus.prototype = this.bus;
+    new FastBus();
+    return this;
+  }
 }
