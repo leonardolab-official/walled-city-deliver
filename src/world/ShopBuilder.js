@@ -989,8 +989,10 @@ function facePose(x, z, w, d, face, along, out, y) {
 }
 
 function pourTopAt(x, z) {
-  for (let i = 0; i < __bus.VOIDS.length; i++) {
-    const v = __bus.VOIDS[i];
+  const voids = __bus.VOIDS;
+  const voidsLen = voids.length;
+  for (let i = 0; i < voidsLen; i++) {
+    const v = voids[i];
     if (v.court || v.notch) continue;
     if (x > v.x - 0.15 && x < v.x2 + 0.15 && z > v.z - 0.15 && z < v.z2 + 0.15) return 0.285;
   }
@@ -1016,7 +1018,11 @@ function massCovers(px, pz, x, z, w, d) {
   if (px > ec.southExtensionX0 && px < ec.eastX1 && pz > ec.southExtensionZ0 && pz < ec.southExtensionZ1) return true;
   // Yamen gatehouse, south of the school, opening south.
   if (px > yg.x && px < yg.x + yg.w && pz > yg.z && pz < yg.z + yg.d) return true;
-  if (px > __bus.TEMPLE_X && px < __bus.TEMPLE_X + __bus.TEMPLE_W && pz > __bus.TEMPLE_Z && pz < __bus.TEMPLE_Z + __bus.TEMPLE_D) return true;
+  const tX = __bus.TEMPLE_X;
+  if (px > tX && px < tX + __bus.TEMPLE_W) {
+    const tZ = __bus.TEMPLE_Z;
+    if (pz > tZ && pz < tZ + __bus.TEMPLE_D) return true;
+  }
   if (!massBuckets) return false;
   const ix = Math.floor(px), iz = Math.floor(pz);
   if (ix < 0 || iz < 0 || ix >= SITE_W || iz >= SITE_D) return false;
@@ -1050,6 +1056,9 @@ function probeFace(x, z, w, d, face, along) {
   if (Math.hypot(origin.x - gw.x, origin.z - gw.z) < gw.probeClearRadius) return { kind: "mass" };
   if (Math.hypot(origin.x - sh.x, origin.z - sh.z) < sh.probeClearRadius) return { kind: "mass" };
   const dir = faceDir(face);
+  const inTempleCourt = __bus.inTempleCourt;
+  const voids = __bus.VOIDS;
+  const voidsLen = voids.length;
   // The nearest other building along this ray, and the first named lane.
   // A neighbour against the wall closes it. A neighbour across a gap a person
   // can stand in does not: that stretch is still a shopfront.
@@ -1059,10 +1068,10 @@ function probeFace(x, z, w, d, face, along) {
     const px = origin.x + dir[0] * s;
     const pz = origin.z + dir[1] * s;
     if (massAt === 99 && massCovers(px, pz, x, z, w, d)) massAt = s;
-    if (!lane && __bus.inTempleCourt(px, pz)) lane = { kind: "court", thick: 1.7, s: s };
+    if (!lane && inTempleCourt(px, pz)) lane = { kind: "court", thick: 1.7, s: s };
     if (!lane) {
-      for (let i = 0; i < __bus.VOIDS.length; i++) {
-        const v = __bus.VOIDS[i];
+      for (let i = 0; i < voidsLen; i++) {
+        const v = voids[i];
         if (v.court || v.notch) continue;
         if (px > v.x && px < v.x2 && pz > v.z && pz < v.z2) {
           let thick = Math.min(v.x2 - v.x, v.z2 - v.z);

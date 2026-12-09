@@ -1,6 +1,6 @@
 // HUD layout engine, explorer section-cut & room volume controls, obstacle-avoiding floating action prompts, and modal sheets (legend, settings, onboarding).
 
-import { SITE_W, SITE_D, FLOOR_H, MAX_F, SHEAR_K, USES } from "../config/CityConstants.js";
+import { SITE_W, SITE_D, FLOOR_H, MAX_F, SHEAR_K, PALETTE, USES } from "../config/CityConstants.js";
 export class HudController {
   constructor(context) {
     this.context = context;
@@ -23,20 +23,102 @@ export class HudController {
     const dismissTitles = () => this.context.boot.dismissTitles();
     let cutHelper, roomGeo, roomMeshes, dummy, uiText, fitDockGen, activeZone, activePick;
     let fitCardGen, sheetPortrait, hudLayoutGen, canvasRectCache, ONBOARD_STORE_KEY, onboardSeenMem;
+    let roomsBuilt = false;
 
+
+function forEachBuildingRoom(u, cb) {
+  if (Array.isArray(u.rooms)) {
+    for (let idx = 0; idx < u.rooms.length; idx++) cb(u.rooms[idx]);
+    return;
+  }
+  if (!u.hasRooms || !u.roomSpec) return;
+  const { shopFace, shopKindName, useKeys, ground } = u.roomSpec;
+  const shopKinds = __bus.SHOP_KIND || {};
+  const streetCell = __bus.streetCell;
+  const cols = Math.max(1, Math.round(u.w / 3.2));
+  const rows = Math.max(1, Math.round(u.d / 3.2));
+  const clinicUp = shopKindName === "dentist" ? 3 : shopKindName === "doctor" ? 2 : 0;
+  for (let f = 0; f < u.floors; f++) {
+    for (let i = 0; i < cols; i++) {
+      for (let j = 0; j < rows; j++) {
+        let use = useKeys[(f * 3 + i + j * 2) % useKeys.length];
+        if (f === 0 && shopKindName && shopKinds[shopKindName]) use = shopKinds[shopKindName].use;
+        else if (f === 0 && ground) use = ground;
+        if (clinicUp && f > 0 && f < clinicUp && typeof streetCell === "function" && streetCell(i, j, shopFace, cols, rows)) use = "clinic";
+        if (i === 0 && j === 0) use = "service";
+        cb({ use, f, i, j, cols, rows });
+      }
+    }
+  }
+}
+
+function forEachPickableBuilding(cb) {
+  const seen = new Set();
+  const visit = u => {
+    if (!u || (!u.hasRooms && !u.rooms) || seen.has(u)) return;
+    seen.add(u);
+    cb(u);
+  };
+  (__bus.pickables || []).forEach(mesh => {
+    const u = mesh && mesh.userData;
+    if (!u) return;
+    if (Array.isArray(u.pickSpans)) {
+      for (let i = 0; i < u.pickSpans.length; i++) {
+        visit(u.pickSpans[i] && u.pickSpans[i].data);
+      }
+    } else {
+      visit(u);
+    }
+  });
+}
+
+function ensureRoomMeshes() {
+  if (roomsBuilt || !__bus.city) return;
+  const capacities = {};
+  Object.keys(USES).forEach(k => { capacities[k] = 0; });
+  forEachPickableBuilding(u => {
+    forEachBuildingRoom(u, room => {
+      if (capacities[room.use] != null && capacities[room.use] < 20000) {
+        capacities[room.use]++;
+      }
+    });
+  });
+  if (!roomGeo) roomGeo = new THREE.BoxGeometry(2.4, 2.2, 2.4);
+  if (!dummy) dummy = new THREE.Object3D();
+  if (!roomMeshes) roomMeshes = {};
+  Object.keys(USES).forEach(k => {
+    if (roomMeshes[k]) return;
+    const cap = Math.max(1, capacities[k]);
+    const m = new THREE.InstancedMesh(
+      roomGeo,
+      new THREE.MeshStandardMaterial({
+        color: USES[k].color, roughness: 0.8, clippingPlanes: __bus.clips,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8
+      }),
+      cap
+    );
+    m.count = 0;
+    m.visible = false;
+    if (m.instanceMatrix && typeof m.instanceMatrix.setUsage === "function") {
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    }
+    __bus.city.add(m);
+    roomMeshes[k] = m;
+  });
+  roomsBuilt = true;
+}
 
 function rebuildRooms() {
+  ensureRoomMeshes();
+  if (!roomsBuilt || !roomMeshes) return;
   const counts = {};
   Object.keys(USES).forEach(k => counts[k] = 0);
-  const seen = new Set();
-  __bus.pickables.forEach(mesh => {
-    const u = mesh.userData;
-    if (!u.rooms || seen.has(u)) return;
-    seen.add(u);
-    u.rooms.forEach(room => {
+  forEachPickableBuilding(u => {
+    forEachBuildingRoom(u, room => {
       const key = room.use;
       const inst = roomMeshes[key];
-      if (!inst || counts[key] >= 20000) return;
+      const maxCount = (inst && inst.instanceMatrix && inst.instanceMatrix.count != null) ? inst.instanceMatrix.count : 20000;
+      if (!inst || counts[key] >= maxCount) return;
       const rw = (u.w - 0.8) / room.cols;
       const rd = (u.d - 0.8) / room.rows;
       dummy.position.set(
@@ -46,12 +128,13 @@ function rebuildRooms() {
       );
       dummy.scale.set(Math.max(0.4, (rw - 0.25) / 2.4), 1, Math.max(0.4, (rd - 0.25) / 2.4));
       dummy.updateMatrix();
-      inst.setMatrixAt(counts[key]++, dummy.matrix);
+      if (typeof inst.setMatrixAt === "function") inst.setMatrixAt(counts[key]++, dummy.matrix);
     });
   });
   Object.keys(USES).forEach(k => {
+    if (!roomMeshes[k]) return;
     roomMeshes[k].count = counts[k];
-    roomMeshes[k].instanceMatrix.needsUpdate = true;
+    if (roomMeshes[k].instanceMatrix) roomMeshes[k].instanceMatrix.needsUpdate = true;
   });
 }
 
@@ -61,6 +144,10 @@ function refreshShadows() {
 
 function syncInteriors() {
   const open = __bus.sectionPlane.constant <= SITE_D + 1 || __bus.floorPlane.constant < MAX_F * FLOOR_H + 2.5;
+  if (open && !roomsBuilt) {
+    rebuildRooms();
+  }
+  if (!roomMeshes) return;
   Object.keys(roomMeshes).forEach(k => { roomMeshes[k].visible = open; });
 }
 
@@ -1044,37 +1131,37 @@ function finishOnboardAndStart() {
 
 cutHelper = new THREE.Mesh(
   new THREE.PlaneGeometry(SITE_W, MAX_F * FLOOR_H),
-  new THREE.MeshBasicMaterial({ color: 0xe6e1d6, transparent: true, opacity: 0.05, side: THREE.DoubleSide, depthWrite: false })
+  new THREE.MeshBasicMaterial({ color: PALETTE.paper, transparent: true, opacity: 0.05, side: THREE.DoubleSide, depthWrite: false })
 );
 cutHelper.position.set(SITE_W / 2, MAX_F * FLOOR_H / 2, 70);
 scene.add(cutHelper);
 
-roomGeo = new THREE.BoxGeometry(2.4, 2.2, 2.4);
+roomGeo = null;
 roomMeshes = {};
-Object.keys(USES).forEach(k => {
-  const m = new THREE.InstancedMesh(
-    roomGeo,
-    new THREE.MeshStandardMaterial({
-      color: USES[k].color, roughness: 0.8, clippingPlanes: __bus.clips,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8
-    }),
-    20000
-  );
-  m.count = 0;
-  m.visible = false;
-  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  __bus.city.add(m);
-  roomMeshes[k] = m;
-});
-
-dummy = new THREE.Object3D();
-rebuildRooms();
+dummy = null;
+roomsBuilt = false;
 document.getElementById("count").textContent = __bus.massCount;
+const statFootEl = document.getElementById("stat-foot-val");
+if (statFootEl) statFootEl.textContent = SITE_W + " × " + SITE_D + " m";
+const statAreaEl = document.getElementById("stat-area-val");
+if (statAreaEl) statAreaEl.textContent = Number(((SITE_W * SITE_D) / 10000).toFixed(2)) + " ha";
+document.querySelectorAll("#legend .swatch[data-use]").forEach(row => {
+  const useKey = row.getAttribute("data-use");
+  const sw = row.querySelector("i");
+  if (sw && USES[useKey] && typeof USES[useKey].color === "number") {
+    sw.style.background = "#" + (USES[useKey].color >>> 0).toString(16).padStart(6, "0");
+  }
+});
 
 uiText = { cutOff: "", cutOn: "" };
 fitDockGen = 0;
+const floorEl = document.getElementById("floor");
+if (floorEl) {
+  floorEl.max = String(MAX_F);
+  floorEl.value = String(MAX_F);
+}
 setSection(1);
-setFloor(14);
+setFloor(MAX_F);
 document.getElementById("section").value = 100;
 
 document.getElementById("section").addEventListener("input", e => setSection(e.target.value / 100));

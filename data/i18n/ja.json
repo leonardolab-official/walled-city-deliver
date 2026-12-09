@@ -223,5 +223,13 @@
     "south": "賈炳達道",
     "east": "東正道",
     "west": "西頭村"
+  },
+  "runExtra": {
+    "secsLeft": "残り秒",
+    "sep": " · ",
+    "roofMarkPrefix": "",
+    "keeperPrefix": "",
+    "keeperFallback": "店主",
+    "besidePrefix": ""
   }
 }

@@ -54,6 +54,8 @@ export class ShaderPatcher {
     this.hasDerivatives = !!(renderer && renderer.capabilities && renderer.capabilities.isWebGL2);
     if (this.installed || !THREE) return;
     this.installed = true;
+    if (THREE.__kwcHooksInstalled) return;
+    THREE.__kwcHooksInstalled = true;
 
     const patcher = this;
     const texCompileOwn = this.texCompileOwn;

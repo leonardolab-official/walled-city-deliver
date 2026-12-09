@@ -90,7 +90,7 @@ function packMasses() {
           uv[(vOff + p) * 2 + 1] = ua[p * 2 + 1] * ry + oy;
         }
       }
-      if (bucket.kind === 1 && mesh.userData && mesh.userData.rooms) {
+      if (bucket.kind === 1 && mesh.userData && (mesh.userData.hasRooms || mesh.userData.rooms)) {
         spans.push({ start: iOff / 3, count: ia.length / 3, data: mesh.userData });
       }
       for (let p = 0; p < ia.length; p++) idx[iOff + p] = ia[p] + vOff;

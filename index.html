@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>城寨快遞 — Walled City Express</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23120e0b'/%3E%3Crect x='5' y='7' width='22' height='18' rx='2' fill='none' stroke='%23ffc56a' stroke-width='2'/%3E%3Cpath d='M9 16h14M16 11v10' stroke='%233dff88' stroke-width='2'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="./styles/tokens.css" />
 <link rel="stylesheet" href="./styles/hud.css" />
 <link rel="stylesheet" href="./styles/explorer-modals.css" />
@@ -118,6 +119,18 @@ function bootFail(reasonKey) {
   }
 }
 applyBoot();
+function onEarlyBootFault(ev) {
+  if (window.__cityBooted) {
+    window.removeEventListener("error", onEarlyBootFault, true);
+    window.removeEventListener("unhandledrejection", onEarlyBootFault);
+    return;
+  }
+  var t = ev && ev.target;
+  if (t && t !== window && t.tagName !== "SCRIPT") return;
+  bootFail();
+}
+window.addEventListener("error", onEarlyBootFault, true);
+window.addEventListener("unhandledrejection", onEarlyBootFault);
 var bootWatchTimer = window.__bootWatchTimer = setTimeout(function () {
   if (!window.__cityBooted) bootFail();
 }, 25000);
@@ -195,8 +208,8 @@ var bootWatchTimer = window.__bootWatchTimer = setTimeout(function () {
     <h2 id="card-title" data-i18n="cardTitle"></h2>
     <p id="card-body" data-i18n="cardBody"></p>
     <p id="card-meta"></p>
-    <div class="stat"><span data-i18n="statFoot"></span><b>210 × 120 m</b></div>
-    <div class="stat"><span data-i18n="statArea"></span><b>2.52 ha</b></div>
+    <div class="stat"><span data-i18n="statFoot"></span><b id="stat-foot-val">210 × 120 m</b></div>
+    <div class="stat"><span data-i18n="statArea"></span><b id="stat-area-val">2.52 ha</b></div>
     <div class="stat"><span data-i18n="statCensus"></span><b>33,000</b></div>
     <div class="stat"><span data-i18n="statPeak"></span><b>~50,000</b></div>
     <div class="stat"><span data-i18n="statCap"></span><b data-i18n="statCapVal"></b></div>
@@ -340,23 +353,23 @@ var bootWatchTimer = window.__bootWatchTimer = setTimeout(function () {
   <section class="panel" id="legend" role="dialog" aria-modal="true" aria-label="圖例">
     <div class="kicker" data-i18n="legendKicker"></div>
     <h2 data-i18n="legendTitle"></h2>
-    <div class="swatch"><i style="background:#e6e1d6"></i> <span data-i18n="useHome"></span></div>
-    <div class="swatch"><i style="background:#8a7d52"></i> <span data-i18n="useFactory"></span></div>
-    <div class="swatch"><i style="background:#b07058"></i> <span data-i18n="useFood"></span></div>
-    <div class="swatch"><i style="background:#7d9aa3"></i> <span data-i18n="useClinic"></span></div>
-    <div class="swatch"><i style="background:#6e8f72"></i> <span data-i18n="useSchool"></span></div>
-    <div class="swatch"><i style="background:#c4a46a"></i> <span data-i18n="useTemple"></span></div>
-    <div class="swatch"><i style="background:#a66a54"></i> <span data-i18n="useShop"></span></div>
-    <div class="swatch"><i style="background:#3d4a55"></i> <span data-i18n="useService"></span></div>
+    <div class="swatch" data-use="home"><i style="background:#e6e1d6"></i> <span data-i18n="useHome"></span></div>
+    <div class="swatch" data-use="factory"><i style="background:#8a7d52"></i> <span data-i18n="useFactory"></span></div>
+    <div class="swatch" data-use="food"><i style="background:#b07058"></i> <span data-i18n="useFood"></span></div>
+    <div class="swatch" data-use="clinic"><i style="background:#7d9aa3"></i> <span data-i18n="useClinic"></span></div>
+    <div class="swatch" data-use="school"><i style="background:#6e8f72"></i> <span data-i18n="useSchool"></span></div>
+    <div class="swatch" data-use="temple"><i style="background:#c4a46a"></i> <span data-i18n="useTemple"></span></div>
+    <div class="swatch" data-use="shop"><i style="background:#a66a54"></i> <span data-i18n="useShop"></span></div>
+    <div class="swatch" data-use="service"><i style="background:#3d4a55"></i> <span data-i18n="useService"></span></div>
     <p data-i18n="legendNote"></p>
   </section>
 </div>
 <div id="glass-wipe" hidden aria-hidden="true"></div>
 <div id="crt" aria-hidden="true"></div>
-<script src="https://unpkg.com/three@0.128.0/build/three.min.js" crossorigin="anonymous"></script>
-<script>if (!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js" crossorigin="anonymous" onerror="bootFail()">\x3c/script>');</script>
-<script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js" crossorigin="anonymous"></script>
-<script>if (!window.THREE || !THREE.OrbitControls) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" crossorigin="anonymous" onerror="bootFail()">\x3c/script>');</script>
+<script src="./vendor/three.min.js"></script>
+<script>if (!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous" onerror="bootFail()">\x3c/script>');</script>
+<script src="./vendor/OrbitControls.js"></script>
+<script>if (!window.THREE || !THREE.OrbitControls) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" integrity="sha384-wagZhIFgY4hD+7awjQjR4e2E294y6J2HSnd8eTNc15ZubTeQeVRZwhQJ+W6hnBsf" crossorigin="anonymous" onerror="bootFail()">\x3c/script>');</script>
 <script type="module" src="./src/main.js" onerror="bootFail()"></script>
 </body>
 </html>

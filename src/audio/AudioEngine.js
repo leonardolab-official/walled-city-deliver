@@ -1597,15 +1597,26 @@ BGM_BASS = bgmCfg.bass;
 BGM_MELODY = bgmCfg.melody;
 stepLightning.white = new THREE.Color(audioCfg.lightningFlashColor);
 rainSound.armed = true;
-addEventListener("pointerup", armRainSound, true);
-addEventListener("click", armRainSound, true);
-addEventListener("keydown", armRainSound, true);
+const AudioAbortCtrl = typeof globalThis !== "undefined" ? globalThis.AbortController : undefined;
+const audioAbort = typeof AudioAbortCtrl === "function" ? new AudioAbortCtrl() : null;
+const audioSig = audioAbort ? { signal: audioAbort.signal } : undefined;
+const audioCapSig = audioAbort ? { capture: true, signal: audioAbort.signal } : true;
+addEventListener("pointerup", armRainSound, audioCapSig);
+addEventListener("click", armRainSound, audioCapSig);
+addEventListener("keydown", armRainSound, audioCapSig);
 document.addEventListener("visibilitychange", function () {
   const ctx = rainSound.ctx;
   if (!ctx) return;
   if (document.hidden) ctx.suspend();
   else if (audioAnyOn()) resumeRainSound();
-});
+}, audioSig);
+this._disposeAudio = () => {
+  if (audioAbort) audioAbort.abort();
+  if (rainSound && rainSound.ctx && typeof rainSound.ctx.close === "function") {
+    try { rainSound.ctx.close(); } catch (e) {}
+    rainSound.ctx = null;
+  }
+};
 rainSndBox = document.getElementById("rain-snd");
 if (rainSndBox) {
   rainSndBox.checked = rainSound.on;
@@ -1628,6 +1639,13 @@ if (bgmSndBox) {
     ];
 
     return this;
+  }
+
+  dispose() {
+    if (typeof this._disposeAudio === "function") {
+      this._disposeAudio();
+      this._disposeAudio = null;
+    }
   }
 
   runStage(index) {

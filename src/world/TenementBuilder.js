@@ -825,27 +825,18 @@ function addMass(x, z, w, d, floors, meta) {
   framed.frame.userData.packTint = frameTint;
   const meshes = [new THREE.Mesh(framed.shell, tempMat), new THREE.Mesh(framed.frame, tempMat)];
   meshes.forEach(mesh => mesh.position.set(x + w / 2, 0, z + d / 2));
-  const rooms = [];
   const shopFace = facePlans.length ? facePlans[0].face : null;
   const shopKindName = shopFace ? facePlans[0].plans[0].kind : null;
-  const useKeys = meta.bias || ["home", "home", "factory", "food", "shop", "service"];
-  for (let f = 0; f < floors; f++) {
-    const cols = Math.max(1, Math.round(w / 3.2));
-    const rows = Math.max(1, Math.round(d / 3.2));
-    for (let i = 0; i < cols; i++) {
-      for (let j = 0; j < rows; j++) {
-        let use = useKeys[(f * 3 + i + j * 2) % useKeys.length];
-        if (f === 0 && shopKindName) use = __bus.SHOP_KIND[shopKindName].use;
-        else if (f === 0 && meta.ground) use = meta.ground;
-        const clinicUp = shopKindName === "dentist" ? 3 : shopKindName === "doctor" ? 2 : 0;
-        if (clinicUp && f > 0 && f < clinicUp && __bus.streetCell(i, j, shopFace, cols, rows)) use = "clinic";
-        if (i === 0 && j === 0) use = "service";
-        rooms.push({ use, f, i, j, cols, rows });
-      }
-    }
-  }
+  const roomSpec = {
+    shopFace,
+    shopKindName,
+    useKeys: meta.bias || ["home", "home", "factory", "food", "shop", "service"],
+    ground: meta.ground || null
+  };
   const data = {
-    floors, w, d, x, z, rooms,
+    floors, w, d, x, z,
+    hasRooms: true,
+    roomSpec,
     zone: meta.zone, street: meta.street, name: meta.name || meta.street, chapter: meta.chapter,
     facadeIndex,
     openFaces: openFaces.slice(),
@@ -2546,8 +2537,10 @@ function dressAlleys() {
         if (Math.hypot(x - 21.2, z - 99) < 1.8) return false;
         if (x > TEMPLE_X - 0.4 && x < TEMPLE_X + TEMPLE_W + 0.4 && z > TEMPLE_Z - 1.2 && z < TEMPLE_Z + TEMPLE_D + 1.2) return false;
         if (nearFitting(x, z)) return false;
-        for (let i = 0; i < __bus.laneMouths.length; i++) {
-          const m = __bus.laneMouths[i];
+        const mouths = __bus.laneMouths;
+        const mouthsLen = mouths.length;
+        for (let i = 0; i < mouthsLen; i++) {
+          const m = mouths[i];
           const da = m.along === "x" ? Math.abs(x - m.x) : Math.abs(z - m.z);
           const dc = m.along === "x" ? Math.abs(z - m.z) : Math.abs(x - m.x);
           if (da < m.half && dc < 0.42) return false;
@@ -2878,8 +2871,10 @@ function dressAlleys() {
       // of the pour stays the walking line.
       const life = roofRand(cx + 6.4, span[0] + 0.3, 0xA11E);
       function mouthBusy(x, z) {
-        for (let i = 0; i < __bus.laneMouths.length; i++) {
-          const m = __bus.laneMouths[i];
+        const mouths = __bus.laneMouths;
+        const mouthsLen = mouths.length;
+        for (let i = 0; i < mouthsLen; i++) {
+          const m = mouths[i];
           const da = m.along === "x" ? Math.abs(x - m.x) : Math.abs(z - m.z);
           const dc = m.along === "x" ? Math.abs(z - m.z) : Math.abs(x - m.x);
           if (da < m.half && dc < 0.42) return true;
@@ -3324,8 +3319,10 @@ function dressAlleys() {
   }
   function anchorFaceOpen(anchor, letter) {
     if (!anchor || !letter) return false;
-    for (let i = 0; i < __bus.walkSolids.length; i++) {
-      const b = __bus.walkSolids[i];
+    const solids = __bus.walkSolids;
+    const solidsLen = solids.length;
+    for (let i = 0; i < solidsLen; i++) {
+      const b = solids[i];
       if (b.ground == null) continue;
       if (Math.abs(b.x - anchor.x) > 0.08 || Math.abs(b.z - anchor.z) > 0.08) continue;
       if (Math.abs((b.x2 - b.x) - (anchor.x2 - anchor.x)) > 0.08) continue;
@@ -3344,9 +3341,11 @@ function dressAlleys() {
       return true;
     }
     const alongX = box.face === "z" ? true : box.face === "x" ? false : box.sx > box.sz + 0.02;
+    const anchors = __bus.massAnchors;
+    const anchorsLen = anchors.length;
     let best = null, bestD = 1.15;
-    for (let i = 0; i < __bus.massAnchors.length; i++) {
-      const a = __bus.massAnchors[i];
+    for (let i = 0; i < anchorsLen; i++) {
+      const a = anchors[i];
       if (alongX) {
         if (box.x < a.x - 0.4 || box.x > a.x2 + 0.4) continue;
         const dS = Math.abs(box.z - a.z2), dN = Math.abs(box.z - a.z);
@@ -3398,8 +3397,10 @@ function dressAlleys() {
     bits[k] = bits[k].filter(box => !box.face || seatOnWall(box));
   });
   function blocksMouth(box) {
-    for (let i = 0; i < __bus.laneMouths.length; i++) {
-      const m = __bus.laneMouths[i];
+    const mouths = __bus.laneMouths;
+    const mouthsLen = mouths.length;
+    for (let i = 0; i < mouthsLen; i++) {
+      const m = mouths[i];
       const da = m.along === "x" ? Math.abs(box.x - m.x) : Math.abs(box.z - m.z);
       const dc = m.along === "x" ? Math.abs(box.z - m.z) : Math.abs(box.x - m.x);
       if (da < m.half + 0.10 && dc < 0.55) return true;
@@ -3427,8 +3428,10 @@ function dressAlleys() {
   // was a second skin on that same mouth, and a short step laid two bar
   // gates across each other. Drop both.
   function gateCoversMouth(box) {
-    for (let i = 0; i < __bus.laneMouths.length; i++) {
-      const m = __bus.laneMouths[i];
+    const mouths = __bus.laneMouths;
+    const mouthsLen = mouths.length;
+    for (let i = 0; i < mouthsLen; i++) {
+      const m = mouths[i];
       const alongX = m.along === "x";
       const reach = Math.max(m.half / 0.68, 0.5);
       const gate0 = (alongX ? box.x : box.z) - (alongX ? box.sx : box.sz) * 0.5;
@@ -3744,8 +3747,10 @@ function hangAlleyFlyers(list) {
     return hit.point;
   }
   function openInset(anchor, face) {
-    for (let i = 0; i < __bus.walkSolids.length; i++) {
-      const b = __bus.walkSolids[i];
+    const solids = __bus.walkSolids;
+    const solidsLen = solids.length;
+    for (let i = 0; i < solidsLen; i++) {
+      const b = solids[i];
       if (b.ground == null) continue;
       if (Math.abs(b.x - anchor.x) > 0.08 || Math.abs(b.z - anchor.z) > 0.08) continue;
       if (Math.abs((b.x2 - b.x) - (anchor.x2 - anchor.x)) > 0.08) continue;
@@ -3755,8 +3760,10 @@ function hangAlleyFlyers(list) {
     return 0.035;
   }
   function onMouth(x, z) {
-    for (let i = 0; i < __bus.laneMouths.length; i++) {
-      const m = __bus.laneMouths[i];
+    const mouths = __bus.laneMouths;
+    const mouthsLen = mouths.length;
+    for (let i = 0; i < mouthsLen; i++) {
+      const m = mouths[i];
       const da = m.along === "x" ? Math.abs(x - m.x) : Math.abs(z - m.z);
       const dc = m.along === "x" ? Math.abs(z - m.z) : Math.abs(x - m.x);
       if (da < m.half + 0.15 && dc < 0.75) return true;
@@ -3777,13 +3784,15 @@ function hangAlleyFlyers(list) {
   __bus.addShopMesh.az = null;
   __bus.addShopMesh.pinX = __bus.addShopMesh.pinZ = null;
   __bus.addShopMesh.blade = null;
+  const flyerAnchors = __bus.massAnchors;
+  const flyerAnchorsLen = flyerAnchors.length;
   let hung = 0;
   for (let i = 0; i < list.length; i++) {
     const f = list[i];
     const alongX = f.face === "z";
     let best = null, bestD = 0.8;
-    for (let a = 0; a < __bus.massAnchors.length; a++) {
-      const an = __bus.massAnchors[a];
+    for (let a = 0; a < flyerAnchorsLen; a++) {
+      const an = flyerAnchors[a];
       if (alongX) {
         if (f.x < an.x - 0.35 || f.x > an.x2 + 0.35) continue;
         const dS = Math.abs(f.z - an.z2), dN = Math.abs(f.z - an.z);
@@ -3871,12 +3880,14 @@ function laneSpan(ns, cross, along, thick, pad) {
   const k = SHEAR_K;
   const bite = 0.52;
   const margin = pad || 0;
+  const anchors = __bus.massAnchors;
+  const anchorsLen = anchors.length;
   if (ns) {
     const centerW = cross + k * along;
     const z0 = along - margin, z1 = along + margin;
     let west = null, east = null;
-    for (let i = 0; i < __bus.massAnchors.length; i++) {
-      const a = __bus.massAnchors[i];
+    for (let i = 0; i < anchorsLen; i++) {
+      const a = anchors[i];
       if (z0 < a.z + 0.05 || z1 > a.z2 - 0.05) continue;
       const wFace = a.x2 + k * a.az;
       const eFace = a.x + k * a.az;
@@ -3899,8 +3910,8 @@ function laneSpan(ns, cross, along, thick, pad) {
   const centerW = along + k * cross;
   const x0 = centerW - margin, x1 = centerW + margin;
   let south = null, north = null;
-  for (let i = 0; i < __bus.massAnchors.length; i++) {
-    const a = __bus.massAnchors[i];
+  for (let i = 0; i < anchorsLen; i++) {
+    const a = anchors[i];
     const ax0 = a.x + k * a.az, ax1 = a.x2 + k * a.az;
     if (x0 < ax0 + 0.05 || x1 > ax1 - 0.05) continue;
     if (a.z2 <= cross + 0.08) {
@@ -9187,7 +9198,10 @@ function squareMovers() {
       dressCages: { get: () => dressCages, enumerable: true, configurable: true },
       WIN_LIGHT_CELL: { get: () => WIN_LIGHT_CELL, set: (v) => { WIN_LIGHT_CELL = v; }, enumerable: true, configurable: true },
       winLightGrid: { get: () => winLightGrid, set: (v) => { winLightGrid = v; }, enumerable: true, configurable: true },
-      squareMovers: { get: () => squareMovers, enumerable: true, configurable: true }
+      squareMovers: { get: () => squareMovers, enumerable: true, configurable: true },
+      ensureCapGroup: { get: () => ensureCapGroup, enumerable: true, configurable: true },
+      ensureWidthGroup: { get: () => ensureWidthGroup, enumerable: true, configurable: true },
+      ensureExplorerOverlays: { get: () => ensureExplorerOverlays, enumerable: true, configurable: true }
     });
     this._api = {
       addMass,
@@ -9201,7 +9215,10 @@ function squareMovers() {
       cityLit,
       cullFloatingGoods,
       clipPavement,
-      separateInstColorMaterials
+      separateInstColorMaterials,
+      ensureCapGroup,
+      ensureWidthGroup,
+      ensureExplorerOverlays
     };
     Object.defineProperties(this, {
       ground: { get: () => ground, set: (v) => { ground = v; }, enumerable: true, configurable: true },
@@ -9220,6 +9237,109 @@ function squareMovers() {
       laundry: { get: () => laundry, set: (v) => { laundry = v; }, enumerable: true, configurable: true },
       windows: { get: () => windows, set: (v) => { windows = v; }, enumerable: true, configurable: true }
     });
+
+    let capBuilt = false;
+    let widthBuilt = false;
+
+    function ensureCapGroup() {
+      if (capBuilt || !capGroup) return capGroup;
+      capBuilt = true;
+      capSlab = new THREE.Mesh(
+        new THREE.PlaneGeometry(SITE_W + 24, SITE_D + 20),
+        new THREE.MeshBasicMaterial({
+          map: __bus.capGridTexture(),
+          transparent: true,
+          opacity: 0.55,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      capSlab.rotation.x = -Math.PI / 2;
+      capSlab.position.set(SITE_W / 2, CAP_Y, SITE_D / 2);
+      capGroup.add(capSlab);
+
+      capEdge = new THREE.MeshStandardMaterial({ color: 0xb07058, roughness: 0.45, metalness: 0.2, emissive: 0x3a2018, emissiveIntensity: 0.35 });
+      halfW = (SITE_W + 24) / 2;
+      halfD = (SITE_D + 20) / 2;
+      [
+        [SITE_W + 24, 0.18, 0.18, SITE_W / 2, SITE_D / 2 + halfD],
+        [SITE_W + 24, 0.18, 0.18, SITE_W / 2, SITE_D / 2 - halfD],
+        [0.18, 0.18, SITE_D + 20, SITE_W / 2 + halfW, SITE_D / 2],
+        [0.18, 0.18, SITE_D + 20, SITE_W / 2 - halfW, SITE_D / 2]
+      ].forEach(([w, h, d, x, z]) => {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), capEdge);
+        bar.position.set(x, CAP_Y, z);
+        capGroup.add(bar);
+      });
+      postMat = new THREE.MeshStandardMaterial({ color: 0x7d9aa3, roughness: 0.4, metalness: 0.35 });
+      [[-2, -2], [SITE_W + 2, -2], [-2, SITE_D + 2], [SITE_W + 2, SITE_D + 2]].forEach(([x, z]) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.45, CAP_Y, 0.45), postMat);
+        post.position.set(x, CAP_Y / 2, z);
+        capGroup.add(post);
+        const tick = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.08), capEdge);
+        for (let f = 1; f <= MAX_F; f++) {
+          const mark = tick.clone();
+          mark.position.set(x + 0.7, f * FLOOR_H, z);
+          capGroup.add(mark);
+        }
+      });
+      label("labCap", SITE_W / 2, CAP_Y + 3.2, SITE_D / 2);
+      capGroup.add(labelSprites[labelSprites.length - 1]);
+      if (typeof __bus.paintAllLabels === "function") __bus.paintAllLabels();
+      return capGroup;
+    }
+
+    function ensureWidthGroup() {
+      if (widthBuilt || !widthGroup) return widthGroup;
+      widthBuilt = true;
+      widthMat = new THREE.MeshBasicMaterial({
+        map: __bus.widthGridTexture(),
+        transparent: true,
+        opacity: 0.42,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      [0, SITE_W].forEach((x) => {
+        const wall = new THREE.Mesh(new THREE.PlaneGeometry(SITE_D, ROOF_H), widthMat);
+        wall.rotation.y = Math.PI / 2;
+        wall.position.set(x, ROOF_H / 2, SITE_D / 2);
+        widthGroup.add(wall);
+        const stile = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22, ROOF_H, 0.22),
+          new THREE.MeshStandardMaterial({ color: 0xa66a54, roughness: 0.45, metalness: 0.25, emissive: 0x3a2018, emissiveIntensity: 0.25 })
+        );
+        stile.position.set(x, ROOF_H / 2, -1);
+        widthGroup.add(stile);
+        const stile2 = stile.clone();
+        stile2.position.set(x, ROOF_H / 2, SITE_D + 1);
+        widthGroup.add(stile2);
+      });
+      beam = new THREE.Mesh(
+        new THREE.BoxGeometry(SITE_W, 0.28, 0.28),
+        new THREE.MeshStandardMaterial({ color: 0xe6e1d6, roughness: 0.4, metalness: 0.2, emissive: 0x2a241c, emissiveIntensity: 0.2 })
+      );
+      beam.position.set(SITE_W / 2, 0.7, -4);
+      widthGroup.add(beam);
+      for (let m = 0; m <= SITE_W; m += 10) {
+        const tick = new THREE.Mesh(
+          new THREE.BoxGeometry(0.12, m % 50 === 0 ? 1.6 : 0.7, 0.12),
+          new THREE.MeshStandardMaterial({ color: m % 50 === 0 ? 0xb07058 : 0x7d9aa3, roughness: 0.5 })
+        );
+        tick.position.set(m, 0.7, -4);
+        widthGroup.add(tick);
+      }
+      label("labWestEdge", 0, 6, -8);
+      label("labWidth", SITE_W / 2, 5, -8);
+      label("labEastEdge", SITE_W, 6, -8);
+      labelSprites.slice(-3).forEach(s => widthGroup.add(s));
+      if (typeof __bus.paintAllLabels === "function") __bus.paintAllLabels();
+      return widthGroup;
+    }
+
+    function ensureExplorerOverlays() {
+      ensureCapGroup();
+      ensureWidthGroup();
+    }
 
     this._stages = [
       // Stage 0
@@ -9289,100 +9409,23 @@ ground.receiveShadow = true;
 ground.renderOrder = -1;
 scene.add(ground);
 
+// Lightweight group shells only: explorer height-cap / width rulers & 640x128 label canvases
+// remain unallocated until ensureCapGroup() / ensureWidthGroup() is explicitly invoked.
 capGroup = new THREE.Group();
 capGroup.visible = false;
 capGroup.userData.keepShear = true;
 scene.add(capGroup);
-capSlab = new THREE.Mesh(
-  new THREE.PlaneGeometry(SITE_W + 24, SITE_D + 20),
-  new THREE.MeshBasicMaterial({
-    map: __bus.capGridTexture(),
-    transparent: true,
-    opacity: 0.55,
-    side: THREE.DoubleSide,
-    depthWrite: false
-  })
-);
-capSlab.rotation.x = -Math.PI / 2;
-capSlab.position.set(SITE_W / 2, CAP_Y, SITE_D / 2);
-capGroup.add(capSlab);
-
-capEdge = new THREE.MeshStandardMaterial({ color: 0xb07058, roughness: 0.45, metalness: 0.2, emissive: 0x3a2018, emissiveIntensity: 0.35 });
-halfW = (SITE_W + 24) / 2, halfD = (SITE_D + 20) / 2;
-[
-  [SITE_W + 24, 0.18, 0.18, SITE_W / 2, SITE_D / 2 + halfD],
-  [SITE_W + 24, 0.18, 0.18, SITE_W / 2, SITE_D / 2 - halfD],
-  [0.18, 0.18, SITE_D + 20, SITE_W / 2 + halfW, SITE_D / 2],
-  [0.18, 0.18, SITE_D + 20, SITE_W / 2 - halfW, SITE_D / 2]
-].forEach(([w, h, d, x, z]) => {
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), capEdge);
-  bar.position.set(x, CAP_Y, z);
-  capGroup.add(bar);
-});
-postMat = new THREE.MeshStandardMaterial({ color: 0x7d9aa3, roughness: 0.4, metalness: 0.35 });
-[[-2, -2], [SITE_W + 2, -2], [-2, SITE_D + 2], [SITE_W + 2, SITE_D + 2]].forEach(([x, z]) => {
-  const post = new THREE.Mesh(new THREE.BoxGeometry(0.45, CAP_Y, 0.45), postMat);
-  post.position.set(x, CAP_Y / 2, z);
-  capGroup.add(post);
-  const tick = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.08), capEdge);
-  for (let f = 1; f <= MAX_F; f++) {
-    const mark = tick.clone();
-    mark.position.set(x + 0.7, f * FLOOR_H, z);
-    capGroup.add(mark);
-  }
-});
 
 labelGroup = new THREE.Group();
+labelGroup.visible = false;
 labelGroup.userData.keepShear = true;
 scene.add(labelGroup);
 labelSprites = [];
-label("labCap", SITE_W / 2, CAP_Y + 3.2, SITE_D / 2);
-capGroup.add(labelSprites[labelSprites.length - 1]);
 
 widthGroup = new THREE.Group();
 widthGroup.visible = false;
 widthGroup.userData.keepShear = true;
 scene.add(widthGroup);
-widthMat = new THREE.MeshBasicMaterial({
-  map: __bus.widthGridTexture(),
-  transparent: true,
-  opacity: 0.42,
-  side: THREE.DoubleSide,
-  depthWrite: false
-});
-[0, SITE_W].forEach((x) => {
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(SITE_D, ROOF_H), widthMat);
-  wall.rotation.y = Math.PI / 2;
-  wall.position.set(x, ROOF_H / 2, SITE_D / 2);
-  widthGroup.add(wall);
-  const stile = new THREE.Mesh(
-    new THREE.BoxGeometry(0.22, ROOF_H, 0.22),
-    new THREE.MeshStandardMaterial({ color: 0xa66a54, roughness: 0.45, metalness: 0.25, emissive: 0x3a2018, emissiveIntensity: 0.25 })
-  );
-  stile.position.set(x, ROOF_H / 2, -1);
-  widthGroup.add(stile);
-  const stile2 = stile.clone();
-  stile2.position.set(x, ROOF_H / 2, SITE_D + 1);
-  widthGroup.add(stile2);
-});
-beam = new THREE.Mesh(
-  new THREE.BoxGeometry(SITE_W, 0.28, 0.28),
-  new THREE.MeshStandardMaterial({ color: 0xe6e1d6, roughness: 0.4, metalness: 0.2, emissive: 0x2a241c, emissiveIntensity: 0.2 })
-);
-beam.position.set(SITE_W / 2, 0.7, -4);
-widthGroup.add(beam);
-for (let m = 0; m <= SITE_W; m += 10) {
-  const tick = new THREE.Mesh(
-    new THREE.BoxGeometry(0.12, m % 50 === 0 ? 1.6 : 0.7, 0.12),
-    new THREE.MeshStandardMaterial({ color: m % 50 === 0 ? 0xb07058 : 0x7d9aa3, roughness: 0.5 })
-  );
-  tick.position.set(m, 0.7, -4);
-  widthGroup.add(tick);
-}
-label("labWestEdge", 0, 6, -8);
-label("labWidth", SITE_W / 2, 5, -8);
-label("labEastEdge", SITE_W, 6, -8);
-labelSprites.slice(-3).forEach(s => widthGroup.add(s));
       },
       // Stage 3
       () => {

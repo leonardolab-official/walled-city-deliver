@@ -1,6 +1,6 @@
 // Aerial/street camera & player locomotion controller: keyboard, pointer look/drag, virtual thumbstick, glides, and rooftop transitions.
 
-import { SITE_W, SITE_D, ROOF_H, SHEAR_K, ISO_AIR_FOV } from "../config/CityConstants.js";
+import { SITE_W, SITE_D, MAX_F, ROOF_H, SHEAR_K, ISO_AIR_FOV } from "../config/CityConstants.js";
 export class PlayerController {
   constructor(context) {
     this.context = context;
@@ -508,9 +508,9 @@ function setStreet(kind, fromPlace) {
     const section = document.getElementById("section");
     const floor = document.getElementById("floor");
     if (section) section.value = 100;
-    if (floor) floor.value = 14;
+    if (floor) floor.value = MAX_F;
     __bus.setSection(1);
-    __bus.setFloor(14);
+    __bus.setFloor(MAX_F);
   }
   if (on) {
     walkReturn = {
@@ -725,7 +725,7 @@ function leaveRoof(keepEye, exitDoor) {
   walkX = door.x;
   walkZ = door.z;
   walkYaw = door.outYaw;
-  __bus.setFloor(14);
+  __bus.setFloor(MAX_F);
   if (!keepEye) __bus.playRunSfx("stair", "down");
   if (!keepEye && walkMode && !walkGlide) placeWalkEye(0, true);
 }
@@ -820,8 +820,10 @@ function syncRoofButton() {
 function stepWalk(dt) {
   if (__bus.runPaused() || __bus.run.sheet) return;
   if (walkGlide) {
-    // Frame time, capped by the caller, so a hitch does not skip the move.
-    const u = walkGlide.u = Math.min(1, walkGlide.u + dt / walkGlide.dur);
+    // Frame time, capped so a long tab-switch hitch does not skip the entire move,
+    // while still completing in ~2.35s wall-clock time on slower renderers.
+    const glideDt = Math.min(0.35, Math.max(dt, stepWalk.rawDt || dt));
+    const u = walkGlide.u = Math.min(1, walkGlide.u + glideDt / walkGlide.dur);
     const s = u * u * (3 - 2 * u);
     applyWalkGlide(walkGlide, s);
     if (u >= 1) {
@@ -1116,12 +1118,50 @@ for (const [vk, vv] of Object.entries(camCfg.views)) {
 airHeld = true;
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => go(b.dataset.view));
 addEventListener("keydown", e => {
-  if (walkMode && !__bus.run.sheet && !__bus.runPaused() && walkKey(e.code)) {
+  const settingsLayer = document.getElementById("settings-layer");
+  const onboardLayer = document.getElementById("onboard-layer");
+  const runSheetLayer = document.getElementById("run-sheet-layer");
+  const openModal = (settingsLayer && !settingsLayer.hidden && settingsLayer)
+    || (onboardLayer && !onboardLayer.hidden && onboardLayer)
+    || (runSheetLayer && !runSheetLayer.hidden && runSheetLayer)
+    || null;
+  if (e.key === "Tab" && openModal && typeof openModal.querySelectorAll === "function") {
+    const focusables = Array.from(openModal.querySelectorAll('button:not([disabled]):not([hidden]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+      .filter(el => el.offsetParent !== null || el === document.activeElement);
+    if (focusables.length) {
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !openModal.contains(document.activeElement))) {
+        last.focus();
+        e.preventDefault();
+      } else if (!e.shiftKey && (document.activeElement === last || !openModal.contains(document.activeElement))) {
+        first.focus();
+        e.preventDefault();
+      }
+    }
+    return;
+  }
+  if (!openModal && walkMode && !__bus.run.sheet && !__bus.runPaused() && walkKey(e.code)) {
     walkHeld.add(e.code);
     e.preventDefault();
   }
   if (e.repeat) return;
-  if (e.key === "Escape") { __bus.setSettings(false); __bus.setLegend(false); __bus.closeCard(); return; }
+  if (e.key === "Escape") {
+    if (runSheetLayer && !runSheetLayer.hidden) {
+      const menuBtn = document.getElementById("run-sheet-menu") || document.getElementById("run-sheet-close");
+      if (menuBtn && typeof menuBtn.click === "function") menuBtn.click();
+      return;
+    }
+    if (onboardLayer && !onboardLayer.hidden && typeof __bus.setOnboard === "function") {
+      __bus.setOnboard(false);
+      return;
+    }
+    __bus.setSettings(false);
+    __bus.setLegend(false);
+    __bus.closeCard();
+    return;
+  }
+  if (openModal) return;
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
   if (e.key === "1" && !deliveryOn) go("air");
   if (e.code === "KeyF") { __bus.runUse(); e.preventDefault(); }

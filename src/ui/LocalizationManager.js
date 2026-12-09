@@ -1,7 +1,6 @@
 // Multilingual localization service (Cantonese zh-HK, English en, Japanese ja), DOM data-i18n binder, and landmark/place card text formatters.
 
 import { FLOOR_H } from "../config/CityConstants.js";
-import { BOOT_STRINGS as BOOT } from "../core/BootManager.js";
 export class LocalizationManager {
   constructor(context) {
     this.context = context;
@@ -30,6 +29,7 @@ function chapterName(id) { return (I18N[lang].chapters && I18N[lang].chapters[id
 function noteText(id) { return (I18N[lang].notes && I18N[lang].notes[id]) || ""; }
 
 function paintAllLabels() {
+  if (!__bus.labelSprites || !__bus.labelSprites.length) return;
   __bus.labelSprites.forEach(s => __bus.paintLabel(s, (I18N[lang].labels && I18N[lang].labels[s.userData.key]) || s.userData.key));
 }
 
@@ -58,7 +58,7 @@ function showPick(u) {
   const meta = document.getElementById("card-meta");
   if (u.zone === "temple") meta.textContent = t("templeMeta");
   else if (u.hall || u.zone === "yamen") meta.textContent = t("yamenMeta");
-  else if (u.rooms && u.floors && u.w) meta.textContent = u.floors + " × " + FLOOR_H + " m · " + u.w.toFixed(1) + " × " + u.d.toFixed(1) + " m";
+  else if ((u.hasRooms || u.rooms) && u.floors && u.w) meta.textContent = u.floors + " × " + FLOOR_H + " m · " + u.w.toFixed(1) + " × " + u.d.toFixed(1) + " m";
   else meta.textContent = "";
   document.getElementById("card").classList.add("open");
   __bus.fitCard();
@@ -74,11 +74,17 @@ function applyLang(next) {
   });
   const bootTitle = document.getElementById("boot-title");
   const bootSub = document.getElementById("boot-sub");
-  const placeTitle = (typeof BOOT !== "undefined" && BOOT[next === "ja" ? "ja" : "zh"]) ? BOOT[next === "ja" ? "ja" : "zh"].title : "城寨快遞";
-  const subTitle = (typeof BOOT !== "undefined" && BOOT[next] && BOOT[next].sub) ? BOOT[next].sub : "Walled City Express";
+  const bootStrings = (boot && boot.strings) || {};
+  const placeTitle = (bootStrings[next === "ja" ? "ja" : "zh"] && bootStrings[next === "ja" ? "ja" : "zh"].title) || "城寨快遞";
+  const subTitle = (bootStrings[next] && bootStrings[next].sub) || "Walled City Express";
   if (bootTitle) bootTitle.textContent = placeTitle;
   if (bootSub) bootSub.textContent = subTitle;
   document.title = placeTitle + " — " + subTitle;
+  const roofGo = document.getElementById("roof-go");
+  if (roofGo && typeof __bus.runText === "function") {
+    const roofLabel = roofGo.classList.contains("leave") ? __bus.runText("ground") : __bus.runText("roof");
+    if (roofLabel) roofGo.setAttribute("aria-label", roofLabel);
+  }
   const settingsBtn = document.getElementById("toggle-settings");
   const keyBtn = document.getElementById("toggle-legend");
   const startBtn = document.getElementById("start");

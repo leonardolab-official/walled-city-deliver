@@ -106,6 +106,12 @@ export class BootManager {
     this.win.__bootWatchTimer = this.watchTimer;
   }
 
+  refreshWatchdog(timeoutMs = 30000) {
+    if (!this.win || this.win.__cityBooted) return;
+    this.clearWatchdog();
+    this.startWatchdog(timeoutMs);
+  }
+
   clearWatchdog() {
     if (!this.win) return;
     const timer = this.watchTimer || this.win.__bootWatchTimer;

@@ -72,15 +72,15 @@
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    width: min(140px, calc(100vw - 2 * var(--frame)));
+    width: min(210px, calc(100vw - 2 * var(--frame)));
     text-align: right;
   }
   #boot .boot-line {
-    margin: 0 0 5px;
+    margin: 0 0 6px;
     max-width: 100%;
     font-family: "PingFang HK", "Heiti TC", "Hiragino Sans GB", sans-serif;
-    font-size: clamp(5.5px, 0.75vw, 6.5px);
-    letter-spacing: 0.14em;
+    font-size: clamp(10px, 1.05vw, 12px);
+    letter-spacing: 0.08em;
     line-height: 1.45;
     color: #f3efe6;
   }
@@ -101,11 +101,15 @@
     animation: none; width: 100%; transition: width 0.25s ease;
     background: #f3efe6;
   }
+  body:has(#boot:not(.rest)) #ui,
+  body:has(#boot.fail) #ui {
+    visibility: hidden;
+  }
   #boot.fail {
     z-index: 65;
     flex-direction: column;
     gap: clamp(18px, 3.2dvh, 26px);
-    background: rgba(10, 8, 7, 0.94);
+    background: rgba(10, 8, 7, 0.96);
     opacity: 1;
     pointer-events: auto;
   }

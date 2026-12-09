@@ -6,13 +6,15 @@ export class ConfigLoader {
   constructor({
     manifestUrl = "./data/manifest.json",
     fetchFn = null,
-    readJson = null
+    readJson = null,
+    timeoutMs = 10000
   } = {}) {
     this.manifestUrl = manifestUrl;
     this.fetchFn = fetchFn || (typeof globalThis !== "undefined" && typeof globalThis.fetch === "function"
       ? globalThis.fetch.bind(globalThis)
       : null);
     this.readJson = readJson;
+    this.timeoutMs = typeof timeoutMs === "number" && Number.isFinite(timeoutMs) ? timeoutMs : 10000;
   }
 
   static resolveEntryUrl(entryPath, manifestUrl = "./data/manifest.json") {
@@ -40,12 +42,33 @@ export class ConfigLoader {
     if (typeof this.fetchFn !== "function") {
       throw new Error(`No fetch implementation available to load "${url}"`);
     }
-    const res = await this.fetchFn(url);
-    if (!res || !res.ok) {
-      const status = res ? res.status : "NO_RESPONSE";
-      throw new Error(`Failed to fetch config "${url}" (HTTP ${status})`);
+    const AbortCtrl = typeof globalThis !== "undefined" ? globalThis.AbortController : undefined;
+    const controller = (this.timeoutMs > 0 && typeof AbortCtrl === "function") ? new AbortCtrl() : null;
+    let timer = null;
+    let timedOut = false;
+    if (controller) {
+      timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, this.timeoutMs);
     }
-    return await res.json();
+    try {
+      const res = controller
+        ? await this.fetchFn(url, { signal: controller.signal })
+        : await this.fetchFn(url);
+      if (!res || !res.ok) {
+        const status = res ? res.status : "NO_RESPONSE";
+        throw new Error(`Failed to fetch config "${url}" (HTTP ${status})`);
+      }
+      return await res.json();
+    } catch (err) {
+      if (timedOut || (err && err.name === "AbortError")) {
+        throw new Error(`Timed out fetching config "${url}" after ${this.timeoutMs}ms`);
+      }
+      throw err;
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+    }
   }
 
   async loadAll() {

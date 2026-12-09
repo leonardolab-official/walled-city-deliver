@@ -12,6 +12,7 @@ export class DynamicResolutionScaler {
     // drs.scale is a fraction of the device pixel ratio. Capped at 0.75
     // (75% of native) for performance, and 1.5x max DPR on mobile handsets.
     this.state = {
+      tier: 2,
       scale: 0.75,
       ceiling: 0.75,
       floor: 0.35,
@@ -27,9 +28,10 @@ export class DynamicResolutionScaler {
 
   screenRatio() {
     const native = (this.win && this.win.devicePixelRatio) || 1;
-    const base = native > 0 ? native : 1;
+    const base = this.state.tier === 0 ? 1 : (native > 0 ? native : 1);
     const scale = this.state.scale > 0 ? this.state.scale : 1;
-    const raw = Math.max(0.35, base * Math.min(0.75, scale));
+    const floor = this.state.floor > 0 ? this.state.floor : 0.35;
+    const raw = Math.max(floor, base * Math.min(0.75, scale));
     return this.handset ? Math.min(1.5, raw) : raw;
   }
 
@@ -42,7 +44,7 @@ export class DynamicResolutionScaler {
     if (drs.scale > drs.ceiling) drs.scale = drs.ceiling;
     if (drs.scale < drs.floor) drs.scale = drs.floor;
     const native = (this.win && this.win.devicePixelRatio) || 1;
-    const baseCap = native > 0 ? native : 1;
+    const baseCap = drs.tier === 0 ? 1 : (native > 0 ? native : 1);
     const cap = this.handset ? Math.min(1.5, baseCap) : baseCap;
     let ratio = Math.round(this.screenRatio() * 8) / 8;
     if (ratio > cap) ratio = cap;
@@ -56,10 +58,21 @@ export class DynamicResolutionScaler {
     }
   }
 
-  syncTier() {
+  syncTier(tier = 2) {
     const drs = this.state;
-    drs.floor = 0.35;
-    drs.ceiling = 0.75;
+    drs.tier = tier;
+    if (tier === 0) {
+      drs.floor = 0.25;
+      drs.ceiling = 0.375;
+      if (drs.scale > drs.ceiling) {
+        drs.scale = 0.25;
+        this.fitBuffer();
+        return;
+      }
+    } else {
+      drs.floor = 0.35;
+      drs.ceiling = 0.75;
+    }
     if (drs.scale > drs.ceiling) {
       drs.scale = drs.ceiling;
       this.fitBuffer();
