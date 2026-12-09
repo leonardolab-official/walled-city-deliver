@@ -1,0 +1,62 @@
+  :root {
+    --ink: #100e0c; --paper: #ffe7df; --teal: #ffc56a;
+    --terra: #ff3a2a; --ochre: #d4b56a; --line: #4a342c;
+    --on: #2a100e; --gold: #c6a15a; --gold-in: #8d6d38;
+    --gap: clamp(8px, 1.4vw, 14px);
+    /* Clear of the CRT bezel, scaled fluidly for compact viewports. */
+    --frame: clamp(12px, 2.4vmin, 24px);
+    --inset-x: max(var(--frame), env(safe-area-inset-left));
+    --inset-r: max(var(--frame), env(safe-area-inset-right));
+    --inset-t: max(var(--frame), env(safe-area-inset-top));
+    --inset-b: max(var(--frame), env(safe-area-inset-bottom));
+    /* Space reserved at bottom-left for the virtual thumbstick when shown. */
+    --stick-clear: 0px;
+    --run-left-w: min(276px, calc(100vw - var(--inset-x) - var(--inset-r)));
+    --run-center-max-h: min(46vh, 320px);
+    --map-size: clamp(86px, 19vmin, 168px);
+  }
+  @supports (height: 100dvh) {
+    :root { --run-center-max-h: min(46dvh, 320px); }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--ink); color: var(--paper); }
+  body { font-family: "PingFang HK", "Heiti TC", "Hiragino Sans GB", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; height: 100vh; height: 100dvh; }
+  #ui {
+    position: fixed; inset: 0; height: 100vh; max-height: 100vh; height: 100dvh; max-height: 100dvh; pointer-events: none;
+    display: grid;
+    grid-template-columns: fit-content(72vw) minmax(48px, 1fr) minmax(0, min(34vw, 340px));
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "left . right"
+      "walk . ."
+      "dock dock dock";
+    column-gap: 10px;
+    row-gap: 8px;
+    padding:
+      max(var(--frame), env(safe-area-inset-top))
+      max(var(--frame), env(safe-area-inset-right))
+      max(var(--frame), env(safe-area-inset-bottom))
+      max(var(--frame), env(safe-area-inset-left));
+    overflow: hidden;
+    align-content: start;
+    /* The signs live in this sheet. A closed panel's glow is discarded with the
+       sheet, instead of being left on the picture underneath. */
+    transform: translateZ(0);
+  }
+  .panel { pointer-events: auto; background: #120806; border: 1px solid #5a3028; border-radius: 0; max-width: 100%; }
+  #col-left, #col-right {
+    position: relative; top: auto; left: auto; right: auto; bottom: auto;
+    display: flex; flex-direction: column; gap: 8px;
+    width: auto; min-width: 0; min-height: 0; max-height: 100%;
+    pointer-events: none; overflow: auto; overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  #col-left { grid-area: left; align-self: start; justify-self: start; width: max-content; max-width: 100%; overflow: visible; }
+  #col-left:has(#legend.open) { overflow: auto; }
+  #col-left > *, #col-right > * { flex-shrink: 0; }
+  #col-right { grid-area: right; align-self: start; justify-self: end; align-items: flex-end; width: max-content; max-width: min(340px, 100%); }
+  #col-right:has(#card.open) { width: min(340px, 100%); scrollbar-width: none; }
+  #col-right:has(#card.open)::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  /* The clock stays hidden while the title and subtitle are on screen. */
+  body:has(#boot) header.panel { display: none; }
