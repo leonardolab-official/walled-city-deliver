@@ -13,6 +13,10 @@ export class Pathfinder {
     if (this._initialized) return this;
     this._initialized = true;
     const __bus = this.context.bus;
+    if (!this.context.config || !this.context.config.gameplay || !this.context.config.gameplay.delivery) {
+      throw new Error("Pathfinder requires CityContext.config.gameplay.delivery");
+    }
+    const navCfg = this.context.config.gameplay.delivery.nav;
     let runNav;
 
 
@@ -20,10 +24,10 @@ export class Pathfinder {
 function roofDeckNav(deck) {
   if (!deck) return null;
   if (deck._nav) return deck._nav;
-  const step = 0.35;
+  const step = navCfg.roof.step;
   const x0 = deck.x + __bus.ROOF_EDGE, x1 = deck.x + deck.w - __bus.ROOF_EDGE;
   const z0 = deck.z + __bus.ROOF_EDGE, z1 = deck.z + deck.d - __bus.ROOF_EDGE;
-  if (x1 - x0 < 0.25 || z1 - z0 < 0.25) return null;
+  if (x1 - x0 < navCfg.roof.minSpan || z1 - z0 < navCfg.roof.minSpan) return null;
   const w = Math.max(1, Math.ceil((x1 - x0) / step));
   const h = Math.max(1, Math.ceil((z1 - z0) / step));
   const sx = (x1 - x0) / w;
@@ -104,7 +108,7 @@ function roofDeckPath(deck, sx, sz, tx, tz) {
   const dirs = [[-1,0,nav.sx],[1,0,nav.sx],[0,-1,nav.sz],[0,1,nav.sz],[-1,-1,diag],[1,-1,diag],[-1,1,diag],[1,1,diag]];
   let found = false;
   let pops = 0;
-  while (heapIdx.length && pops++ < 4000) {
+  while (heapIdx.length && pops++ < navCfg.roof.maxPops) {
     const cur = heapIdx[0];
     const lastI = heapIdx.pop();
     const lastF = heapF.pop();
@@ -165,7 +169,7 @@ function roofDeckPath(deck, sx, sz, tx, tz) {
   let a = 0;
   while (a < raw.length - 1) {
     let best = a + 1;
-    for (let b = Math.min(raw.length - 1, a + 24); b > a + 1; b--) {
+    for (let b = Math.min(raw.length - 1, a + navCfg.roof.stringPullWindow); b > a + 1; b--) {
       if (__bus.runRoofSight(raw[a].x, raw[a].z, raw[b].x, raw[b].z, deck)) { best = b; break; }
     }
     smooth.push(raw[best]);
@@ -287,7 +291,7 @@ function runFindPath(sx, sz, tx, tz, maxPops) {
   const dirs = [[-1,0,step],[1,0,step],[0,-1,step],[0,1,step],[-1,-1,diag],[1,-1,diag],[-1,1,diag],[1,1,diag]];
   let found = false;
   let pops = 0;
-  const popCap = maxPops > 0 ? maxPops : 48000;
+  const popCap = maxPops > 0 ? maxPops : navCfg.street.maxPops;
   while (heapIdx.length && pops++ < popCap) {
     const cur = heapIdx[0];
     const lastI = heapIdx.pop();
@@ -352,7 +356,7 @@ function runFindPath(sx, sz, tx, tz, maxPops) {
   let a = 0;
   while (a < raw.length - 1) {
     let best = a + 1;
-    for (let b = Math.min(raw.length - 1, a + 56); b > a + 1; b--) {
+    for (let b = Math.min(raw.length - 1, a + navCfg.street.stringPullWindow); b > a + 1; b--) {
       if (__bus.runShopSight(raw[a].x, raw[a].z, raw[b].x, raw[b].z, __bus.WALK_R, true)) { best = b; break; }
     }
     smooth.push(raw[best]);
@@ -546,8 +550,9 @@ function runRouteDist(pts) {
       () => {
 // Lazy 0.5 m walkable alley navigation grid + 8-connected A* pathfinder with string-pulling
 // so narrow 1.0–1.4 m alleys stay connected and HUD arrows, minimap routes, and timers follow real alleys.
+const st = navCfg.street;
 runNav = {
-  x0: -4, z0: -4, step: 0.5, w: 436, h: 256,
+  x0: st.x0, z0: st.z0, step: st.step, w: st.w, h: st.h,
   grid: null, gScore: null, parent: null, stamp: null, runId: 0,
   heapIdx: [], heapF: []
 };

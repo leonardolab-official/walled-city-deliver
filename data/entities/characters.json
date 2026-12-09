@@ -1,0 +1,2930 @@
+{
+  "skeleton": {
+    "thighL": 0.42,
+    "shinL": 0.4,
+    "upperL": 0.28,
+    "foreL": 0.26,
+    "figScale": 0.82,
+    "vox": 0.01,
+    "walkEyePose": {
+      "knee": 0.06,
+      "lean": 0.035,
+      "hipLift": 0.04,
+      "eyeUp": 0.65,
+      "eyeFwd": 0.02
+    },
+    "cuffBox": [
+      0.1,
+      0.028,
+      0.1
+    ],
+    "collarBox": [
+      0.2,
+      0.04,
+      0.12
+    ],
+    "bandBox": [
+      0.12,
+      0.03,
+      0.12
+    ],
+    "figGeoBoxes": {
+      "head": [
+        0.22,
+        0.24,
+        0.2
+      ],
+      "neck": [
+        0.09,
+        0.1,
+        0.09
+      ],
+      "torso": [
+        0.32,
+        0.46,
+        0.18
+      ],
+      "pelvis": [
+        0.26,
+        0.14,
+        0.16
+      ],
+      "skirt": [
+        0.38,
+        0.52,
+        0.26
+      ],
+      "thigh": [
+        0.12,
+        0.42,
+        0.12
+      ],
+      "shin": [
+        0.1,
+        0.4,
+        0.1
+      ],
+      "upper": [
+        0.09,
+        0.28,
+        0.09
+      ],
+      "fore": [
+        0.08,
+        0.26,
+        0.08
+      ],
+      "joint": [
+        1.2,
+        1.2,
+        1.2
+      ],
+      "belt": [
+        0.3,
+        0.045,
+        0.18
+      ],
+      "buckle": [
+        0.04,
+        0.026,
+        0.012
+      ],
+      "suspender": [
+        0.022,
+        0.36,
+        0.016
+      ],
+      "hand": [
+        0.07,
+        0.06,
+        0.05
+      ],
+      "slipper": [
+        0.1,
+        0.045,
+        0.2
+      ],
+      "shoe": [
+        0.11,
+        0.06,
+        0.22
+      ],
+      "sole": [
+        0.11,
+        0.02,
+        0.22
+      ],
+      "thong": [
+        0.05,
+        0.012,
+        0.04
+      ],
+      "hairCrown": [
+        0.24,
+        0.08,
+        0.22
+      ],
+      "hairBack": [
+        0.24,
+        0.16,
+        0.06
+      ],
+      "fringe": [
+        0.22,
+        0.06,
+        0.05
+      ],
+      "bun": [
+        0.1,
+        0.1,
+        0.1
+      ],
+      "cap": [
+        0.26,
+        0.1,
+        0.24
+      ],
+      "brim": [
+        0.2,
+        0.02,
+        0.12
+      ],
+      "eye": [
+        0.048,
+        0.026,
+        0.012
+      ],
+      "iris": [
+        0.026,
+        0.02,
+        0.008
+      ],
+      "pupil": [
+        0.012,
+        0.012,
+        0.006
+      ],
+      "speck": [
+        0.007,
+        0.007,
+        0.005
+      ],
+      "nose": [
+        0.028,
+        0.046,
+        0.026
+      ],
+      "jaw": [
+        0.15,
+        0.052,
+        0.042
+      ],
+      "ear": [
+        0.026,
+        0.062,
+        0.04
+      ],
+      "brow": [
+        0.05,
+        0.011,
+        0.012
+      ],
+      "mouth": [
+        0.064,
+        0.012,
+        0.012
+      ],
+      "finger": [
+        0.015,
+        0.036,
+        0.015
+      ],
+      "thumb": [
+        0.016,
+        0.028,
+        0.015
+      ],
+      "toeCap": [
+        0.088,
+        0.028,
+        0.052
+      ],
+      "heel": [
+        0.086,
+        0.036,
+        0.046
+      ],
+      "shoulder": [
+        0.09,
+        0.08,
+        0.15
+      ],
+      "placket": [
+        0.016,
+        0.28,
+        0.014
+      ],
+      "lapel": [
+        0.052,
+        0.068,
+        0.016
+      ],
+      "pocket": [
+        0.062,
+        0.052,
+        0.016
+      ],
+      "kneeCap": [
+        0.104,
+        0.038,
+        0.096
+      ],
+      "bulk": [
+        0.108,
+        0.13,
+        0.108
+      ],
+      "wrist": [
+        0.07,
+        0.026,
+        0.058
+      ],
+      "hairStep": [
+        0.18,
+        0.042,
+        0.16
+      ],
+      "sideburn": [
+        0.038,
+        0.1,
+        0.068
+      ],
+      "skirtHem": [
+        0.42,
+        0.055,
+        0.3
+      ],
+      "skirtWaist": [
+        0.33,
+        0.042,
+        0.23
+      ],
+      "pleat": [
+        0.026,
+        0.34,
+        0.016
+      ],
+      "rim": [
+        0.22,
+        0.018,
+        0.18
+      ],
+      "flap": [
+        0.1,
+        0.038,
+        0.014
+      ],
+      "sack": [
+        0.14,
+        0.16,
+        0.1
+      ],
+      "handle": [
+        0.09,
+        0.02,
+        0.02
+      ],
+      "basket": [
+        0.2,
+        0.1,
+        0.16
+      ],
+      "veg": [
+        1,
+        1,
+        1
+      ],
+      "pole": [
+        0.03,
+        0.03,
+        1.08
+      ],
+      "rope": [
+        0.012,
+        0.46,
+        0.012
+      ],
+      "bucket": [
+        0.13,
+        0.14,
+        0.13
+      ],
+      "shaft": [
+        0.02,
+        0.56,
+        0.02
+      ],
+      "canopy": [
+        0.72,
+        0.07,
+        0.72
+      ],
+      "rib": [
+        0.012,
+        0.36,
+        0.012
+      ],
+      "finial": [
+        1,
+        1,
+        1
+      ],
+      "blob": [
+        0.34,
+        0.34,
+        0.01
+      ],
+      "fan": [
+        0.16,
+        0.18,
+        0.016
+      ],
+      "cig": [
+        0.008,
+        0.008,
+        0.05
+      ],
+      "towel": [
+        0.07,
+        0.2,
+        0.028
+      ]
+    },
+    "partFaceBoxes": {
+      "eyeWhite": [
+        0.04,
+        0.022,
+        0.01
+      ],
+      "pupil": [
+        0.013,
+        0.013,
+        0.008
+      ],
+      "brow": [
+        0.04,
+        0.008,
+        0.008
+      ],
+      "mouthLine": [
+        0.04,
+        0.006,
+        0.008
+      ],
+      "nose": [
+        0.02,
+        0.024,
+        0.014
+      ]
+    }
+  },
+  "legacyMaterials": {
+    "colors": {
+      "eyeWhite": "#f3efe8",
+      "iris": "#2c1c12",
+      "pupil": "#0c0a08",
+      "catch": "#fffaf4",
+      "lip": "#b06a62",
+      "mouthDark": "#3a2428",
+      "tooth": "#f6f3ec",
+      "lipDeep": "#7a403c",
+      "nostril": "#5c382c",
+      "buckle": "#d9d3c6",
+      "apron": "#efe8dc",
+      "apronHem": "#d2c4ae",
+      "bamboo": "#3a2c20",
+      "rope": "#6a5844",
+      "cap": "#32383c",
+      "vegGreen": "#3f6a38",
+      "vegOrange": "#c46a30",
+      "sole": "#141210",
+      "bucketMetal": "#3a3c38",
+      "bucketRed": "#7a2822",
+      "shaft": "#2a2c2e",
+      "blob": "#12100e",
+      "cigPaper": "#e8e2d6"
+    },
+    "bags": [
+      "#b7c8c0",
+      "#9a1816",
+      "#244e62",
+      "#c8c4b4"
+    ],
+    "rwbBagStripes": [
+      "#c4372f",
+      "#f3f0e8",
+      "#1d4e8a",
+      "#f3f0e8"
+    ],
+    "stripePrint": {
+      "base": "#e2dbd0",
+      "band": "#6a7b88"
+    },
+    "checkPrint": {
+      "base": "#e6dfd2",
+      "alt": "#c5cdd0",
+      "line": "#3c4a58"
+    },
+    "hair": {
+      "short": "#1a1512",
+      "bob": "#221816",
+      "bun": "#2e1c18",
+      "grey": "#726c66"
+    },
+    "skins": [
+      "#c9956c",
+      "#b07d56",
+      "#8f6244",
+      "#d4a882",
+      "#a36e4c"
+    ]
+  },
+  "voxelBodyRecipes": {
+    "skull": {
+      "boxes": [
+        [
+          -11,
+          -10,
+          -8,
+          11,
+          9,
+          7
+        ],
+        [
+          -13,
+          -3,
+          -2,
+          -11,
+          3,
+          3
+        ],
+        [
+          11,
+          -3,
+          -2,
+          13,
+          3,
+          3
+        ]
+      ]
+    },
+    "hairShort": {
+      "boxes": [
+        [
+          -11,
+          10,
+          -8,
+          11,
+          14,
+          7
+        ],
+        [
+          -10,
+          5,
+          6,
+          10,
+          10,
+          10
+        ],
+        [
+          -12,
+          3,
+          -1,
+          -10,
+          9,
+          7
+        ],
+        [
+          10,
+          3,
+          -1,
+          12,
+          9,
+          7
+        ],
+        [
+          -12,
+          2,
+          -10,
+          -10,
+          9,
+          -1
+        ],
+        [
+          10,
+          2,
+          -10,
+          12,
+          9,
+          -1
+        ],
+        [
+          -11,
+          0,
+          -11,
+          11,
+          9,
+          -7
+        ],
+        [
+          -9,
+          8,
+          -6,
+          9,
+          13,
+          4
+        ]
+      ]
+    },
+    "hairBob": {
+      "boxes": [
+        [
+          -12,
+          10,
+          -9,
+          12,
+          15,
+          7
+        ],
+        [
+          -11,
+          5,
+          6,
+          11,
+          10,
+          11
+        ],
+        [
+          -13,
+          -6,
+          -7,
+          -10,
+          9,
+          7
+        ],
+        [
+          10,
+          -6,
+          -7,
+          13,
+          9,
+          7
+        ],
+        [
+          -12,
+          -8,
+          -12,
+          12,
+          9,
+          -7
+        ],
+        [
+          -10,
+          7,
+          -5,
+          10,
+          13,
+          5
+        ]
+      ]
+    },
+    "hairBun": {
+      "boxes": [
+        [
+          -11,
+          10,
+          -8,
+          11,
+          14,
+          7
+        ],
+        [
+          -10,
+          6,
+          6,
+          10,
+          10,
+          9
+        ],
+        [
+          -12,
+          3,
+          -1,
+          -10,
+          9,
+          7
+        ],
+        [
+          10,
+          3,
+          -1,
+          12,
+          9,
+          7
+        ],
+        [
+          -12,
+          -1,
+          -11,
+          12,
+          9,
+          -7
+        ],
+        [
+          -4,
+          2,
+          -16,
+          4,
+          11,
+          -10
+        ],
+        [
+          -3,
+          4,
+          -15,
+          3,
+          9,
+          -12
+        ]
+      ]
+    },
+    "hairGrey": {
+      "boxes": [
+        [
+          -10,
+          10,
+          -8,
+          10,
+          13,
+          1
+        ],
+        [
+          -11,
+          1,
+          -11,
+          11,
+          9,
+          -6
+        ],
+        [
+          -12,
+          0,
+          -8,
+          -10,
+          9,
+          4
+        ],
+        [
+          10,
+          0,
+          -8,
+          12,
+          9,
+          4
+        ],
+        [
+          -9,
+          6,
+          -4,
+          9,
+          11,
+          2
+        ]
+      ]
+    },
+    "cap": {
+      "boxes": [
+        [
+          -11,
+          8,
+          -8,
+          11,
+          13,
+          6
+        ],
+        [
+          -10,
+          6,
+          -6,
+          10,
+          9,
+          4
+        ],
+        [
+          -8,
+          5,
+          5,
+          8,
+          7,
+          11
+        ],
+        [
+          -12,
+          7,
+          -4,
+          -9,
+          10,
+          3
+        ],
+        [
+          9,
+          7,
+          -4,
+          12,
+          10,
+          3
+        ]
+      ]
+    },
+    "burns": {
+      "boxes": [
+        [
+          -12,
+          0,
+          2,
+          -10,
+          6,
+          6
+        ],
+        [
+          10,
+          0,
+          2,
+          12,
+          6,
+          6
+        ]
+      ]
+    },
+    "lips": {
+      "boxes": [
+        [
+          -3,
+          -4,
+          6,
+          4,
+          -2,
+          8
+        ]
+      ]
+    },
+    "torso": {
+      "boxes": [
+        [
+          -13,
+          -20,
+          -7,
+          13,
+          20,
+          7
+        ]
+      ]
+    },
+    "pelvis": {
+      "boxes": [
+        [
+          -12,
+          -5,
+          -6,
+          12,
+          5,
+          6
+        ]
+      ]
+    },
+    "neck": {
+      "boxes": [
+        [
+          -3,
+          -2,
+          -3,
+          3,
+          2,
+          3
+        ]
+      ]
+    },
+    "skirt": {
+      "boxes": [
+        [
+          -14,
+          -2,
+          -8,
+          14,
+          8,
+          8
+        ],
+        [
+          -16,
+          -16,
+          -10,
+          16,
+          -2,
+          10
+        ],
+        [
+          -17,
+          -28,
+          -11,
+          17,
+          -16,
+          11
+        ]
+      ]
+    },
+    "apron": {
+      "boxes": [
+        [
+          -9,
+          28,
+          8,
+          9,
+          44,
+          9
+        ],
+        [
+          -12,
+          20,
+          8,
+          12,
+          24,
+          13
+        ],
+        [
+          -11,
+          -8,
+          12,
+          11,
+          22,
+          13
+        ]
+      ]
+    },
+    "apronHem": {
+      "boxes": [
+        [
+          -11,
+          -10,
+          12,
+          11,
+          -8,
+          13
+        ]
+      ]
+    },
+    "apronStraps": {
+      "boxes": [
+        [
+          -8,
+          44,
+          8,
+          -6,
+          49,
+          9
+        ],
+        [
+          6,
+          44,
+          8,
+          8,
+          49,
+          9
+        ],
+        [
+          -12,
+          47,
+          8,
+          -8,
+          52,
+          9
+        ],
+        [
+          8,
+          47,
+          8,
+          12,
+          52,
+          9
+        ]
+      ]
+    },
+    "thigh": {
+      "boxes": [
+        [
+          -6,
+          -21,
+          -6,
+          6,
+          21,
+          6
+        ]
+      ]
+    },
+    "shin": {
+      "boxes": [
+        [
+          -5,
+          -20,
+          -5,
+          6,
+          20,
+          5
+        ]
+      ]
+    },
+    "knee": {
+      "boxes": [
+        [
+          -6,
+          -2,
+          -6,
+          6,
+          2,
+          6
+        ]
+      ]
+    },
+    "upper": {
+      "boxes": [
+        [
+          -4,
+          -14,
+          -4,
+          4,
+          14,
+          4
+        ]
+      ]
+    },
+    "fore": {
+      "boxes": [
+        [
+          -3,
+          -13,
+          -3,
+          4,
+          13,
+          4
+        ]
+      ]
+    },
+    "hand": {
+      "boxes": [
+        [
+          -3,
+          -6,
+          -2,
+          4,
+          1,
+          3
+        ]
+      ]
+    },
+    "shoe": {
+      "boxes": [
+        [
+          -6,
+          -3,
+          -4,
+          6,
+          1,
+          13
+        ],
+        [
+          -5,
+          1,
+          -2,
+          5,
+          3,
+          7
+        ]
+      ]
+    },
+    "sole": {
+      "boxes": [
+        [
+          -6,
+          -4,
+          -4,
+          6,
+          -3,
+          14
+        ]
+      ]
+    },
+    "slipper": {
+      "boxes": [
+        [
+          -6,
+          -3,
+          -3,
+          6,
+          -1,
+          13
+        ],
+        [
+          -2,
+          -1,
+          3,
+          2,
+          1,
+          8
+        ]
+      ]
+    },
+    "canopy": {
+      "boxes": [
+        [
+          -32,
+          -1,
+          -32,
+          32,
+          1,
+          32
+        ]
+      ],
+      "cuts": [
+        [
+          -32,
+          -1,
+          -32,
+          -22,
+          1,
+          -22
+        ],
+        [
+          22,
+          -1,
+          -32,
+          32,
+          1,
+          -22
+        ],
+        [
+          -32,
+          -1,
+          22,
+          -22,
+          1,
+          32
+        ],
+        [
+          22,
+          -1,
+          22,
+          32,
+          1,
+          32
+        ]
+      ]
+    },
+    "sack": {
+      "boxes": [
+        [
+          -6,
+          -7,
+          -4,
+          6,
+          6,
+          4
+        ],
+        [
+          -5,
+          6,
+          -3,
+          5,
+          8,
+          3
+        ],
+        [
+          -5,
+          3,
+          3,
+          5,
+          7,
+          5
+        ]
+      ]
+    },
+    "basket": {
+      "boxes": [
+        [
+          -9,
+          -4,
+          -7,
+          9,
+          3,
+          7
+        ]
+      ],
+      "cuts": [
+        [
+          -7,
+          -2,
+          -5,
+          7,
+          4,
+          5
+        ]
+      ]
+    },
+    "bucket": {
+      "boxes": [
+        [
+          -6,
+          -6,
+          -6,
+          6,
+          6,
+          6
+        ]
+      ],
+      "cuts": [
+        [
+          -4,
+          -4,
+          -4,
+          4,
+          6,
+          4
+        ]
+      ]
+    }
+  },
+  "studioAvatarDetails": {
+    "towelColor": "#b8b2a2",
+    "toolBeltColors": {
+      "belt": "#452d1c",
+      "pouch": "#5c3c24"
+    },
+    "mouthColor": "#522522",
+    "sweatDrop": {
+      "color": "#9bc7d9",
+      "emissive": "#204050"
+    },
+    "tattooColor": "#284d4a",
+    "goldWatchColor": "#b59542",
+    "jadeBangleColor": "#4b8768",
+    "hairAccessoryColors": {
+      "bandanaRed": "#7d2926",
+      "headband": "#b8b09c",
+      "headscarf": "#6e3a42",
+      "capCrown": "#3b4852",
+      "capBrim": "#2d3740",
+      "headlamp": "#d4c385",
+      "headlampEmissive": "#9c8238",
+      "pigtailTie": "#8c3532"
+    },
+    "glassesColors": {
+      "wireframe": "#9ca3ab",
+      "goldTint": "#6e4b22",
+      "aviator": "#1b1e21",
+      "aviatorBar": "#a88c44"
+    },
+    "beardColors": {
+      "upper": "#b8b5ad",
+      "lower": "#9e9b93"
+    },
+    "cigaretteColors": {
+      "paper": "#d4cfc2",
+      "ash": "#c7422c",
+      "ember": "#992814"
+    }
+  },
+  "characterSpecs": [
+    {
+      "index": 1,
+      "id": "dr_chan",
+      "cat": "shops",
+      "name": "Dr. Chan",
+      "role": "Unlicensed Street Dentist",
+      "badge": "#01 • Clinics & Pharmacies (醫務)",
+      "desc": "Operates a neon-lit ground-floor dental stall on Lung Tsun Road. Blood-stained lab coat over checkered shirt, wireframe spectacles, holding stainless dental forceps.",
+      "skinColor": "#cfa789",
+      "hairColor": "#242322",
+      "hairStyle": "receding",
+      "shirtColor": "#cfc9bc",
+      "underShirtColor": "#5d768a",
+      "pantsColor": "#363c42",
+      "shoeColor": "#232426",
+      "torsoPattern": "labcoat_blood",
+      "glasses": "wireframe",
+      "facialHair": "mustache",
+      "leftPropType": "dental_mirror",
+      "rightPropType": "forceps",
+      "propLabel": "Forceps & Mirror",
+      "workLabel": "Tooth Extraction",
+      "defaultCargo": "herb_carton",
+      "build": {
+        "width": 1,
+        "height": 1.02,
+        "belly": 0.05
+      }
+    },
+    {
+      "index": 2,
+      "id": "master_wong",
+      "cat": "shops",
+      "name": "Master Wong",
+      "role": "Herbalist & Bone-Setter",
+      "badge": "#02 • Clinics & Pharmacies (藥房)",
+      "desc": "Traditional Chinese Dit-Da bone-setter & apothecary master. Wears a silk brocade Tang vest, round reading spectacles, white goatee, grinding medicinal roots in a brass mortar.",
+      "skinColor": "#c7a487",
+      "hairColor": "#a6a39c",
+      "hairStyle": "bald_crown",
+      "shirtColor": "#5c3326",
+      "underShirtColor": "#cfc3a7",
+      "pantsColor": "#2b2e33",
+      "shoeColor": "#1c1d1f",
+      "torsoPattern": "tang_vest",
+      "glasses": "reading",
+      "facialHair": "goatee_white",
+      "leftPropType": "mortar",
+      "rightPropType": "pestle",
+      "propLabel": "Brass Mortar & Pestle",
+      "workLabel": "Grinding Herbs",
+      "defaultCargo": "herb_carton",
+      "build": {
+        "width": 0.96,
+        "height": 0.96,
+        "belly": 0.08
+      }
+    },
+    {
+      "index": 3,
+      "id": "uncle_keung",
+      "cat": "shops",
+      "name": "Uncle Keung",
+      "role": "Fishball & Noodle Boss",
+      "badge": "#03 • Fishball & Tofu Stalls (魚蛋)",
+      "desc": "Sweaty veteran of an alley fishball & cart-noodle kitchen. Ribbed off-white singlet, grease-stained striped apron, faded red sweat towel around neck, tossing noodles with a bamboo strainer.",
+      "skinColor": "#bf8e6c",
+      "hairColor": "#242423",
+      "hairStyle": "buzz",
+      "shirtColor": "#cfc9b8",
+      "underShirtColor": "#873a36",
+      "pantsColor": "#3d4042",
+      "shoeColor": "#3d281a",
+      "torsoPattern": "singlet_apron",
+      "glasses": "none",
+      "facialHair": "stubble",
+      "leftPropType": "soup_ladle",
+      "rightPropType": "bamboo_strainer",
+      "propLabel": "Bamboo Strainer & Ladle",
+      "workLabel": "Blanching Fishballs",
+      "defaultCargo": "market_crate",
+      "build": {
+        "width": 1.08,
+        "height": 1,
+        "belly": 0.14,
+        "towel": true
+      }
+    },
+    {
+      "index": 4,
+      "id": "fatty_biao",
+      "cat": "shops",
+      "name": "Fatty Biao",
+      "role": "Roast Meat & Cleaver Butcher",
+      "badge": "#04 • Roast & Specialty Meat Stall",
+      "desc": "Heavy-set siu-mei & specialty meat butcher with rolled-up sleeves, blood-streaked butcher apron, gold watch, and a massive carbon-steel cleaver.",
+      "skinColor": "#c49270",
+      "hairColor": "#1f1e1d",
+      "hairStyle": "side_part",
+      "shirtColor": "#693230",
+      "underShirtColor": "#cfc8be",
+      "pantsColor": "#2d3033",
+      "shoeColor": "#1c1d1e",
+      "torsoPattern": "butcher_apron",
+      "glasses": "none",
+      "facialHair": "stubble",
+      "leftPropType": "roast_duck",
+      "rightPropType": "meat_cleaver",
+      "propLabel": "Heavy Cleaver & Roast",
+      "workLabel": "Chopping Char Siu",
+      "defaultCargo": "market_crate",
+      "build": {
+        "width": 1.24,
+        "height": 0.98,
+        "belly": 0.26,
+        "goldWatch": true
+      }
+    },
+    {
+      "index": 5,
+      "id": "auntie_may",
+      "cat": "shops",
+      "name": "Auntie May",
+      "role": "Tofu & Dai Pai Dong Auntie",
+      "badge": "#05 • Fishball & Tofu Stalls (豆腐)",
+      "desc": "No-nonsense waitress & sweet tofu-fa vendor. Iconic 1980s permed curly hair, vintage floral blouse, jade bangle on wrist, pouring scalding silk-stocking milk tea.",
+      "skinColor": "#d1ab8c",
+      "hairColor": "#2a221f",
+      "hairStyle": "perm_80s",
+      "shirtColor": "#8f474d",
+      "underShirtColor": "#bfa663",
+      "pantsColor": "#313d4f",
+      "shoeColor": "#522c2c",
+      "torsoPattern": "floral_blouse",
+      "glasses": "none",
+      "facialHair": "none",
+      "leftPropType": "order_pad",
+      "rightPropType": "tea_kettle",
+      "propLabel": "Brass Kettle & Pad",
+      "workLabel": "Pouring Milk Tea / Tofu",
+      "defaultCargo": "kerosene_tins",
+      "build": {
+        "width": 0.95,
+        "height": 0.94,
+        "belly": 0.04,
+        "jadeBangle": true
+      }
+    },
+    {
+      "index": 6,
+      "id": "ah_lung",
+      "cat": "gangs",
+      "name": "Ah Lung",
+      "role": "Triad Alley Enforcer",
+      "badge": "#06 • The Alley Chase (Chaser)",
+      "desc": "Guards the stairwell to an underground mahjong parlor. Sleeveless biker jacket revealing a blue dragon tattoo sleeve, gold chain, aviator sunglasses, and steel pipe.",
+      "skinColor": "#c2906d",
+      "hairColor": "#181818",
+      "hairStyle": "pompadour",
+      "shirtColor": "#242324",
+      "underShirtColor": "#a88a44",
+      "pantsColor": "#324257",
+      "shoeColor": "#1a1a1a",
+      "torsoPattern": "biker_vest",
+      "glasses": "aviator",
+      "facialHair": "cigarette",
+      "leftPropType": "cigarette_hand",
+      "rightPropType": "steel_pipe",
+      "propLabel": "Steel Pipe & Cigarette",
+      "workLabel": "Alley Intimidation",
+      "defaultCargo": "crt_tv",
+      "build": {
+        "width": 1.06,
+        "height": 1.04,
+        "belly": 0,
+        "tattoo": true
+      }
+    },
+    {
+      "index": 7,
+      "id": "little_kwok",
+      "cat": "gangs",
+      "name": "Little Kwok",
+      "role": "Dim Sum & Alley Runner",
+      "badge": "#07 • The Alley Chase (Target)",
+      "desc": "Nimble teenager who sprints through pitch-black 3rd-floor corridors delivering stacked bamboo dim sum steamers and dodging triad lookouts.",
+      "skinColor": "#cca07e",
+      "hairColor": "#1f1e1d",
+      "hairStyle": "headband_messy",
+      "shirtColor": "#3f5f75",
+      "underShirtColor": "#b89f58",
+      "pantsColor": "#3a4c63",
+      "shoeColor": "#bdb9ae",
+      "torsoPattern": "polo_stripes",
+      "glasses": "none",
+      "facialHair": "none",
+      "leftPropType": "canvas_satchel",
+      "rightPropType": "dimsum_bamboo",
+      "propLabel": "Bamboo Steamers",
+      "workLabel": "Balancing Steamers",
+      "defaultCargo": "dimsum_stack",
+      "build": {
+        "width": 0.88,
+        "height": 0.92,
+        "belly": 0
+      }
+    },
+    {
+      "index": 8,
+      "id": "sister_fong",
+      "cat": "shops",
+      "name": "Sister Fong",
+      "role": "Garment Sweatshop Seamstress",
+      "badge": "#08 • Textile & Garment Workshop",
+      "desc": "Works 14-hour shifts in a fluorescent-lit textile workshop. Knitted argyle vest, protective cloth sleeve guards, headscarf, wielding heavy tailor shears.",
+      "skinColor": "#d4b296",
+      "hairColor": "#24211f",
+      "hairStyle": "headscarf_bun",
+      "shirtColor": "#345450",
+      "underShirtColor": "#8c494f",
+      "pantsColor": "#393e45",
+      "shoeColor": "#26292e",
+      "torsoPattern": "argyle_vest",
+      "glasses": "reading",
+      "facialHair": "none",
+      "leftPropType": "fabric_roll",
+      "rightPropType": "tailor_shears",
+      "propLabel": "Tailor Shears & Cloth",
+      "workLabel": "Cutting Denim Bolts",
+      "defaultCargo": "fabric_bales",
+      "build": {
+        "width": 0.92,
+        "height": 0.93,
+        "belly": 0.02
+      }
+    },
+    {
+      "index": 9,
+      "id": "old_man_ho",
+      "cat": "shops",
+      "name": "Old Man Ho",
+      "role": "Hardware Store & Electrician",
+      "badge": "#09 • Hardware Stores (五金)",
+      "desc": "Runs a cramped hardware stall and splices the labyrinth of overhead cables. Open work shirt, leather tool belt, forehead work lamp, soldering iron and insulated wire pliers.",
+      "skinColor": "#b58460",
+      "hairColor": "#7d7d7a",
+      "hairStyle": "headlamp_cap",
+      "shirtColor": "#38525c",
+      "underShirtColor": "#b0b3b0",
+      "pantsColor": "#43494f",
+      "shoeColor": "#292826",
+      "torsoPattern": "work_shirt",
+      "glasses": "none",
+      "facialHair": "stubble",
+      "leftPropType": "wire_pliers",
+      "rightPropType": "soldering_iron",
+      "propLabel": "Soldering Iron & Pliers",
+      "workLabel": "Splicing High-Voltage",
+      "defaultCargo": "crt_tv",
+      "build": {
+        "width": 0.98,
+        "height": 0.97,
+        "belly": 0.08,
+        "toolBelt": true
+      }
+    },
+    {
+      "index": 10,
+      "id": "grandpa_leung",
+      "cat": "shops",
+      "name": "Grandpa Leung",
+      "role": "Tenement Elder & Early Sleeper",
+      "badge": "#10 • Sleepers Before 8AM / Elder",
+      "desc": "Lived in Kowloon Walled City since 1952. Wears elastic suspenders over a cotton kung-fu undershirt, plastic slippers, carrying his prized bamboo songbird cage and a San Miguel bottle.",
+      "skinColor": "#bf987a",
+      "hairColor": "#b8b5ad",
+      "hairStyle": "wispy_elder",
+      "shirtColor": "#c4c0b4",
+      "underShirtColor": "#596069",
+      "pantsColor": "#3d3c3a",
+      "shoeColor": "#3d5c6e",
+      "torsoPattern": "suspenders",
+      "glasses": "none",
+      "facialHair": "long_beard",
+      "leftPropType": "beer_bottle",
+      "rightPropType": "bird_cage",
+      "propLabel": "Bamboo Birdcage & Beer",
+      "workLabel": "Tending Songbird",
+      "defaultCargo": "herb_carton",
+      "build": {
+        "width": 0.94,
+        "height": 0.91,
+        "belly": 0.1
+      }
+    },
+    {
+      "index": 11,
+      "id": "brother_fei",
+      "cat": "gangs",
+      "name": "Brother Fei",
+      "role": "Red Pole Syndicate Boss",
+      "badge": "#11 • Triad Syndicate Boss",
+      "desc": "High-ranking 1980s Kowloon triad leader overseeing underground casinos. Sharp double-breasted cream suit over burgundy silk shirt, chunky gold chain, amber sunglasses, brass knuckles & brick walkie-talkie.",
+      "skinColor": "#c79979",
+      "hairColor": "#1b1b1c",
+      "hairStyle": "slick_back",
+      "shirtColor": "#bfb7a6",
+      "underShirtColor": "#5c222d",
+      "pantsColor": "#262422",
+      "shoeColor": "#3b2416",
+      "torsoPattern": "boss_suit",
+      "glasses": "gold_tint",
+      "facialHair": "mustache",
+      "leftPropType": "walkie_talkie",
+      "rightPropType": "brass_knuckles",
+      "propLabel": "Brass Knuckles & Radio",
+      "workLabel": "Giving Syndicate Orders",
+      "defaultCargo": "crt_tv",
+      "build": {
+        "width": 1.15,
+        "height": 1.05,
+        "belly": 0.12,
+        "goldWatch": true
+      }
+    },
+    {
+      "index": 12,
+      "id": "hatchet_wah",
+      "cat": "gangs",
+      "name": "Hatchet Wah",
+      "role": "Double-Blade Street Enforcer",
+      "badge": "#12 • The Alley Chase (Chaser)",
+      "desc": "Fearsome frontline 49er shock trooper. Scar across left cheek, red bandana headband, sleeveless denim vest over bare tattooed chest, dual-wielding newspaper-wrapped watermelon knives.",
+      "skinColor": "#ba8765",
+      "hairColor": "#181818",
+      "hairStyle": "bandana_red",
+      "shirtColor": "#2f4057",
+      "underShirtColor": "#ba8765",
+      "pantsColor": "#232326",
+      "shoeColor": "#1a1a1a",
+      "torsoPattern": "open_tattoo_vest",
+      "glasses": "none",
+      "facialHair": "scar_stubble",
+      "leftPropType": "watermelon_knife",
+      "rightPropType": "watermelon_knife",
+      "propLabel": "Twin Watermelon Knives",
+      "workLabel": "Sharpening Blades",
+      "defaultCargo": "market_crate",
+      "build": {
+        "width": 1.1,
+        "height": 1.03,
+        "belly": 0,
+        "tattoo": true
+      }
+    },
+    {
+      "index": 13,
+      "id": "spiky_wai",
+      "cat": "gangs",
+      "name": "Spiky Wai",
+      "role": "Neon Alley Street Punk",
+      "badge": "#13 • The Alley Chase (Target)",
+      "desc": "Young recruit running protection rackets near Sai Tau Tsuen. Bleached spiky 80s hair, oversized plum-and-slate windbreaker, swinging a heavy steel bicycle chain and spray-paint can.",
+      "skinColor": "#cfa484",
+      "hairColor": "#b59858",
+      "hairStyle": "spiky_bleached",
+      "shirtColor": "#543b66",
+      "underShirtColor": "#487570",
+      "pantsColor": "#334661",
+      "shoeColor": "#7a3330",
+      "torsoPattern": "windbreaker_80s",
+      "glasses": "none",
+      "facialHair": "cigarette",
+      "leftPropType": "spray_can",
+      "rightPropType": "bike_chain",
+      "propLabel": "Bike Chain & Spray Can",
+      "workLabel": "Swinging Chain & Tagging",
+      "defaultCargo": "crt_tv",
+      "build": {
+        "width": 0.94,
+        "height": 0.99,
+        "belly": 0
+      }
+    },
+    {
+      "index": 14,
+      "id": "loanshark_hung",
+      "cat": "gangs",
+      "name": "Loan Shark Hung",
+      "role": "Gambling Den Debt Collector",
+      "badge": "#14 • Underground Den Collector",
+      "desc": "Cold-eyed bookkeeper and debt collector for Pai Gow & Mahjong dens. Dark pinstripe blazer over black turtleneck, gold wristwatch, holding a red debt ledger and weighted wooden club.",
+      "skinColor": "#c49d7d",
+      "hairColor": "#212224",
+      "hairStyle": "side_part",
+      "shirtColor": "#282e36",
+      "underShirtColor": "#1a1a1c",
+      "pantsColor": "#1e2126",
+      "shoeColor": "#171717",
+      "torsoPattern": "pinstripe_jacket",
+      "glasses": "aviator",
+      "facialHair": "stubble",
+      "leftPropType": "debt_ledger",
+      "rightPropType": "wooden_club",
+      "propLabel": "Wooden Club & Debt Book",
+      "workLabel": "Checking Debt Ledger",
+      "defaultCargo": "herb_carton",
+      "build": {
+        "width": 1.02,
+        "height": 1.04,
+        "belly": 0.03,
+        "goldWatch": true
+      }
+    },
+    {
+      "index": 15,
+      "id": "boss_cheung",
+      "cat": "shops",
+      "name": "Boss Cheung",
+      "role": "General Store & Rice Shopkeeper",
+      "badge": "#15 • General & Rice Shops (士多 & 米舖)",
+      "desc": "Proprietor of a ground-floor \"Si-Do\" sundry & burlap-sack rice shop. Canvas waist money-apron over polo shirt, measuring fragrant Thai jasmine rice with a galvanized tin scoop and wooden abacus.",
+      "skinColor": "#c79775",
+      "hairColor": "#292827",
+      "hairStyle": "side_part",
+      "shirtColor": "#394f6e",
+      "underShirtColor": "#bfb17a",
+      "pantsColor": "#383d42",
+      "shoeColor": "#242629",
+      "torsoPattern": "rice_apron",
+      "glasses": "reading",
+      "facialHair": "mustache",
+      "leftPropType": "wooden_abacus",
+      "rightPropType": "rice_scoop",
+      "propLabel": "Tin Rice Scoop & Abacus",
+      "workLabel": "Scooping Rice & Tallying",
+      "defaultCargo": "herb_carton",
+      "build": {
+        "width": 1.1,
+        "height": 0.99,
+        "belly": 0.16
+      }
+    },
+    {
+      "index": 16,
+      "id": "master_fook",
+      "cat": "shops",
+      "name": "Master Fook",
+      "role": "Shanghai Alley Barber",
+      "badge": "#16 • Barbershops (理髮)",
+      "desc": "Veteran Shanghai-style barber operating a two-chair mirror parlor under humming fluorescent tubes. Crisp off-white short-sleeve barber smock with breast-pocket comb, wielding chrome shears and barber comb.",
+      "skinColor": "#cca587",
+      "hairColor": "#4f4e4c",
+      "hairStyle": "slick_back",
+      "shirtColor": "#d4d0c5",
+      "underShirtColor": "#486273",
+      "pantsColor": "#2c3138",
+      "shoeColor": "#1d1f21",
+      "torsoPattern": "barber_smock",
+      "glasses": "wireframe",
+      "facialHair": "mustache",
+      "leftPropType": "barber_comb",
+      "rightPropType": "tailor_shears",
+      "propLabel": "Barber Shears & Comb",
+      "workLabel": "Precision Haircut",
+      "defaultCargo": "market_crate",
+      "build": {
+        "width": 0.96,
+        "height": 1.01,
+        "belly": 0.04
+      }
+    },
+    {
+      "index": 17,
+      "id": "granny_gan",
+      "cat": "shops",
+      "name": "Granny Gan",
+      "role": "Candy & Confectionery Hawker",
+      "badge": "#17 • Candy Stalls (糖果)",
+      "desc": "Beloved stairwell sweet-stall grandma selling White Rabbit creamy candies, haw flakes, and maltose lollipops from glass jars to rooftop schoolchildren.",
+      "skinColor": "#c49b7c",
+      "hairColor": "#a8a59e",
+      "hairStyle": "headscarf_bun",
+      "shirtColor": "#693446",
+      "underShirtColor": "#bfa969",
+      "pantsColor": "#2d3138",
+      "shoeColor": "#383635",
+      "torsoPattern": "tang_vest",
+      "glasses": "reading",
+      "facialHair": "none",
+      "leftPropType": "candy_jar",
+      "rightPropType": "lollipop_bundle",
+      "propLabel": "Candy Jar & Lollipops",
+      "workLabel": "Selling Maltose Sweets",
+      "defaultCargo": "market_crate",
+      "build": {
+        "width": 0.94,
+        "height": 0.89,
+        "belly": 0.08,
+        "jadeBangle": true
+      }
+    },
+    {
+      "index": 18,
+      "id": "uncle_tat",
+      "cat": "shops",
+      "name": "Uncle Tat",
+      "role": "Plastic Molding & Goods Boss",
+      "badge": "#18 • Plastic Goods Shops (塑膠)",
+      "desc": "Runs a noisy injection-molding plastic workshop churning out iconic red plastic washbasins, colanders, and stools. Pigment-stained work apron, holding a fresh red basin and deburring pliers.",
+      "skinColor": "#bd8c6a",
+      "hairColor": "#242423",
+      "hairStyle": "buzz",
+      "shirtColor": "#395569",
+      "underShirtColor": "#8c3b43",
+      "pantsColor": "#3b3e42",
+      "shoeColor": "#26282b",
+      "torsoPattern": "plastic_apron",
+      "glasses": "none",
+      "facialHair": "stubble",
+      "leftPropType": "red_plastic_basin",
+      "rightPropType": "wire_pliers",
+      "propLabel": "Red Plastic Basin & Pliers",
+      "workLabel": "Trimming Molded Plastic",
+      "defaultCargo": "market_crate",
+      "build": {
+        "width": 1.05,
+        "height": 1,
+        "belly": 0.1,
+        "towel": true
+      }
+    },
+    {
+      "index": 19,
+      "id": "auntie_lin",
+      "cat": "shops",
+      "name": "Auntie Lin",
+      "role": "Incense & Joss Paper Shopkeeper",
+      "badge": "#19 • Incense & Joss Shops (香燭)",
+      "desc": "Keeper of a fragrant temple-supply stall near Tin Hau Temple. Surrounded by red paper lanterns and sandalwood smoke, bundling glowing incense sticks and folding gold paper ingots.",
+      "skinColor": "#c9a183",
+      "hairColor": "#292726",
+      "hairStyle": "headscarf_bun",
+      "shirtColor": "#632a28",
+      "underShirtColor": "#b08643",
+      "pantsColor": "#262423",
+      "shoeColor": "#2b2624",
+      "torsoPattern": "tang_vest",
+      "glasses": "none",
+      "facialHair": "none",
+      "leftPropType": "joss_gold_ingot",
+      "rightPropType": "incense_bundle",
+      "propLabel": "Glowing Incense & Gold Joss",
+      "workLabel": "Bundling Sandalwood",
+      "defaultCargo": "herb_carton",
+      "build": {
+        "width": 0.93,
+        "height": 0.94,
+        "belly": 0.03,
+        "jadeBangle": true
+      }
+    },
+    {
+      "index": 20,
+      "id": "water_ah_piu",
+      "cat": "shops",
+      "name": "Water-Room Ah Piu",
+      "role": "Water Station Attendant",
+      "badge": "#20 • Water Stations (水房)",
+      "desc": "Manages the wet communal standpipe & electric pump distribution room (水房). Rolled trousers with tall rubber wet-market boots, sweat towel, heavy pipe wrench and galvanized water bucket.",
+      "skinColor": "#b3815f",
+      "hairColor": "#1f1e1d",
+      "hairStyle": "headband_messy",
+      "shirtColor": "#335752",
+      "underShirtColor": "#c4c2b8",
+      "pantsColor": "#2f3d52",
+      "shoeColor": "#2e4f42",
+      "torsoPattern": "singlet_apron",
+      "glasses": "none",
+      "facialHair": "stubble",
+      "leftPropType": "metal_bucket",
+      "rightPropType": "pipe_wrench",
+      "propLabel": "Pipe Wrench & Bucket",
+      "workLabel": "Pumping Standpipe Water",
+      "defaultCargo": "kerosene_tins",
+      "build": {
+        "width": 1.08,
+        "height": 1.02,
+        "belly": 0.06,
+        "towel": true
+      }
+    },
+    {
+      "index": 21,
+      "id": "old_kwan",
+      "cat": "shops",
+      "name": "Old Kwan",
+      "role": "Charcoal Claypot & Dog Meat Hawker",
+      "badge": "#21 • Dog Meat Stalls (狗肉)",
+      "desc": "Operates a hidden winter-solstice charcoal brazier stall in the back alleys. Brown quilted vest over dark work shirt, heavy butcher apron, stirring an aromatic earthenware claypot stew.",
+      "skinColor": "#b88563",
+      "hairColor": "#3d3b38",
+      "hairStyle": "bald_crown",
+      "shirtColor": "#452c1c",
+      "underShirtColor": "#6e2e2c",
+      "pantsColor": "#2b2d30",
+      "shoeColor": "#1c1d1f",
+      "torsoPattern": "butcher_apron",
+      "glasses": "none",
+      "facialHair": "goatee_white",
+      "leftPropType": "claypot_stew",
+      "rightPropType": "soup_ladle",
+      "propLabel": "Earthen Claypot & Ladle",
+      "workLabel": "Braising Charcoal Stew",
+      "defaultCargo": "market_crate",
+      "build": {
+        "width": 1.12,
+        "height": 0.98,
+        "belly": 0.16,
+        "towel": true
+      }
+    },
+    {
+      "index": 22,
+      "id": "drunkard_choi",
+      "cat": "shops",
+      "name": "Drunkard Choi",
+      "role": "Before-8AM Alley Sleeper",
+      "badge": "#22 • Sleepers Before 8:00 AM",
+      "desc": "Night-shift mahjong gambler found fast asleep on cardboard outside closed metal shutters before 8:00 AM. Disheveled open shirt, flushed cheeks, clutching a green glass San Miguel bottle.",
+      "skinColor": "#c48d72",
+      "hairColor": "#24211f",
+      "hairStyle": "headband_messy",
+      "shirtColor": "#474f57",
+      "underShirtColor": "#c9c1b6",
+      "pantsColor": "#363b40",
+      "shoeColor": "#3b5769",
+      "torsoPattern": "work_shirt",
+      "glasses": "none",
+      "facialHair": "stubble",
+      "leftPropType": "beer_bottle",
+      "rightPropType": "beer_bottle",
+      "propLabel": "Twin Beer Bottles",
+      "workLabel": "Sleeping on Alley Floor",
+      "defaultCargo": "market_crate",
+      "build": {
+        "width": 1.02,
+        "height": 0.98,
+        "belly": 0.14
+      }
+    },
+    {
+      "index": 23,
+      "id": "kid_xiaoming",
+      "cat": "kids",
+      "name": "Kid #1 Xiao Ming",
+      "role": "Rooftop Paper-Plane Boy",
+      "badge": "#23 • Rooftop Children (1/8)",
+      "desc": "Scrappy 9-year-old who climbs up to the TV-antenna jungle on the 14th-floor rooftop to launch paper airplanes at low-flying Kai Tak Boeing 747s.",
+      "skinColor": "#d4ab8c",
+      "hairColor": "#1f1e1d",
+      "hairStyle": "buzz",
+      "shirtColor": "#96423d",
+      "underShirtColor": "#bfb173",
+      "pantsColor": "#354861",
+      "shoeColor": "#bdb8ad",
+      "torsoPattern": "polo_stripes",
+      "glasses": "none",
+      "facialHair": "none",
+      "leftPropType": "lollipop_bundle",
+      "rightPropType": "paper_plane",
+      "propLabel": "Paper Plane & Lollipop",
+      "workLabel": "Spotting Kai Tak Jets",
+      "defaultCargo": "dimsum_stack",
+      "build": {
+        "width": 0.68,
+        "height": 0.62,
+        "belly": 0,
+        "isChild": true
+      }
+    },
+    {
+      "index": 24,
+      "id": "kid_meiling",
+      "cat": "kids",
+      "name": "Kid #2 Mei Ling",
+      "role": "Rooftop Schoolgirl (Pigtails)",
+      "badge": "#24 • Rooftop Children (2/8)",
+      "desc": "Primary schoolgirl doing homework on an overturned crate on the breezy rooftop. Off-white Peter-Pan collar blouse, navy pinafore dress, muted red neckerchief, twin voxel pigtails.",
+      "skinColor": "#d6b092",
+      "hairColor": "#1f1e1d",
+      "hairStyle": "twin_pigtails",
+      "shirtColor": "#2d3d54",
+      "underShirtColor": "#d4d0c5",
+      "pantsColor": "#2d3d54",
+      "shoeColor": "#212124",
+      "torsoPattern": "school_uniform",
+      "glasses": "none",
+      "facialHair": "none",
+      "leftPropType": "canvas_satchel",
+      "rightPropType": "pinwheel_toy",
+      "propLabel": "Pinwheel & Schoolbag",
+      "workLabel": "Spinning Rooftop Pinwheel",
+      "defaultCargo": "herb_carton",
+      "build": {
+        "width": 0.65,
+        "height": 0.6,
+        "belly": 0,
+        "isChild": true
+      }
+    },
+    {
+      "index": 25,
+      "id": "kid_ah_b",
+      "cat": "kids",
+      "name": "Kid #3 Ah B",
+      "role": "Rooftop Kung-Fu Tracksuit Boy",
+      "badge": "#25 • Rooftop Children (3/8)",
+      "desc": "Energetic kid wearing a faded mustard Bruce Lee side-striped tracksuit on the rooftop, practicing martial arts forms with a toy wooden stick.",
+      "skinColor": "#cfa586",
+      "hairColor": "#1a1918",
+      "hairStyle": "bowl_cut",
+      "shirtColor": "#ad8d3b",
+      "underShirtColor": "#262523",
+      "pantsColor": "#947832",
+      "shoeColor": "#bdb8ad",
+      "torsoPattern": "polo_stripes",
+      "glasses": "none",
+      "facialHair": "none",
+      "leftPropType": "lollipop_bundle",
+      "rightPropType": "wooden_club",
+      "propLabel": "Practice Stick & Candy",
+      "workLabel": "Rooftop Kung-Fu Forms",
+      "defaultCargo": "market_crate",
+      "build": {
+        "width": 0.67,
+        "height": 0.63,
+        "belly": 0,
+        "isChild": true
+      }
+    },
+    {
+      "index": 26,
+      "id": "kid_siufong",
+      "cat": "kids",
+      "name": "Kid #4 Siu Fong",
+      "role": "Rooftop Floral-Overalls Girl",
+      "badge": "#26 • Rooftop Children (4/8)",
+      "desc": "Little sister playing hopscotch between rooftop water tanks. Dusty-rose floral shirt under faded denim overalls, holding a spinning pinwheel.",
+      "skinColor": "#d9b396",
+      "hairColor": "#29221e",
+      "hairStyle": "twin_pigtails",
+      "shirtColor": "#9c5868",
+      "underShirtColor": "#668191",
+      "pantsColor": "#374a63",
+      "shoeColor": "#7a343b",
+      "torsoPattern": "floral_blouse",
+      "glasses": "none",
+      "facialHair": "none",
+      "leftPropType": "paper_plane",
+      "rightPropType": "pinwheel_toy",
+      "propLabel": "Pinwheel Toy",
+      "workLabel": "Playing on Rooftop",
+      "defaultCargo": "dimsum_stack",
+      "build": {
+        "width": 0.64,
+        "height": 0.58,
+        "belly": 0,
+        "isChild": true
+      }
+    },
+    {
+      "index": 27,
+      "id": "kid_fat_tim",
+      "cat": "kids",
+      "name": "Kid #5 Fat Boy Tim",
+      "role": "Rooftop Suspenders Snack Kid",
+      "badge": "#27 • Rooftop Children (5/8)",
+      "desc": "Chubby neighborhood kid in muted red clip-on suspenders over a faded olive-green t-shirt and round glasses, munching sweets from a glass jar on the rooftop parapet.",
+      "skinColor": "#d4ab8b",
+      "hairColor": "#242322",
+      "hairStyle": "bowl_cut",
+      "shirtColor": "#4c6e50",
+      "underShirtColor": "#873835",
+      "pantsColor": "#303e52",
+      "shoeColor": "#bdb8ad",
+      "torsoPattern": "suspenders",
+      "glasses": "reading",
+      "facialHair": "none",
+      "leftPropType": "candy_jar",
+      "rightPropType": "lollipop_bundle",
+      "propLabel": "Candy Jar & Lollipop",
+      "workLabel": "Sharing Rooftop Snacks",
+      "defaultCargo": "dimsum_stack",
+      "build": {
+        "width": 0.78,
+        "height": 0.61,
+        "belly": 0.12,
+        "isChild": true
+      }
+    },
+    {
+      "index": 28,
+      "id": "kid_ah_kit",
+      "cat": "kids",
+      "name": "Kid #6 Ah Kit",
+      "role": "Rooftop Pigeon-Keeper Boy",
+      "badge": "#28 • Rooftop Children (6/8)",
+      "desc": "Sun-tanned boy in a summer cotton singlet, faded blue shorts, and plastic sandals who helps elders tend homing pigeons and songbirds on the highest roof.",
+      "skinColor": "#c2926e",
+      "hairColor": "#1f1e1d",
+      "hairStyle": "headband_messy",
+      "shirtColor": "#cfc9bc",
+      "underShirtColor": "#5c788a",
+      "pantsColor": "#3f5a6e",
+      "shoeColor": "#3b5769",
+      "torsoPattern": "singlet_apron",
+      "glasses": "none",
+      "facialHair": "none",
+      "leftPropType": "paper_plane",
+      "rightPropType": "bird_cage",
+      "propLabel": "Songbird Cage & Plane",
+      "workLabel": "Feeding Rooftop Birds",
+      "defaultCargo": "market_crate",
+      "build": {
+        "width": 0.68,
+        "height": 0.65,
+        "belly": 0,
+        "isChild": true
+      }
+    },
+    {
+      "index": 29,
+      "id": "kid_bobo",
+      "cat": "kids",
+      "name": "Kid #7 Little Bobo",
+      "role": "Rooftop Knitted-Vest Toddler",
+      "badge": "#29 • Rooftop Children (7/8)",
+      "desc": "Smallest child in the rooftop playgroup, wearing a hand-knitted rust-and-ochre argyle sweater vest knitted by Sister Fong, chasing paper planes.",
+      "skinColor": "#dbb698",
+      "hairColor": "#24211f",
+      "hairStyle": "bowl_cut",
+      "shirtColor": "#9e5c37",
+      "underShirtColor": "#bfa963",
+      "pantsColor": "#3a3f45",
+      "shoeColor": "#7d3430",
+      "torsoPattern": "argyle_vest",
+      "glasses": "none",
+      "facialHair": "none",
+      "leftPropType": "pinwheel_toy",
+      "rightPropType": "lollipop_bundle",
+      "propLabel": "Pinwheel & Sweet",
+      "workLabel": "Cheering at Airplanes",
+      "defaultCargo": "herb_carton",
+      "build": {
+        "width": 0.62,
+        "height": 0.55,
+        "belly": 0.04,
+        "isChild": true
+      }
+    },
+    {
+      "index": 30,
+      "id": "kid_kakui",
+      "cat": "kids",
+      "name": "Kid #8 Ka Kui",
+      "role": "Rooftop Jacket Plane Spotter",
+      "badge": "#30 • Rooftop Children (8/8)",
+      "desc": "Older rooftop kid wearing an 80s weathered teal-and-plum windbreaker and work cap, pretending to guide Kai Tak landings with a toy walkie-talkie and paper glider.",
+      "skinColor": "#cfa382",
+      "hairColor": "#1f1e1d",
+      "hairStyle": "headlamp_cap",
+      "shirtColor": "#3c6e75",
+      "underShirtColor": "#874863",
+      "pantsColor": "#2d333b",
+      "shoeColor": "#bdb8ad",
+      "torsoPattern": "windbreaker_80s",
+      "glasses": "none",
+      "facialHair": "none",
+      "leftPropType": "walkie_talkie",
+      "rightPropType": "paper_plane",
+      "propLabel": "Toy Radio & Glider",
+      "workLabel": "Guiding 747 Landings",
+      "defaultCargo": "crt_tv",
+      "build": {
+        "width": 0.7,
+        "height": 0.67,
+        "belly": 0,
+        "isChild": true
+      }
+    },
+    {
+      "index": 31,
+      "id": "cyclist_ah_fai",
+      "cat": "bikes",
+      "name": "Cyclist Ah Fai",
+      "role": "Kerosene & Rice Bike Rider #1",
+      "badge": "#31 • Goods Bike Riders (1/2)",
+      "desc": "Rides a heavy-duty black 28-inch Phoenix cargo bicycle reinforced with steel rear racks, hauling kerosene tins and rice sacks along the outer perimeter lanes.",
+      "skinColor": "#b88563",
+      "hairColor": "#1f1e1d",
+      "hairStyle": "headband_messy",
+      "shirtColor": "#395742",
+      "underShirtColor": "#b8ab72",
+      "pantsColor": "#2c3138",
+      "shoeColor": "#1c1d1f",
+      "torsoPattern": "work_shirt",
+      "glasses": "none",
+      "facialHair": "stubble",
+      "leftPropType": "none",
+      "rightPropType": "none",
+      "propLabel": "Heavy Cargo Bicycle #1",
+      "workLabel": "Pedaling Kerosene Delivery",
+      "defaultCargo": "kerosene_tins",
+      "build": {
+        "width": 1.02,
+        "height": 1.01,
+        "belly": 0,
+        "towel": true,
+        "hasGoodsBike": true,
+        "bikeCargo": "kerosene_tins"
+      }
+    },
+    {
+      "index": 32,
+      "id": "cyclist_siu_keung",
+      "cat": "bikes",
+      "name": "Cyclist Siu Keung",
+      "role": "Ice & Crate Goods Bike Rider #2",
+      "badge": "#32 • Goods Bike Riders (2/2)",
+      "desc": "Second delivery cyclist navigating wet outer streets on a vintage double-top-tube goods bike loaded with red plastic wet-market crates and bottled soda.",
+      "skinColor": "#c2906d",
+      "hairColor": "#242322",
+      "hairStyle": "buzz",
+      "shirtColor": "#395469",
+      "underShirtColor": "#c9c5b9",
+      "pantsColor": "#363b42",
+      "shoeColor": "#222426",
+      "torsoPattern": "polo_stripes",
+      "glasses": "aviator",
+      "facialHair": "none",
+      "leftPropType": "none",
+      "rightPropType": "none",
+      "propLabel": "Heavy Cargo Bicycle #2",
+      "workLabel": "Pedaling Crate Delivery",
+      "defaultCargo": "market_crate",
+      "build": {
+        "width": 0.98,
+        "height": 1,
+        "belly": 0,
+        "hasGoodsBike": true,
+        "bikeCargo": "market_crate"
+      }
+    }
+  ],
+  "animationStates": [
+    {
+      "id": "walk",
+      "label": "Walk",
+      "icon": "🚶",
+      "short": "Walk"
+    },
+    {
+      "id": "run",
+      "label": "Run",
+      "icon": "🏃",
+      "short": "Run"
+    },
+    {
+      "id": "fight",
+      "label": "Fight (Combat)",
+      "icon": "🥊",
+      "short": "Fight"
+    },
+    {
+      "id": "chase",
+      "label": "Chasing",
+      "icon": "⚡",
+      "short": "Chase"
+    },
+    {
+      "id": "flee",
+      "label": "Being Chased",
+      "icon": "😰",
+      "short": "Flee"
+    },
+    {
+      "id": "wave_stand",
+      "label": "Waving (Standing)",
+      "icon": "👋",
+      "short": "Wave"
+    },
+    {
+      "id": "wave_sit",
+      "label": "Waving (Sitting)",
+      "icon": "🪑",
+      "short": "Sit Wave"
+    },
+    {
+      "id": "work_stand",
+      "label": "Working (Standing)",
+      "icon": "🛠️",
+      "short": "Work"
+    },
+    {
+      "id": "work_sit",
+      "label": "Working (Sitting)",
+      "icon": "🪑",
+      "short": "Sit Work"
+    },
+    {
+      "id": "drunk",
+      "label": "Drunk Swaying",
+      "icon": "🍺",
+      "short": "Drunk"
+    },
+    {
+      "id": "sleep_ground",
+      "label": "Sleeping on Ground",
+      "icon": "💤",
+      "short": "Sleep"
+    },
+    {
+      "id": "carry_load",
+      "label": "Object Carrying (1–5)",
+      "icon": "📦",
+      "short": "Carry"
+    },
+    {
+      "id": "umbrella_rain",
+      "label": "Umbrella (Raining)",
+      "icon": "☂️",
+      "short": "Rain"
+    },
+    {
+      "id": "ride_bike",
+      "label": "Goods Bike Cycling",
+      "icon": "🚲",
+      "short": "Bike"
+    }
+  ],
+  "roleLocationMapping": [
+    {
+      "title": "Clinics & Pharmacies (醫務 & 藥房)",
+      "items": [
+        {
+          "idx": 0,
+          "anim": "work_stand"
+        },
+        {
+          "idx": 1,
+          "anim": "work_sit"
+        }
+      ]
+    },
+    {
+      "title": "General Stores & Rice Shops (士多 & 米舖)",
+      "items": [
+        {
+          "idx": 14,
+          "anim": "work_stand"
+        }
+      ]
+    },
+    {
+      "title": "Barbershops (理髮)",
+      "items": [
+        {
+          "idx": 15,
+          "anim": "work_stand"
+        }
+      ]
+    },
+    {
+      "title": "Hardware Stores (五金)",
+      "items": [
+        {
+          "idx": 8,
+          "anim": "work_stand"
+        }
+      ]
+    },
+    {
+      "title": "Fishball & Tofu Stalls (魚蛋 & 豆腐)",
+      "items": [
+        {
+          "idx": 2,
+          "anim": "work_stand"
+        },
+        {
+          "idx": 4,
+          "anim": "work_stand"
+        }
+      ]
+    },
+    {
+      "title": "Candy / Confectionery Stalls (糖果)",
+      "items": [
+        {
+          "idx": 16,
+          "anim": "wave_sit"
+        }
+      ]
+    },
+    {
+      "title": "Plastic Goods Shops (塑膠)",
+      "items": [
+        {
+          "idx": 17,
+          "anim": "carry_load"
+        }
+      ]
+    },
+    {
+      "title": "Incense & Joss Paper Shops (香燭)",
+      "items": [
+        {
+          "idx": 18,
+          "anim": "work_stand"
+        }
+      ]
+    },
+    {
+      "title": "Water Stations / Water Rooms (水房)",
+      "items": [
+        {
+          "idx": 19,
+          "anim": "carry_load"
+        }
+      ]
+    },
+    {
+      "title": "Dog Meat & Winter Claypot Stalls (狗肉)",
+      "items": [
+        {
+          "idx": 3,
+          "anim": "work_stand"
+        },
+        {
+          "idx": 20,
+          "anim": "work_stand"
+        }
+      ]
+    },
+    {
+      "title": "The Alley Chase (Chasers & Targets)",
+      "items": [
+        {
+          "idx": 5,
+          "anim": "chase"
+        },
+        {
+          "idx": 11,
+          "anim": "chase"
+        },
+        {
+          "idx": 6,
+          "anim": "flee"
+        },
+        {
+          "idx": 12,
+          "anim": "flee"
+        }
+      ]
+    },
+    {
+      "title": "The Sleepers Before 8:00 AM",
+      "items": [
+        {
+          "idx": 21,
+          "anim": "sleep_ground"
+        },
+        {
+          "idx": 9,
+          "anim": "drunk"
+        }
+      ]
+    },
+    {
+      "title": "The Children on the Rooftops (8 Variations)",
+      "items": [
+        {
+          "idx": 22,
+          "anim": "wave_stand"
+        },
+        {
+          "idx": 23,
+          "anim": "wave_stand"
+        },
+        {
+          "idx": 24,
+          "anim": "wave_stand"
+        },
+        {
+          "idx": 25,
+          "anim": "wave_stand"
+        },
+        {
+          "idx": 26,
+          "anim": "wave_stand"
+        },
+        {
+          "idx": 27,
+          "anim": "wave_stand"
+        },
+        {
+          "idx": 28,
+          "anim": "wave_stand"
+        },
+        {
+          "idx": 29,
+          "anim": "wave_stand"
+        }
+      ]
+    },
+    {
+      "title": "The Two Riders on the Goods Bikes",
+      "items": [
+        {
+          "idx": 30,
+          "anim": "ride_bike"
+        },
+        {
+          "idx": 31,
+          "anim": "ride_bike"
+        }
+      ]
+    }
+  ],
+  "studioClip": {
+    "chasing": "chase",
+    "being_chased": "flee",
+    "drunk_sway": "drunk",
+    "drunk_sleep": "sleep_ground",
+    "carry_object": "carry_load",
+    "idle_stand": "idle",
+    "idle_sit": "idle_sit"
+  },
+  "studioIdAlias": {
+    "dentist_chan": "dr_chan",
+    "herbalist_wong": "master_wong",
+    "noodle_keung": "uncle_keung",
+    "butcher_biao": "fatty_biao",
+    "waitress_may": "auntie_may",
+    "triad_lung": "ah_lung",
+    "courier_kwok": "little_kwok",
+    "seamstress_fong": "sister_fong",
+    "electrician_ho": "old_man_ho",
+    "elder_leung": "grandpa_leung",
+    "gang_boss_fei": "brother_fei",
+    "gang_hatchet_wah": "hatchet_wah",
+    "gang_punk_keung": "spiky_wai",
+    "gang_collector_hung": "loanshark_hung",
+    "store_boss_cheung": "boss_cheung",
+    "barber_fook": "master_fook",
+    "candy_granny_gan": "granny_gan",
+    "plastic_uncle_tat": "uncle_tat",
+    "incense_auntie_lin": "auntie_lin",
+    "water_station_keung": "water_ah_piu",
+    "dog_meat_master_kwan": "old_kwan",
+    "sleeper_drunk_choi": "drunkard_choi",
+    "kid_01_aeroplane": "kid_xiaoming",
+    "kid_02_schoolgirl": "kid_meiling",
+    "kid_03_kungfu_boy": "kid_ah_b",
+    "kid_04_kite_girl": "kid_siufong",
+    "kid_05_marble_champ": "kid_fat_tim",
+    "kid_06_pigeon_boy": "kid_ah_kit",
+    "kid_07_arcade_vest": "kid_bobo",
+    "kid_08_boy_scout": "kid_kakui",
+    "bike_rider_fai": "cyclist_ah_fai",
+    "bike_rider_keung": "cyclist_siu_keung"
+  },
+  "studio": {
+    "chan": {
+      "studioId": "dr_chan",
+      "top": "check",
+      "sleeve": "long",
+      "pants": "#334155",
+      "hair": "short",
+      "skin": 0,
+      "shoes": "#1e1b18",
+      "coat": "#f8fafc",
+      "glasses": 1,
+      "gait": "slow"
+    },
+    "wong": {
+      "studioId": "master_wong",
+      "top": "#7c2d12",
+      "sleeve": "long",
+      "pants": "#1e293b",
+      "hair": "grey",
+      "skin": 3,
+      "shoes": "#0f172a",
+      "glasses": 1,
+      "gait": "slow"
+    },
+    "keung": {
+      "studioId": "uncle_keung",
+      "top": "#f8fafc",
+      "sleeve": "skin",
+      "pants": "#374151",
+      "hair": "short",
+      "skin": 1,
+      "shoes": "#111827",
+      "apron": true,
+      "apronColor": "#d6d3d1",
+      "straps": "#dc2626",
+      "shorts": true,
+      "towel": true,
+      "gait": "walk"
+    },
+    "biao": {
+      "studioId": "fatty_biao",
+      "top": "#b91c1c",
+      "sleeve": "short",
+      "pants": "#1f2937",
+      "hair": "short",
+      "skin": 0,
+      "shoes": "#7f1d1d",
+      "apron": true,
+      "apronColor": "#44403c",
+      "straps": "#292524",
+      "gait": "walk"
+    },
+    "may": {
+      "studioId": "auntie_may",
+      "top": "#be185d",
+      "sleeve": "short",
+      "pants": "#1e293b",
+      "hair": "bob",
+      "skin": 3,
+      "shoes": "#451a03",
+      "apron": true,
+      "apronColor": "#fce7f3",
+      "straps": "#9f1239",
+      "scale": 0.94,
+      "gait": "walk"
+    },
+    "lung": {
+      "studioId": "ah_lung",
+      "top": "#18181b",
+      "sleeve": "short",
+      "pants": "#1e293b",
+      "hair": "short",
+      "skin": 1,
+      "shoes": "#09090b",
+      "coat": "#18181b",
+      "habit": "smoke",
+      "glasses": 1,
+      "gait": "slow",
+      "role": "lookout",
+      "speed": 0.36
+    },
+    "kwok": {
+      "studioId": "little_kwok",
+      "top": "#0284c7",
+      "sleeve": "short",
+      "pants": "#1d4ed8",
+      "hair": "short",
+      "skin": 1,
+      "shoes": "#f8fafc",
+      "prop": "basket",
+      "scale": 0.9,
+      "gait": "walk",
+      "role": "courier",
+      "speed": 1.1
+    },
+    "fong": {
+      "studioId": "sister_fong",
+      "top": "#881337",
+      "sleeve": "long",
+      "pants": "#334155",
+      "hair": "bun",
+      "skin": 3,
+      "shoes": "#312e81",
+      "cloth": "#1c1917",
+      "glasses": 1,
+      "skirt": false,
+      "scale": 0.93,
+      "gait": "walk"
+    },
+    "ho": {
+      "studioId": "old_man_ho",
+      "top": "#0f766e",
+      "sleeve": "short",
+      "pants": "#4b5563",
+      "hair": "grey",
+      "skin": 1,
+      "shoes": "#78350f",
+      "glasses": 1,
+      "gait": "slow"
+    },
+    "leung": {
+      "studioId": "grandpa_leung",
+      "top": "#cbd5e1",
+      "sleeve": "long",
+      "pants": "#475569",
+      "hair": "grey",
+      "skin": 3,
+      "shoes": "#0284c7",
+      "straps": "#64748b",
+      "glasses": 1,
+      "scale": 0.92,
+      "gait": "slow",
+      "role": "elder",
+      "speed": 0.42
+    },
+    "fei": {
+      "studioId": "brother_fei",
+      "top": "#f5f5f4",
+      "sleeve": "long",
+      "pants": "#e7e5e4",
+      "hair": "short",
+      "skin": 1,
+      "shoes": "#f8fafc",
+      "coat": "#f5f5f4",
+      "glasses": "gold",
+      "gait": "walk"
+    },
+    "wah": {
+      "studioId": "hatchet_wah",
+      "top": "#1e3a8a",
+      "sleeve": "skin",
+      "pants": "#171717",
+      "hair": "short",
+      "skin": 1,
+      "shoes": "#09090b",
+      "gait": "walk"
+    },
+    "wai": {
+      "studioId": "spiky_wai",
+      "top": "#7e22ce",
+      "sleeve": "short",
+      "pants": "#2563eb",
+      "hair": "short",
+      "skin": 1,
+      "shoes": "#ef4444",
+      "scale": 0.94,
+      "gait": "walk",
+      "role": "punk",
+      "speed": 0.95
+    },
+    "hung": {
+      "studioId": "loanshark_hung",
+      "top": "#18181b",
+      "sleeve": "long",
+      "pants": "#18181b",
+      "hair": "short",
+      "skin": 0,
+      "shoes": "#09090b",
+      "coat": "#18181b",
+      "glasses": 1,
+      "habit": "smoke",
+      "gait": "walk"
+    },
+    "cheung": {
+      "studioId": "boss_cheung",
+      "top": "#0369a1",
+      "sleeve": "short",
+      "pants": "#334155",
+      "hair": "short",
+      "skin": 0,
+      "shoes": "#78350f",
+      "apron": true,
+      "apronColor": "#f8fafc",
+      "straps": "#334155",
+      "glasses": 1,
+      "gait": "walk"
+    },
+    "fook": {
+      "studioId": "master_fook",
+      "top": "#f1f5f9",
+      "sleeve": "short",
+      "pants": "#1e293b",
+      "hair": "grey",
+      "skin": 0,
+      "shoes": "#18181b",
+      "apron": true,
+      "apronColor": "#f8fafc",
+      "straps": "#dc2626",
+      "glasses": 1,
+      "gait": "slow"
+    },
+    "gan": {
+      "studioId": "granny_gan",
+      "top": "#9d174d",
+      "sleeve": "long",
+      "pants": "#334155",
+      "hair": "bun",
+      "skin": 3,
+      "shoes": "#4c0519",
+      "cloth": "#d4d4d8",
+      "glasses": 1,
+      "skirt": false,
+      "scale": 0.88,
+      "gait": "slow"
+    },
+    "tat": {
+      "studioId": "uncle_tat",
+      "top": "#0284c7",
+      "sleeve": "short",
+      "pants": "#374151",
+      "hair": "short",
+      "skin": 1,
+      "shoes": "#1e293b",
+      "apron": true,
+      "apronColor": "#fef08a",
+      "straps": "#374151",
+      "glasses": 1,
+      "gait": "walk"
+    },
+    "lin": {
+      "studioId": "auntie_lin",
+      "top": "#78350f",
+      "sleeve": "long",
+      "pants": "#1c1917",
+      "hair": "bob",
+      "skin": 0,
+      "shoes": "#292524",
+      "skirt": false,
+      "scale": 0.92,
+      "gait": "walk"
+    },
+    "piu": {
+      "studioId": "water_ah_piu",
+      "top": "#e2e8f0",
+      "sleeve": "skin",
+      "pants": "#1e3a8a",
+      "hair": "short",
+      "skin": 4,
+      "shoes": "#0f172a",
+      "apron": true,
+      "apronColor": "#0284c7",
+      "straps": "#1e3a8a",
+      "shorts": true,
+      "towel": true,
+      "gait": "walk"
+    },
+    "kwan": {
+      "studioId": "old_kwan",
+      "top": "#451a03",
+      "sleeve": "short",
+      "pants": "#27272a",
+      "hair": "grey",
+      "skin": 4,
+      "shoes": "#18181b",
+      "apron": true,
+      "apronColor": "#44403c",
+      "straps": "#d97706",
+      "scale": 0.96,
+      "gait": "slow"
+    },
+    "choi": {
+      "studioId": "drunkard_choi",
+      "top": "#64748b",
+      "sleeve": "short",
+      "pants": "#334155",
+      "hair": "grey",
+      "skin": 1,
+      "shoes": "#dc2626",
+      "scale": 0.95,
+      "gait": "slow",
+      "role": "drunk",
+      "speed": 0.4
+    },
+    "ming": {
+      "studioId": "kid_xiaoming",
+      "top": "#ef4444",
+      "sleeve": "short",
+      "pants": "#1d4ed8",
+      "hair": "short",
+      "skin": 3,
+      "shoes": "#f8fafc",
+      "scale": 0.62,
+      "shorts": true,
+      "play": "work",
+      "gait": "walk"
+    },
+    "mei": {
+      "studioId": "kid_meiling",
+      "top": "#1e3a8a",
+      "sleeve": "short",
+      "pants": "#1e3a8a",
+      "hair": "bob",
+      "skin": 3,
+      "shoes": "#18181b",
+      "scale": 0.6,
+      "skirt": true,
+      "play": "wave",
+      "gait": "walk"
+    },
+    "ahb": {
+      "studioId": "kid_ah_b",
+      "top": "#eab308",
+      "sleeve": "short",
+      "pants": "#18181b",
+      "hair": "short",
+      "skin": 1,
+      "shoes": "#facc15",
+      "scale": 0.64,
+      "play": "fight",
+      "gait": "walk"
+    },
+    "sfong": {
+      "studioId": "kid_siufong",
+      "top": "#ec4899",
+      "sleeve": "short",
+      "pants": "#2563eb",
+      "hair": "bob",
+      "skin": 3,
+      "shoes": "#be185d",
+      "scale": 0.59,
+      "skirt": false,
+      "play": "work",
+      "gait": "walk"
+    },
+    "tim": {
+      "studioId": "kid_fat_tim",
+      "top": "#22c55e",
+      "sleeve": "short",
+      "pants": "#1e3a8a",
+      "hair": "short",
+      "skin": 0,
+      "shoes": "#ef4444",
+      "straps": "#facc15",
+      "glasses": 1,
+      "scale": 0.63,
+      "play": "sit",
+      "gait": "walk"
+    },
+    "kit": {
+      "studioId": "kid_ah_kit",
+      "top": "#f8fafc",
+      "sleeve": "skin",
+      "pants": "#78350f",
+      "hair": "short",
+      "skin": 1,
+      "shoes": "#0284c7",
+      "scale": 0.65,
+      "shorts": true,
+      "play": "wave",
+      "gait": "walk"
+    },
+    "bobo": {
+      "studioId": "kid_bobo",
+      "top": "#7c3aed",
+      "sleeve": "short",
+      "pants": "#be185d",
+      "hair": "bob",
+      "skin": 3,
+      "shoes": "#fde047",
+      "scale": 0.55,
+      "play": "wave",
+      "gait": "walk"
+    },
+    "kakui": {
+      "studioId": "kid_kakui",
+      "top": "#0d9488",
+      "sleeve": "short",
+      "pants": "#1e40af",
+      "hair": "short",
+      "skin": 1,
+      "shoes": "#ffffff",
+      "glasses": 1,
+      "scale": 0.67,
+      "play": "work",
+      "gait": "walk"
+    },
+    "fai": {
+      "studioId": "cyclist_ah_fai",
+      "top": "#b45309",
+      "sleeve": "short",
+      "pants": "#1e293b",
+      "hair": "short",
+      "skin": 4,
+      "shoes": "#111827",
+      "gait": "walk"
+    },
+    "skeung": {
+      "studioId": "cyclist_siu_keung",
+      "top": "#15803d",
+      "sleeve": "short",
+      "pants": "#1e3a8a",
+      "hair": "short",
+      "skin": 1,
+      "shoes": "#f8fafc",
+      "glasses": 1,
+      "gait": "walk"
+    }
+  },
+  "rosters": {
+    "street": [
+      "keung",
+      "may",
+      "kwok",
+      "fong",
+      "ho",
+      "leung",
+      "cheung",
+      "fook",
+      "gan",
+      "tat",
+      "lin",
+      "piu",
+      "kwan",
+      "choi"
+    ],
+    "gang": [
+      "fei",
+      "wah",
+      "wai",
+      "hung"
+    ],
+    "kids": [
+      "ming",
+      "mei",
+      "ahb",
+      "sfong",
+      "tim",
+      "kit",
+      "bobo",
+      "kakui"
+    ],
+    "playerKey": "kwok"
+  }
+}

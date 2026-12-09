@@ -1,6 +1,6 @@
 // Procedural Kowloon Walled City tenement blocks, Qing halls/temples, alley infrastructure, rooftop clutter, balcony cages, and lit windows.
 
-import { SITE_W, SITE_D, FLOOR_H, MAX_F, ROOF_H, CAP_Y, SHEAR_K, PRNG } from "../config/CityConstants.js";
+import { SITE_W, SITE_D, FLOOR_H, MAX_F, ROOF_H, CAP_Y, SHEAR_K, GROUND_W, GROUND_D, PRNG } from "../config/CityConstants.js";
 export class TenementBuilder {
   constructor(context) {
     this.context = context;
@@ -21,7 +21,12 @@ export class TenementBuilder {
     const renderer = this.context.renderEngine.renderer;
     const scene = this.context.renderEngine.scene;
     const texCompileOwn = this.context.shaderPatcher.texCompileOwn;
-    let GROUND_W, GROUND_D, earthMap, ground, capGroup, capSlab, capEdge, halfW;
+    const zonesCfg = this.context.config && this.context.config.world.zonesLots;
+    const lmCfg = this.context.config && this.context.config.world.landmarksProps;
+    if (!zonesCfg || !lmCfg) {
+      throw new Error("TenementBuilder requires CityContext.config.world.{zonesLots,landmarksProps}");
+    }
+    let earthMap, ground, capGroup, capSlab, capEdge, halfW;
     let halfD, postMat, labelGroup, labelSprites, widthGroup, widthMat, beam, city;
     let pickables, massCount, entranceTaken, TEMPLE_X, TEMPLE_Z, TEMPLE_W, TEMPLE_D, court;
     let FOOT_LOTS, FOOT_STREETS, VOIDS, MAINS, ZONES, GAP, clutterStats, TV_YAW;
@@ -4611,21 +4616,8 @@ function faceWallTop(x, z, w, d, face) {
 }
 
 function dressOuterBlades() {
-  const WORDS = {
-    n: ["牙科", "牙醫", "鑲牙", "脫牙", "醫務", "西醫", "跌打", "藥房", "涼茶", "診所", "牙科診所", "鑲牙脫牙"],
-    e: ["牙科", "醫務", "藥房", "士多", "涼茶", "理髮", "五金", "冰室", "米舖", "診所", "跌打"],
-    s: ["士多", "冰室", "米舖", "理髮", "藥房", "涼茶", "醫務", "燒味"],
-    w: ["牙科", "牙醫", "鑲牙", "醫務", "士多", "冰室", "涼茶", "理髮", "五金", "藥房", "跌打"]
-  };
-  const PAL = [
-    ["#f4f1ea", "#1a1612", 0.22],
-    ["#f7f4ee", "#9d1c1c", 0.3],
-    ["#fffdf8", "#8d1a1a", 0.26],
-    ["#f3efe4", "#142033", 0.2],
-    ["#9d1c1c", "#f6efe4", 0.36],
-    ["#f6e7a0", "#1a1612", 0.24],
-    ["#f7f7f4", "#1a3a6b", 0.22]
-  ];
+  const WORDS = lmCfg.outerBlades.words;
+  const PAL = lmCfg.outerBlades.palettes.map(p => [p.bg, p.ink, p.glow]);
   const metal = __bus.shopFinish.metal;
   let nBlade = 0;
   const placedBlades = { n: [], e: [], s: [], w: [] };
@@ -5198,7 +5190,8 @@ function hall(x, z, w, d, name, opts) {
   }
   if (opts.lintel) {
     // Seated flush on the brick facade (back at zFace - 0.002) between stone head (2.665) and porch beam (3.10).
-    const board = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.36, 0.08), signMat("ALMSHOUSE", "#cfc6b6", "#2a241c", 2.5, 0.36));
+    const yg = lmCfg.compound.yamenGate;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.36, 0.08), signMat(yg.lintelText, yg.lintelBg, yg.lintelInk, 2.5, 0.36));
     board.position.set(cx, 2.88, zFace + 0.038);
     city.add(board);
   }
@@ -5562,7 +5555,8 @@ function schoolWestFace() {
   dado((x0 + 0.2 + gateX - 0.45) / 2, southWall + 0.025, gateX - 0.45 - (x0 + 0.2), 0.05);
   // Framed institutional noticeboard (佈告欄) on bay 7 beside the entrance.
   const nbZ = z0 + 7.5 * zBay;
-  const nbBoard = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.82, 1.16), signMat("通告", "#344638", "#e8e2cf", 1.16, 0.82));
+  const yh = lmCfg.compound.yiHokBuilding;
+  const nbBoard = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.82, 1.16), signMat(yh.noticeText, yh.noticeBg, yh.noticeInk, 1.16, 0.82));
   nbBoard.position.set(groundWall - 0.02, 1.56, nbZ);
   city.add(nbBoard);
   const gateMat = new THREE.MeshStandardMaterial({ color: 0x2c3832, roughness: 0.52, metalness: 0.42, clippingPlanes: __bus.clips });
@@ -6073,12 +6067,13 @@ function elderCentre() {
   // East plate. Shares its west wall with 義學大樓 and its north wall with
   // 青年中心. The south-west notch is the yamen gate. The door is on the
   // south wing, onto the street, not into the school.
-  const x = 99.18, z = 51.43, w = 24, d = 33.12;
-  const mainD = 26.82;
-  const notchX = 4.24;
-  const storey = 3.15;
-  const wallH = storey * 2;
-  const name = "老人中心";
+  const ec = lmCfg.compound.elderCentre;
+  const x = ec.x, z = ec.z, w = ec.w, d = ec.d;
+  const mainD = ec.mainD;
+  const notchX = ec.notchX;
+  const storey = ec.storey;
+  const wallH = storey * ec.floors;
+  const name = ec.name;
   const paintMap = elderPaintMap();
   function wallMat(r, g, b) {
     const mat = mappedMat(paintMap, 0.94, 0.48);
@@ -6831,7 +6826,7 @@ function dressPerimeter() {
   }
   __bus.attachWetFilm(acMat);
   const clothWear = __bus.clothWearMap();
-  const clothColors = [0x6a4038, 0x5c584e, 0x4a6064, 0x6a5838, 0x1c3036].map(color => {
+  const clothColors = lmCfg.perimeterClothColors.map(color => {
     const mat = new THREE.MeshStandardMaterial({ map: clothWear, color, roughness: 0.94, side: THREE.DoubleSide, clippingPlanes: __bus.clips });
     __bus.attachWetFilm(mat);
     return mat;
@@ -9231,7 +9226,6 @@ function squareMovers() {
       () => {
 // The floor under the city. Past the walls it feathers out, so the sheet
 // has no hard edge against the sky. The mesh is wider than that feather.
-GROUND_W = 400, GROUND_D = 260;
 earthMap = __bus.wornFloorTexture("earth");
 earthMap.repeat.set(GROUND_W / 11.8, GROUND_D / 12);
 earthMap.updateMatrix();
@@ -9412,157 +9406,29 @@ entranceTaken = [];
 // parcel: that row is the tenements (華達樓 and its neighbours). The hall
 // is the lot on the north side of 天后廟街, door to the south, with 桂成樓
 // to the west and 桂盛樓, then 光明街, still to the east.
-TEMPLE_X = 123.92, TEMPLE_Z = 19.68, TEMPLE_W = 4.92, TEMPLE_D = 5.74;
-court = { x: 82, z: 39.02, x2: 123.22, z2: 84.58, court: true };
-FOOT_LOTS = [
-  [18.00,0.00,6.99,7.50],[25.25,0.00,6.99,7.50],[32.50,0.00,6.99,7.50],[39.76,0.00,6.99,7.50],
-  [47.01,0.00,6.99,7.50],[121.63,0.00,8.87,6.00],[172.50,0.00,8.12,5.12],[172.50,5.38,8.12,5.12],
-  [180.88,0.00,8.12,5.12],[180.88,5.38,8.12,5.12],[192.00,0.00,8.87,7.50],[201.13,0.00,8.87,7.50],
-  [0.00,1.50,5.12,4.50],[5.38,1.50,5.12,4.50],[54.00,1.50,5.87,5.12],[54.00,6.88,5.87,5.12],
-  [60.13,1.50,5.87,5.12],[60.13,6.88,5.87,5.12],[132.00,1.50,6.69,4.50],[138.95,1.50,6.69,4.50],
-  [145.90,1.50,6.69,4.50],[152.86,1.50,6.69,4.50],[159.81,1.50,6.69,4.50],[66.00,3.00,6.62,7.50],
-  [72.88,3.00,6.62,7.50],[96.00,3.00,5.12,5.12],[96.00,8.38,5.12,5.12],[101.38,3.00,5.12,5.12],
-  [101.38,8.38,5.12,5.12],[79.50,4.50,8.12,4.50],[87.88,4.50,8.12,4.50],[106.50,4.50,4.50,9.00],
-  [0.00,6.00,9.00,4.50],[114.00,7.50,7.37,6.00],[121.63,7.50,7.37,6.00],[160.50,7.50,6.00,6.00],
-  [193.50,7.50,8.12,6.62],[193.50,14.38,8.12,6.62],[201.88,7.50,8.12,6.62],[201.88,14.38,8.12,6.62],
-  [90.00,9.00,6.00,6.83],[90.00,16.09,6.00,6.83],[90.00,23.17,6.00,6.83],[135.00,10.50,8.12,4.50],
-  [143.38,10.50,8.12,4.50],[175.50,10.50,6.62,5.87],[175.50,16.63,6.62,5.87],[182.38,10.50,6.62,5.87],
-  [182.38,16.63,6.62,5.87],[96.00,13.50,9.00,6.62],[96.00,20.38,9.00,6.62],[118.50,13.50,5.12,5.87],
-  [118.50,19.63,5.12,5.87],[123.88,13.50,5.12,5.87],[123.88,19.63,5.12,5.87],[0.00,15.00,4.50,7.46],
-  [0.00,22.72,4.50,7.46],[0.00,30.44,4.50,7.46],[0.00,38.16,4.50,7.46],[0.00,45.88,4.50,7.46],
-  [0.00,53.60,4.50,7.46],[0.00,61.32,4.50,7.46],[0.00,69.04,4.50,7.46],[52.50,15.00,5.12,7.50],
-  [57.88,15.00,5.12,7.50],[75.00,15.00,6.62,6.00],[81.88,15.00,6.62,6.00],[136.50,15.00,7.37,4.50],
-  [144.13,15.00,7.37,4.50],[63.00,16.50,9.00,6.00],[45.00,18.00,4.50,7.37],[45.00,25.63,4.50,7.37],
-  [16.50,19.50,6.62,4.50],[23.38,19.50,6.62,4.50],[37.50,19.50,4.50,5.12],[37.50,24.88,4.50,5.12],
-  [138.00,19.50,6.62,4.50],[144.88,19.50,6.62,4.50],[76.50,22.50,9.00,4.50],[175.50,22.50,4.50,8.12],
-  [175.50,30.88,4.50,8.12],[183.00,22.50,6.00,6.55],[183.00,29.31,6.00,6.55],[183.00,36.13,6.00,6.55],
-  [183.00,42.95,6.00,6.55],[204.00,22.50,6.00,6.99],[204.00,29.75,6.00,6.99],[204.00,37.00,6.00,6.99],
-  [204.00,44.26,6.00,6.99],[204.00,51.51,6.00,6.99],[118.50,25.50,6.00,4.50],[199.50,25.50,4.50,8.87],
-  [199.50,34.63,4.50,8.87],[52.50,27.00,6.62,4.50],[59.38,27.00,6.62,4.50],[78.00,27.00,7.50,7.50],
-  [151.50,27.00,4.50,5.12],[151.50,32.38,4.50,5.12],[96.00,28.50,6.00,7.50],[141.00,28.50,5.12,8.87],
-  [141.00,37.63,5.12,8.87],[146.38,28.50,5.12,8.87],[146.38,37.63,5.12,8.87],[4.50,30.00,4.50,7.30],
-  [4.50,37.56,4.50,7.30],[4.50,45.13,4.50,7.30],[4.50,52.70,4.50,7.30],[27.00,30.00,7.50,7.50],
-  [90.00,30.00,4.50,6.00],[108.00,31.50,7.50,7.50],[115.50,33.00,7.50,6.00],[124.50,33.00,5.12,6.90],
-  [124.50,40.16,5.12,6.90],[124.50,47.31,5.12,6.90],[124.50,54.47,5.12,6.90],[124.50,61.63,5.12,6.90],
-  [124.50,68.79,5.12,6.90],[124.50,75.94,5.12,6.90],[124.50,83.10,5.12,6.90],[129.88,33.00,5.12,6.90],
-  [129.88,40.16,5.12,6.90],[129.88,47.31,5.12,6.90],[129.88,54.47,5.12,6.90],[129.88,61.63,5.12,6.90],
-  [129.88,68.79,5.12,6.90],[129.88,75.94,5.12,6.90],[129.88,83.10,5.12,6.90],[54.00,36.00,5.87,4.50],
-  [60.13,36.00,5.87,4.50],[67.50,36.00,5.12,7.50],[72.88,36.00,5.12,7.50],[30.00,40.50,6.00,5.87],
-  [30.00,46.63,6.00,5.87],[51.00,43.50,5.87,7.50],[57.13,43.50,5.87,7.50],[21.00,45.00,4.50,7.50],
-  [12.00,46.50,9.00,6.00],[66.00,46.50,6.00,5.12],[66.00,51.88,6.00,5.12],[157.50,46.50,4.50,4.50],
-  [42.00,48.00,6.00,4.50],[145.50,48.00,7.50,4.50],[141.00,49.50,4.50,7.50],[183.00,49.50,4.50,6.00],
-  [171.00,51.00,4.50,7.83],[171.00,59.09,4.50,7.83],[171.00,67.17,4.50,7.83],[162.00,52.50,6.00,6.62],
-  [162.00,59.38,6.00,6.62],[12.00,54.00,5.12,4.50],[17.38,54.00,5.12,4.50],[24.00,54.00,6.00,4.50],
-  [33.00,54.00,5.87,4.50],[39.13,54.00,5.87,4.50],[147.00,58.50,6.00,6.00],[154.50,58.50,4.50,6.00],
-  [205.50,58.50,4.50,5.87],[205.50,64.63,4.50,5.87],[15.00,60.00,5.87,7.50],[21.13,60.00,5.87,7.50],
-  [141.00,60.00,4.50,4.50],[4.50,61.50,4.50,7.68],[4.50,69.44,4.50,7.68],[4.50,77.38,4.50,7.68],
-  [4.50,85.32,4.50,7.68],[27.00,61.50,4.50,5.87],[27.00,67.63,4.50,5.87],[181.50,61.50,7.50,4.50],
-  [39.00,63.00,8.87,6.00],[48.13,63.00,8.87,6.00],[34.50,64.50,4.50,5.12],[34.50,69.88,4.50,5.12],
-  [150.00,64.50,7.50,7.50],[69.00,66.00,7.50,5.87],[69.00,72.13,7.50,5.87],[139.50,66.00,5.12,4.50],
-  [144.88,66.00,5.12,4.50],[195.00,66.00,6.00,6.33],[195.00,72.59,6.00,6.33],[195.00,79.17,6.00,6.33],
-  [15.00,67.50,6.00,4.50],[22.50,67.50,4.50,4.50],[189.00,67.50,6.00,7.37],[189.00,75.13,6.00,7.37],
-  [45.00,69.00,5.87,4.50],[51.13,69.00,5.87,4.50],[139.50,72.00,4.50,5.12],[139.50,77.38,4.50,5.12],
-  [16.50,73.50,9.00,5.12],[16.50,78.88,9.00,5.12],[45.00,73.50,6.00,4.50],[144.00,73.50,4.50,9.00],
-  [25.50,75.00,4.50,7.37],[25.50,82.63,4.50,7.37],[148.50,75.00,7.50,5.87],[148.50,81.13,7.50,5.87],
-  [9.00,76.50,4.50,7.03],[9.00,83.79,4.50,7.03],[9.00,91.09,4.50,7.03],[9.00,98.38,4.50,7.03],
-  [9.00,105.67,4.50,7.03],[9.00,112.97,4.50,7.03],[159.00,76.50,5.87,5.87],[159.00,82.63,5.87,5.87],
-  [165.13,76.50,5.87,5.87],[165.13,82.63,5.87,5.87],[174.00,76.50,6.00,5.12],[174.00,81.88,6.00,5.12],
-  [30.00,78.00,7.50,5.87],[30.00,84.13,7.50,5.87],[37.50,79.50,7.50,5.12],[37.50,84.88,7.50,5.12],
-  [45.00,81.00,5.87,6.00],[51.13,81.00,5.87,6.00],[61.50,82.50,6.00,5.12],[61.50,87.88,6.00,5.12],
-  [18.00,84.00,7.50,6.00],[67.50,84.00,6.00,9.00],[73.50,85.50,6.00,7.50],[196.50,85.50,4.50,8.87],
-  [196.50,94.63,4.50,8.87],[79.50,87.00,9.00,7.50],[96.00,87.00,9.00,6.00],[138.00,87.00,9.00,4.50],
-  [88.50,88.50,6.00,5.87],[88.50,94.63,6.00,5.87],[105.00,88.50,7.50,4.50],[159.00,88.50,9.00,6.00],
-  [168.00,90.00,5.87,4.50],[174.13,90.00,5.87,4.50],[24.00,91.50,5.87,6.00],[30.13,91.50,5.87,6.00],
-  [36.00,93.00,5.87,4.50],[42.13,93.00,5.87,4.50],[15.00,94.50,4.50,5.87],[15.00,100.63,4.50,5.87],
-  [84.00,94.50,4.50,6.00],[135.00,94.50,5.12,7.50],[140.38,94.50,5.12,7.50],[69.00,96.00,6.00,6.00],
-  [97.50,96.00,4.50,7.83],[97.50,104.09,4.50,7.83],[97.50,112.17,4.50,7.83],[24.00,97.50,4.50,6.00],
-  [40.50,99.00,7.50,4.50],[154.50,99.00,5.87,8.12],[154.50,107.38,5.87,8.12],[160.63,99.00,5.87,8.12],
-  [160.63,107.38,5.87,8.12],[168.00,99.00,7.50,6.83],[168.00,106.09,7.50,6.83],[168.00,113.17,7.50,6.83],
-  [33.00,100.50,7.50,6.00],[60.00,100.50,6.00,7.50],[0.00,102.00,6.00,9.00],[81.00,102.00,4.50,6.00],
-  [135.00,102.00,7.50,7.50],[177.00,102.00,5.87,4.50],[183.13,102.00,5.87,4.50],[55.50,103.50,4.50,8.12],
-  [55.50,111.88,4.50,8.12],[85.50,103.50,6.00,4.50],[189.00,103.50,4.50,8.12],[189.00,111.88,4.50,8.12],
-  [117.00,106.50,9.00,6.62],[117.00,113.38,9.00,6.62],[142.50,106.50,7.50,6.62],[142.50,113.38,7.50,6.62],
-  [177.00,106.50,4.50,6.62],[177.00,113.38,4.50,6.62],[183.00,106.50,6.00,6.62],[183.00,113.38,6.00,6.62],
-  [13.50,109.50,4.50,5.12],[13.50,114.88,4.50,5.12],[24.00,109.50,4.50,5.12],[24.00,114.88,4.50,5.12],
-  [34.50,109.50,5.87,5.12],[34.50,114.88,5.87,5.12],[40.63,109.50,5.87,5.12],[40.63,114.88,5.87,5.12],
-  [60.00,109.50,4.50,5.12],[60.00,114.88,4.50,5.12],[135.00,109.50,6.00,5.12],[135.00,114.88,6.00,5.12],
-  [1.50,111.00,4.50,6.00],[28.50,111.00,4.50,9.00],[64.50,111.00,7.50,9.00],[154.50,115.50,7.50,4.50],
-  [112.50,0.00,8.87,6.00]
-];
-FOOT_STREETS = [
-  [130.50,0.00,1.50,12.00],[169.50,0.00,3.00,15.00],[132.00,6.00,1.50,9.00],[190.50,6.00,1.50,15.00],
-  [112.50,7.50,1.50,9.00],[154.50,7.50,1.50,9.00],[156.00,9.00,1.50,16.50],[6.00,12.00,1.50,18.00],
-  [43.50,12.00,15.00,1.50],[45.00,13.50,28.50,1.50],[63.00,15.00,10.50,1.50],[171.00,15.00,1.50,16.50],
-  [192.00,15.00,1.50,10.50],[15.00,16.50,12.00,1.50],[72.00,16.50,1.50,10.50],[172.50,16.50,1.50,24.00],
-  [7.50,18.00,13.50,1.50],[115.50,18.00,1.50,15.00],[7.50,19.50,9.00,1.50],[106.50,19.50,1.50,10.50],
-  [136.50,19.50,1.50,9.00],[4.50,21.00,1.50,9.00],[75.00,21.00,12.00,1.50],[157.50,21.00,1.50,10.50],
-  [193.50,21.00,1.50,9.00],[12.00,24.00,12.00,1.50],[57.00,24.00,12.00,3.00],[138.00,24.00,1.50,12.00],
-  [19.50,25.50,9.00,1.50],[124.50,25.50,9.00,1.50],[159.00,25.50,1.50,13.50],[139.50,27.00,12.00,1.50],
-  [195.00,27.00,1.50,10.50],[102.00,28.50,1.50,9.00],[139.50,28.50,1.50,15.00],[16.50,30.00,10.50,1.50],
-  [117.00,30.00,13.50,1.50],[174.00,30.00,1.50,15.00],[9.00,31.50,1.50,45.00],[25.50,31.50,1.50,12.00],
-  [66.00,31.50,1.50,15.00],[124.50,31.50,13.50,1.50],[196.50,31.50,1.50,12.00],[55.50,33.00,10.50,3.00],
-  [160.50,33.00,1.50,13.50],[15.00,34.50,1.50,12.00],[48.00,34.50,3.00,13.50],[79.50,34.50,9.00,3.00],
-  [88.50,36.00,13.50,1.50],[79.50,37.50,1.50,12.00],[138.00,37.50,1.50,39.00],[175.50,39.00,1.50,15.00],
-  [198.00,39.00,1.50,15.00],[51.00,40.50,9.00,3.00],[162.00,40.50,1.50,12.00],[39.00,45.00,9.00,1.50],
-  [139.50,45.00,1.50,13.50],[10.50,46.50,1.50,15.00],[141.00,46.50,12.00,1.50],[177.00,46.50,1.50,13.50],
-  [48.00,48.00,1.50,9.00],[199.50,48.00,1.50,13.50],[12.00,52.50,18.00,1.50],[31.50,52.50,16.50,1.50],
-  [52.50,54.00,9.00,1.50],[178.50,54.00,1.50,10.50],[70.50,57.00,1.50,9.00],[150.00,57.00,9.00,1.50],
-  [201.00,57.00,1.50,12.00],[33.00,58.50,10.50,1.50],[36.00,60.00,10.50,1.50],[202.50,60.00,1.50,18.00],
-  [180.00,61.50,1.50,30.00],[57.00,63.00,1.50,10.50],[141.00,64.50,9.00,1.50],[157.50,66.00,1.50,9.00],
-  [165.00,66.00,1.50,10.50],[181.50,66.00,1.50,36.00],[204.00,66.00,1.50,27.00],[136.50,69.00,1.50,16.50],
-  [64.50,73.50,1.50,9.00],[57.00,75.00,1.50,19.50],[171.00,75.00,9.00,1.50],[205.50,76.50,1.50,21.00],
-  [135.00,78.00,1.50,12.00],[45.00,79.50,12.00,1.50],[15.00,81.00,1.50,12.00],[16.50,84.00,1.50,9.00],
-  [193.50,84.00,1.50,15.00],[96.00,85.50,12.00,1.50],[55.50,87.00,1.50,16.50],[105.00,87.00,10.50,1.50],
-  [112.50,88.50,9.00,1.50],[151.50,88.50,1.50,13.50],[21.00,90.00,24.00,1.50],[36.00,91.50,15.00,1.50],
-  [129.00,91.50,12.00,1.50],[153.00,91.50,1.50,9.00],[54.00,93.00,1.50,24.00],[58.50,93.00,19.50,1.50],
-  [111.00,93.00,1.50,9.00],[133.50,93.00,18.00,1.50],[180.00,93.00,1.50,9.00],[69.00,94.50,15.00,1.50],
-  [154.50,94.50,19.50,3.00],[207.00,96.00,1.50,13.50],[21.00,97.50,1.50,12.00],[28.50,97.50,10.50,1.50],
-  [109.50,97.50,1.50,10.50],[103.50,99.00,1.50,10.80],[102.00,107.85,7.20,1.70],[85.50,102.00,12.00,1.50],[52.50,103.50,1.50,13.50],
-  [72.00,103.50,3.00,15.00],[108.00,103.50,1.50,12.00],[117.00,103.50,10.50,3.00],[91.50,106.50,1.50,9.00],
-  [43.50,108.00,9.00,1.50]
-];
+TEMPLE_X = zonesCfg.temple.x, TEMPLE_Z = zonesCfg.temple.z, TEMPLE_W = zonesCfg.temple.w, TEMPLE_D = zonesCfg.temple.d;
+court = { ...zonesCfg.court };
+FOOT_LOTS = zonesCfg.footLots.map(r => r.slice());
+FOOT_STREETS = zonesCfg.footStreets.map(r => r.slice());
 VOIDS = FOOT_STREETS.map(s => ({ x: s[0], z: s[1], x2: s[0] + s[2], z2: s[1] + s[3] }));
 VOIDS.push(court);
 // The traced west lane stops halfway down the school. On the sheet it runs
 // the length of 義學大樓 to the south street, and that is the school's door.
 (function extendSchoolLane() {
-  const s = [79.55, 49.3, 2.45, 36.4];
+  const s = zonesCfg.schoolLaneExtension.slice();
   FOOT_STREETS.push(s);
   VOIDS.push({ x: s[0], z: s[1], x2: s[0] + s[2], z2: s[1] + s[3] });
 })();
-MAINS = [
-  { id: "west", axis: "x", at: 9.75, z0: 28.5, z1: 76.5 },
-  { id: "well", axis: "x", at: 57.75, z0: 61.5, z1: 94.5 },
-  { id: "loyan", axis: "x", at: 104.25, z0: 94.5, z1: 109.6 },
-  { id: "kwong", axis: "x", at: 138.75, z0: 24, z1: 76.5 },
-  { id: "shing", axis: "x", at: 180.75, z0: 60, z1: 91.5 },
-  { id: "szkung", axis: "x", at: 21.75, z0: 90, z1: 109.5 },
-  { id: "temple", axis: "z", at: 27.4, x0: 116, x1: 134 },
-  { id: "lane", axis: "z", at: 90.75, x0: 21, x1: 45 },
-  { id: "chun", axis: "z", at: 95.25, x0: 69, x1: 174 },
-  { id: "tsun", axis: "z", at: 108.75, x0: 21, x1: 110 }
-];
-ZONES = {
-  west: { street: "西城路", facade: 1, cages: true, signs: true, laundry: true, bias: ["clinic", "clinic", "home", "shop", "service"], ground: "clinic" },
-  well: { street: "大井街", facade: 0, cages: true, laundry: true, buckets: true, bias: ["shop", "home", "home", "food", "service"], ground: "shop" },
-  loyan: { street: "老人街", facade: 2, cages: true, laundry: true, bias: ["school", "home", "clinic", "home", "service"], ground: "home" },
-  kwong: { street: "光明街", facade: 3, vents: true, nets: true, bias: ["factory", "food", "factory", "food", "home", "service"], ground: "factory" },
-  shing: { street: "龍城路", facade: 2, cages: true, laundry: true, bias: ["home", "shop", "home", "service"], ground: "shop" },
-  chun: { street: "龍津路", facade: 4, cages: true, laundry: true, bias: ["shop", "school", "home", "clinic", "service"], ground: "shop" },
-  tsun: { street: "龍津道", facade: 0, cages: true, laundry: true, bias: ["shop", "shop", "food", "home", "service"], ground: "shop" },
-  lane: { street: "龍津橫巷", facade: 5, nets: true, cages: true, bias: ["home", "service", "home", "factory", "service"], ground: "home" },
-  temple: { street: "天后廟街", facade: 4, cages: true, laundry: true, bias: ["temple", "home", "shop", "service"], ground: "shop" },
-  szkung: { street: "社公街", facade: 6, bias: ["temple", "home", "shop", "service"], ground: "temple" },
-  // Blocks that open only onto an unnamed slit. The book leaves the dark core unnamed.
-  core: { street: "", facade: 3, bias: ["home", "home", "factory", "service", "food"], ground: "home" }
-};
-GAP = 0.2;
+// Blocks that open only onto an unnamed slit. The book leaves the dark core unnamed.
+MAINS = zonesCfg.mains;
+ZONES = zonesCfg.zones;
+GAP = zonesCfg.gap;
       },
       // Stage 5
       () => {
 clutterStats = { roofs: 0, yagi: 0, roundTanks: 0, boxTanks: 0, boards: 0, blades: 0, scaffolds: 0, missed: 0 };
 // Temple Hill transmitters sat northeast of the city. Most fishbones still point that way.
-TV_YAW = 2.48;
+TV_YAW = lmCfg.tvYaw;
 // Three.js r128 caches compiled WebGL programs per Material without checking
 // instanceColor !== null; sharing one Material between tinted and untinted
 // InstancedMeshes makes setupVertexAttributes call attributes.get(null).
@@ -9571,24 +9437,8 @@ instColorMatMap = new WeakMap();
 instColorVariantSet = new WeakSet();
 alleyFlyerGeo = new THREE.PlaneGeometry(1, 1);
 alleyFlyerMats = (function buildAlleyFlyers() {
-  const sheets = [
-    { bg: "#f4efe4", ink: "#9c1c1c", lines: ["牙科", "補牙  脫牙"], phone: "3-712····", tall: 1 },
-    { bg: "#f6d2cc", ink: "#7a1418", lines: ["牙科"], phone: "3-838····", tall: 1 },
-    { bg: "#f3e27a", ink: "#1c1a16", lines: ["吉屋出租"], phone: "3-716····", tall: 1 },
-    { bg: "#f7f4ee", ink: "#b42318", lines: ["吉", "出租"], phone: "", tall: 0 },
-    { bg: "#8d1e1c", ink: "#f4e6c8", lines: ["跌打"], phone: "3-964····", tall: 1 },
-    { bg: "#e7f0e4", ink: "#1d4a32", lines: ["涼茶"], phone: "", tall: 0 },
-    { bg: "#e4eef6", ink: "#163a66", lines: ["水電", "通渠"], phone: "3-712····", tall: 1 },
-    { bg: "#f6e7a8", ink: "#3a2a14", lines: ["通渠"], phone: "3-850····", tall: 0 },
-    { bg: "#fff8f2", ink: "#a32018", lines: ["魚蛋", "雲吞"], phone: "", tall: 1 },
-    { bg: "#f0d2b4", ink: "#6a2414", lines: ["燒味"], phone: "", tall: 0 },
-    { bg: "#1c2438", ink: "#f2e2a8", lines: ["錄影帶", "新片"], phone: "3-728····", tall: 1, bars: 1 },
-    { bg: "#c43a62", ink: "#fff4ea", lines: ["成人影視"], phone: "3-891····", tall: 1 },
-    { bg: "#f6f3ec", ink: "#1a1a1a", lines: ["招聘", "日薪"], phone: "", tall: 1 },
-    { bg: "#d9cbb6", ink: "#4a4038", lines: [], phone: "", fade: 1 },
-    { bg: "#f3efe6", ink: "#2a241c", lines: ["補鞋"], phone: "3-765····", tall: 0 },
-    { bg: "#f7f1e4", ink: "#1e3a5c", lines: ["鐘錶"], phone: "", tall: 0 }
-  ];
+  const sheets = lmCfg.flyers.sheets;
+  const barColors = lmCfg.flyers.barColors;
   return sheets.map((spec, n) => {
     const c = document.createElement("canvas");
     c.width = 128;
@@ -9598,9 +9448,9 @@ alleyFlyerMats = (function buildAlleyFlyers() {
     g.fillStyle = spec.bg;
     g.fillRect(0, 0, w, h);
     if (spec.bars) {
-      ["#c43a3a", "#e6c15a", "#3a6ec4", "#141414"].forEach((col, i) => {
+      barColors.forEach((col, i) => {
         g.fillStyle = col;
-        g.fillRect(i * w / 4, 0, w / 4 + 1, h * 0.1);
+        g.fillRect(i * w / barColors.length, 0, w / barColors.length + 1, h * 0.1);
       });
     }
     if (spec.fade) {
@@ -9655,10 +9505,7 @@ alleyFlyerMats = (function buildAlleyFlyers() {
 // Fong sheet against the fort rectangle: the northeast wedge is the Tung
 // Tsing Road sitting-out area, and the south corners chamfer back from
 // Carpenter Road. The ground slab stays 210 by 120.
-CITY_EDGE = [
-  [0, 0], [192, 0], [197, 8], [202, 20], [208, 34], [210, 48],
-  [210, 108], [200, 115], [188, 120], [14, 120], [0, 110]
-];
+CITY_EDGE = zonesCfg.cityEdge;
 slitNets = [];
 placeFootprint();
 // Outer roads only. The 1987 photographs (Tung Tau Tsuen Road, and the same
@@ -9672,20 +9519,21 @@ dressOuterBlades();
 __bus.settleSeatedKeepers();
 __bus.flushShops();
 
-brick = new THREE.MeshStandardMaterial({ map: greyBrickMap(1, 1), color: 0x6a645c, roughness: 0.96, metalness: 0, clippingPlanes: __bus.clips });
+const matColors = lmCfg.materials;
+brick = new THREE.MeshStandardMaterial({ map: greyBrickMap(1, 1), color: matColors.brickColor, roughness: 0.96, metalness: 0, clippingPlanes: __bus.clips });
 __bus.attachBoxTile(brick, 1.55, 0, 0);
 __bus.attachWetWall(brick);
-yamenStone = new THREE.MeshStandardMaterial({ map: __bus.stoneNoiseMap(), color: 0x7a746c, roughness: 0.96, metalness: 0, clippingPlanes: __bus.clips });
+yamenStone = new THREE.MeshStandardMaterial({ map: __bus.stoneNoiseMap(), color: matColors.yamenStoneColor, roughness: 0.96, metalness: 0, clippingPlanes: __bus.clips });
 __bus.attachBoxTile(yamenStone, 0.55, 0.02, 0);
-doorRed = new THREE.MeshStandardMaterial({ color: 0x7a2e28, roughness: 0.72, clippingPlanes: __bus.clips });
-woodMat = new THREE.MeshStandardMaterial({ map: __bus.woodGrainMap(), color: 0x8a7868, roughness: 0.94, metalness: 0, clippingPlanes: __bus.clips });
+doorRed = new THREE.MeshStandardMaterial({ color: matColors.doorRedColor, roughness: 0.72, clippingPlanes: __bus.clips });
+woodMat = new THREE.MeshStandardMaterial({ map: __bus.woodGrainMap(), color: matColors.woodColor, roughness: 0.94, metalness: 0, clippingPlanes: __bus.clips });
 __bus.attachTriTile(woodMat, 0.42);
-darkHole = new THREE.MeshStandardMaterial({ color: 0x141210, roughness: 1, clippingPlanes: __bus.clips });
-censerMat = new THREE.MeshStandardMaterial({ color: 0x6e726e, roughness: 0.55, metalness: 0.42, clippingPlanes: __bus.clips });
-lanternMat = new THREE.MeshStandardMaterial({ color: 0x9d1c1c, roughness: 0.45, emissive: 0x9d1c1c, emissiveIntensity: 0.2, clippingPlanes: __bus.clips });
+darkHole = new THREE.MeshStandardMaterial({ color: matColors.darkHoleColor, roughness: 1, clippingPlanes: __bus.clips });
+censerMat = new THREE.MeshStandardMaterial({ color: matColors.censerColor, roughness: 0.55, metalness: 0.42, clippingPlanes: __bus.clips });
+lanternMat = new THREE.MeshStandardMaterial({ color: matColors.lanternColor, roughness: 0.45, emissive: matColors.lanternColor, emissiveIntensity: 0.2, clippingPlanes: __bus.clips });
 __bus.shopGlow.push({ mat: lanternMat, day: 0.2, night: 1.2 });
 // One shift for the whole compound, so the three plates stay aligned.
-YAMEN_AZ = 60;
+YAMEN_AZ = zonesCfg.yamenAz;
 TEMPLE_AZ = TEMPLE_Z;
 squareAnchor = null;
 cityAdd = city.add.bind(city);
@@ -9700,21 +9548,24 @@ squareAnchor = YAMEN_AZ;
 // North bar, two storeys (5.6 m), recessed west entrance door onto the school lane.
 // South and east are party walls (the school and the old people's centre, then the east tenements).
 // The school is the west plate and stops at the gate. Its door is the same lane.
-lowBlock(82, 39.05, 41.18, 12.43, 5.6, "青年中心", {
-  floors: 2, sign: "w", open: ["w"], cement: true, wet: true,
-  door: { face: "w", along0: 12.43 * 0.5 - 0.72, width: 1.44, notch: 0.85, capY: 2.18 }
+const yc = lmCfg.compound.youthCentre;
+lowBlock(yc.x, yc.z, yc.w, yc.d, yc.h, yc.name, {
+  floors: yc.floors, sign: yc.sign, open: yc.open.slice(), cement: yc.cement, wet: yc.wet,
+  door: { ...yc.door }
 });
-lowBlock(82, 51.43, 17.24, 26.87, 20.0, "義學大樓", {
-  floors: 8, open: ["w"], wet: true, sign: "w", cement: true, plaque: "door",
+const yh = lmCfg.compound.yiHokBuilding;
+lowBlock(yh.x, yh.z, yh.w, yh.d, yh.h, yh.name, {
+  floors: yh.floors, open: yh.open.slice(), wet: yh.wet, sign: yh.sign, cement: yh.cement, plaque: yh.plaque,
   // Same centre as the gate in schoolWestFace. Full-height lobby cutout (capY 2.10 m).
-  door: { face: "w", along0: 6.5 * (26.87 / 13) - 0.56, width: 1.12, notch: 0.85, capY: 2.10 }
+  door: { ...yh.door }
 });
 schoolWestFace();
 youthCentreFace();
 elderCentre();
 // Gatehouse at the south end of 義學大樓. The east flank is the old people's
 // centre, so that lattice stays off. The door, porch and steps face the street.
-hall(91.15, 78.22, 12.27, 6.33, "衙門", { lintel: true, flank: ["w"] });
+const yg = lmCfg.compound.yamenGate;
+hall(yg.x, yg.z, yg.w, yg.d, yg.name, { lintel: true, flank: yg.flank.slice() });
 squareAnchor = null;
 
 // 大井街 is older than the wall and is named for this mouth. It was the city's
@@ -9724,8 +9575,9 @@ squareAnchor = null;
 // concrete plug is the roadway, so the street is not a hole and not a well
 // still drawn. The lane here is a metre and a half, and the plug fills it.
 (function greatWell() {
-  const x = 57.75, z = 74.25;
-  const data = { zone: "well", street: "大井街", name: "大井", floors: 0 };
+  const gw = lmCfg.greatWell;
+  const x = gw.x, z = gw.z;
+  const data = { zone: gw.zone, street: gw.street, name: gw.name, floors: 0 };
   // Ten dressed blocks, overlapped so the joints close. One dark edge on each
   // block is the joint. The concrete sits down inside the ring.
   const stoneMap = __bus.plainWear(128, 128, (g, w, h) => {
@@ -9821,12 +9673,12 @@ squareAnchor = null;
   city.add(apron);
   pickables.push(apron);
   const base = 0.312;
-  const curbH = 0.22;
-  const n = 10;
-  const midR = 0.57;
+  const curbH = gw.curbH;
+  const n = gw.curbBlocks;
+  const midR = gw.midR;
   const arc = Math.PI * 2 / n;
   const alt = granite.clone();
-  alt.color.setHex(0xd5cfc3);
+  alt.color.setHex(gw.altStoneColor);
   const stoneGeo = new THREE.BoxGeometry(0.46, curbH, 0.18);
   for (let i = 0; i < n; i++) {
     const a = -Math.PI / 2 + i * arc;
@@ -9845,7 +9697,8 @@ squareAnchor = null;
   plug.receiveShadow = true;
   city.add(plug);
   pickables.push(plug);
-  __bus.walkSolids.push({ x: x - 0.66, z: z - 0.66, x2: x + 0.66, z2: z + 0.66, r: 0.66 });
+  const sr = gw.solidRadius;
+  __bus.walkSolids.push({ x: x - sr, z: z - sr, x2: x + sr, z2: z + sr, r: sr });
 })();
 
 (function templeHall() {
@@ -9853,11 +9706,12 @@ squareAnchor = null;
   // City of Darkness: a wet ginnel ends at the gate; the court is netted
   // against rubbish thrown from the windows, and a little daylight comes through.
   // The image stays inside. One censer stands in front of the door. Not a second Fuk Tak shrine.
+  const th = lmCfg.tinHauTemple;
   squareAnchor = TEMPLE_AZ;
-  const x = TEMPLE_X, z = TEMPLE_Z, w = TEMPLE_W, d = TEMPLE_D, h = 3.5;
-  const data = { zone: "temple", street: "天后廟街", name: "天后廟", floors: 1, hall: true, w, d, x, z };
+  const x = TEMPLE_X, z = TEMPLE_Z, w = TEMPLE_W, d = TEMPLE_D, h = th.h;
+  const data = { zone: th.zone, street: th.street, name: th.name, floors: 1, hall: true, w, d, x, z };
   const wall = mappedMat(greyBrickMap(Math.max(1.5, w / 1.8), Math.max(1.2, h / 1.6)), 0.94, 1.55);
-  wall.color.setHex(0x8a847c);
+  wall.color.setHex(th.wallColor);
   __bus.attachWetWall(wall);
   const cx = x + w / 2;
   const zFace = z + d;
@@ -9950,7 +9804,7 @@ squareAnchor = null;
   const head = new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.24, 0.12, 0.16), yamenStone);
   head.position.set(cx, doorH + 0.06, zFace + 0.02);
   city.add(head);
-  const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.4, 0.06), signMat("天后廟", "#5c2420", "#f0ddb0", 2.15, 0.4));
+  const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.4, 0.06), signMat(th.name, th.plaqueBg, th.plaqueInk, 2.15, 0.4));
   plaque.position.set(cx, doorH + 0.46, zFace + 0.028);
   city.add(plaque);
   // Ground interior altar flush on floor (0.35 m), tabletop (0.93..0.98 m), and deity/tablet/candles flush on tabletop (0.98 m).
@@ -9965,7 +9819,7 @@ squareAnchor = null;
   const headN = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), gold);
   headN.position.set(cx, tableTop + 0.34 + 0.055, az + 0.12);
   city.add(headN);
-  const tablet = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.04), signMat("天后", "#6a1814", "#f3e6c4", 0.32, 0.42));
+  const tablet = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.04), signMat(th.tabletText, th.tabletBg, th.tabletInk, 0.32, 0.42));
   tablet.position.set(cx, tableTop + 0.21, az - 0.18);
   city.add(tablet);
   const flameMat = new THREE.MeshStandardMaterial({
@@ -10006,7 +9860,7 @@ squareAnchor = null;
     roughness: 0.92, color: 0x8a5a48, clippingPlanes: __bus.clips
   });
   // Spiral incense hangs from the hall ceiling. A coil at chest height had nothing holding it.
-  [[-0.36, 2.52], [0.06, 2.74], [0.42, 2.38]].forEach(p => {
+  th.incenseCoils.forEach(p => {
     const coil = new THREE.Mesh(new THREE.CircleGeometry(0.28, 18), coilMat);
     coil.rotation.x = -Math.PI / 2;
     coil.position.set(cx + p[0], p[1], zFace - 1.15);
@@ -10084,13 +9938,18 @@ squareAnchor = null;
 // Doors the alley dresser must leave clear: youth and school on the west
 // lane, the old people's centre and the yamen gate on the south street,
 // and the temple on 天后廟街.
-__bus.laneMouths.push(
-  { x: 81.85, z: 45.26, along: "z", half: 1.5 },
-  { x: 81.85, z: 64.86, along: "z", half: 1.6 },
-  { x: 113.3, z: 84.6, along: "x", half: 1.45 },
-  { x: 97.28, z: 84.6, along: "x", half: 1.7 },
-  { x: TEMPLE_X + TEMPLE_W / 2, z: TEMPLE_Z + TEMPLE_D + 0.15, along: "x", half: 1.35 }
-);
+lmCfg.laneMouthReserves.forEach(r => {
+  if (r.templeSouthOffsetZ != null) {
+    __bus.laneMouths.push({
+      x: TEMPLE_X + TEMPLE_W / 2,
+      z: TEMPLE_Z + TEMPLE_D + r.templeSouthOffsetZ,
+      along: r.along,
+      half: r.half
+    });
+  } else {
+    __bus.laneMouths.push({ x: r.x, z: r.z, along: r.along, half: r.half });
+  }
+});
 __bus.relaxAnchors();
 __bus.alignStreetSides();
 __bus.relaxAnchors();
@@ -10102,10 +9961,11 @@ dressAlleys();
 placeSlitNets();
 
 (function shrine() {
-  const sx = 21.2, sz = 99;
+  const sh = lmCfg.shrine;
+  const sx = sh.x, sz = sh.z;
   const base = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.70, 0.75), brick);
   base.position.set(sx, 0.61, sz);
-  base.userData = { zone: "szkung", street: "社公街", name: "社壇", floors: 0 };
+  base.userData = { zone: sh.zone, street: sh.street, name: sh.name, floors: 0 };
   city.add(base);
   pickables.push(base);
 
@@ -10138,7 +9998,7 @@ placeSlitNets();
 
   const tabletGeo = new THREE.BoxGeometry(0.024, 0.34, 0.24);
   tabletGeo.translate(0.542, 0.68, 0);
-  addBatched([tabletGeo], signMat("社公", "#6e1814", "#f3e2b0", 0.24, 0.34));
+  addBatched([tabletGeo], signMat(sh.tabletText, sh.tabletBg, sh.tabletInk, 0.24, 0.34));
 
   const ledgeGeo = new THREE.BoxGeometry(0.16, 0.04, 0.52);
   ledgeGeo.translate(0.58, 0.46, 0);
@@ -10179,17 +10039,20 @@ placeSlitNets();
   massCount += 1;
 })();
 
-bridgeMat = new THREE.MeshStandardMaterial({ color: 0x5c564e, roughness: 0.8, clippingPlanes: __bus.clips });
+bridgeMat = new THREE.MeshStandardMaterial({ color: lmCfg.skybridges.color, roughness: 0.8, clippingPlanes: __bus.clips });
 // A link is the clear gap between the two faces, plus a bite into each wall.
 // Batch all alley skybridges into a single InstancedMesh (15 meshes -> 1 draw call).
 bridgeSpans = [];
-[[9.75, 1.5, 36, 72], [138.75, 1.5, 42, 74], [180.75, 1.5, 64, 88]].forEach(([sx, width, z0, z1]) => {
-  for (let z = z0; z <= z1; z += 14) {
-    seatSpan(true, sx, z, width, 4 * FLOOR_H + 0.5);
-    seatSpan(true, sx, z, width, 7 * FLOOR_H + 0.5);
+lmCfg.skybridges.northSouth.forEach(run => {
+  for (let z = run.z0; z <= run.z1; z += run.step) {
+    run.floors.forEach(fl => seatSpan(true, run.x, z, run.width, fl * FLOOR_H + 0.5));
   }
 });
-for (let x = 24; x <= 42; x += 9) seatSpan(false, 90.75, x, 1.5, 6 * FLOOR_H + 0.5);
+lmCfg.skybridges.eastWest.forEach(run => {
+  for (let x = run.x0; x <= run.x1; x += run.step) {
+    run.floors.forEach(fl => seatSpan(false, run.z, x, run.width, fl * FLOOR_H + 0.5));
+  }
+});
 if (bridgeSpans.length) {
   const bridgeInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), bridgeMat, bridgeSpans.length);
   bridgeInst.frustumCulled = false;
@@ -10212,14 +10075,15 @@ if (bridgeSpans.length) {
 // Eight municipal standpipes (街喉) & 1980s Hong Kong red pillar fire hydrants (消防栓)
 // aligned along the Tung Tau Tsuen Road kerbside (z = -2.48), clear of alley mouths and lamp posts.
 (function addNorthKerbWaterFixtures() {
-  const KERB_Z = -2.48;
+  const nkf = lmCfg.northKerbFixtures;
+  const KERB_Z = nkf.kerbZ;
   const dummy = new THREE.Object3D();
 
   // 1. Eight municipal standpipes moved from mid-sidewalk to the kerb edge (instanced).
-  const riserMat = new THREE.MeshStandardMaterial({ map: __bus.pipeStainMap(), color: 0x7c8a7a, metalness: 0.12, roughness: 0.88, clippingPlanes: __bus.clips });
+  const riserMat = new THREE.MeshStandardMaterial({ map: __bus.pipeStainMap(), color: nkf.standpipeColor, metalness: 0.12, roughness: 0.88, clippingPlanes: __bus.clips });
   __bus.attachTriTile(riserMat, 0.28);
   __bus.attachWetFilm(riserMat);
-  const brassMat = new THREE.MeshStandardMaterial({ color: 0x7a6642, metalness: 0.48, roughness: 0.56, clippingPlanes: __bus.clips });
+  const brassMat = new THREE.MeshStandardMaterial({ color: nkf.brassColor, metalness: 0.48, roughness: 0.56, clippingPlanes: __bus.clips });
   __bus.attachWetFilm(brassMat);
 
   const spPost = new THREE.CylinderGeometry(0.042, 0.050, 0.88, 7);
@@ -10241,7 +10105,7 @@ if (bridgeSpans.length) {
   spNozzle.translate(0, 0.825, -0.155);
   const spTrimGeo = mergeGeos([spValve, spSpout, spNozzle]);
 
-  const standpipeXs = [24, 44, 68, 86, 112, 124, 156, 178];
+  const standpipeXs = nkf.standpipeXs;
   const spBodyMesh = new THREE.InstancedMesh(spBodyGeo, riserMat, standpipeXs.length);
   const spTrimMesh = new THREE.InstancedMesh(spTrimGeo, brassMat, standpipeXs.length);
   spBodyMesh.castShadow = spTrimMesh.castShadow = false;
@@ -10262,12 +10126,12 @@ if (bridgeSpans.length) {
 
   // 2. Five authentic 1980s Hong Kong British-colonial red cast-iron pillar fire hydrants.
   const hydrantRedMat = new THREE.MeshStandardMaterial({
-    map: __bus.pipeStainMap(), color: 0xb2221c, metalness: 0.16, roughness: 0.72, clippingPlanes: __bus.clips
+    map: __bus.pipeStainMap(), color: nkf.hydrantRedColor, metalness: 0.16, roughness: 0.72, clippingPlanes: __bus.clips
   });
   __bus.attachTriTile(hydrantRedMat, 0.34);
   __bus.attachWetFilm(hydrantRedMat);
   const hydrantIronMat = new THREE.MeshStandardMaterial({
-    color: 0x2c2824, metalness: 0.45, roughness: 0.62, clippingPlanes: __bus.clips
+    color: nkf.hydrantIronColor, metalness: 0.45, roughness: 0.62, clippingPlanes: __bus.clips
   });
   __bus.attachWetFilm(hydrantIronMat);
 
@@ -10325,7 +10189,7 @@ if (bridgeSpans.length) {
   }
   const hyTrimGeo = mergeGeos(hyTrimParts);
 
-  const hydrantXs = [12, 52, 98, 142, 184];
+  const hydrantXs = nkf.hydrantXs;
   const hyBodyMesh = new THREE.InstancedMesh(hyBodyGeo, hydrantRedMat, hydrantXs.length);
   const hyTrimMesh = new THREE.InstancedMesh(hyTrimGeo, hydrantIronMat, hydrantXs.length);
   hyBodyMesh.castShadow = hyTrimMesh.castShadow = false;
@@ -10347,13 +10211,14 @@ if (bridgeSpans.length) {
       },
       // Stage 6
       () => {
-stone = new THREE.MeshStandardMaterial({ color: 0x5a544c, roughness: 0.88, clippingPlanes: __bus.clips });
-gate = new THREE.Mesh(new THREE.BoxGeometry(3, 0.12, 1.4), stone);
-gate.position.set(104.5, 0.32, 119.2);
+const sth = lmCfg.southEntryThreshold;
+stone = new THREE.MeshStandardMaterial({ color: sth.stoneColor, roughness: 0.88, clippingPlanes: __bus.clips });
+gate = new THREE.Mesh(new THREE.BoxGeometry(sth.gate.w, sth.gate.h, sth.gate.d), stone);
+gate.position.set(sth.gate.x, sth.gate.y, sth.gate.z);
 gate.userData.street = 1;
 city.add(gate);
-path = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 1.2), stone);
-path.position.set(104.5, 0.4, 119.5);
+path = new THREE.Mesh(new THREE.BoxGeometry(sth.path.w, sth.path.h, sth.path.d), stone);
+path.position.set(sth.path.x, sth.path.y, sth.path.z);
 path.userData.street = 1;
 city.add(path);
       },
@@ -10379,7 +10244,7 @@ fitDir = new THREE.Vector3();
 fitBack = new THREE.MeshStandardMaterial({
   color: 0x2a2826, roughness: 0.58, metalness: 0.42, clippingPlanes: __bus.clips
 });
-[[9.75, 3.2, 48, 0xd7f0e4], [57.75, 2.6, 82, 0xd4eee2], [104.25, 3.6, 100, 0xc5ead2], [138.75, 3.4, 52, 0xb7e2c8], [180.75, 3.2, 72, 0xd7f0e4], [160, 2.4, 95.25, 0xcbe9d8]].forEach(([x, y, z, color]) => {
+lmCfg.alleyLamps.forEach(({ x, y, z, color }) => {
   const tint = new THREE.Color(color);
   const seat = mountFitting(x, y, z);
   const lamp = new THREE.PointLight(color, 0.62, 16, 1.85);
@@ -10418,11 +10283,12 @@ fitBack = new THREE.MeshStandardMaterial({
 // projecting over the near carriageway lane. On at night and in the rain.
 streetLamps = { bulbMat: null, count: 0 };
 (function addCarriageLamps() {
+  const cl = lmCfg.carriageLamps;
   const posts = [];
-  for (let x = -16; x <= 236; x += 36) posts.push({ x: x, z: -2.55, aim: -1 });
-  const REACH = 2.05;
-  const POLE_H = 7.45;
-  const ARM_RISE = 0.52;
+  for (let x = cl.xStart; x <= cl.xEnd; x += cl.xStep) posts.push({ x: x, z: cl.z, aim: cl.aim });
+  const REACH = cl.reach;
+  const POLE_H = cl.poleH;
+  const ARM_RISE = cl.armRise;
   const HEAD_Y = POLE_H + ARM_RISE;
 
   // Build merged galvanised column + stepped base + inspection door + angled outreach bracket (1 draw call).
@@ -10505,13 +10371,13 @@ streetLamps = { bulbMat: null, count: 0 };
   hPlane2.rotateY(Math.PI * 0.5);
   const haloGeo = mergeGeos([hPlane1, hPlane2]);
 
-  const metal = new THREE.MeshStandardMaterial({ color: 0xaab0b4, roughness: 0.48, metalness: 0.58 });
+  const metal = new THREE.MeshStandardMaterial({ color: cl.metalColor, roughness: 0.48, metalness: 0.58 });
   __bus.attachWetFilm(metal);
-  const housing = new THREE.MeshStandardMaterial({ color: 0x7e858a, roughness: 0.52, metalness: 0.46 });
+  const housing = new THREE.MeshStandardMaterial({ color: cl.housingColor, roughness: 0.52, metalness: 0.46 });
   __bus.attachWetFilm(housing);
   const bulbMat = new THREE.MeshBasicMaterial({ color: 0x161412 });
   const haloMat = new THREE.MeshBasicMaterial({
-    map: haloTex, color: 0xffd28a, transparent: true, opacity: 0,
+    map: haloTex, color: cl.haloColor, transparent: true, opacity: 0,
     depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
   });
   streetLamps.bulbMat = bulbMat;
@@ -10549,7 +10415,7 @@ streetLamps = { bulbMat: null, count: 0 };
       __bus.roadCast.streetPos.value[n].set(lx + SHEAR_K * lz, ly, lz);
     }
     if (tier > 0) {
-      const light = new THREE.PointLight(0xffc982, 0, 22, 2);
+      const light = new THREE.PointLight(cl.lightColor, 0, 22, 2);
       light.position.set(lx, ly, lz);
       light.userData.gain = 4.0;
       light.userData.reach = 18;
@@ -10575,7 +10441,7 @@ streetLamps = { bulbMat: null, count: 0 };
 hemi = scene.children.find(o => o.isHemisphereLight);
 laundry = [];
 laundryWire = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.55, metalness: 0.45 });
-[[9.75, 8, 52, 0], [57.75, 11, 84, 0], [138.75, 9, 58, 0], [36, 7, 90.75, 1]].forEach(([x, y, z, turn], i) => {
+lmCfg.alleyLaundryLines.forEach(({ x, y, z, turn, color }, i) => {
   const ns = turn === 0;
   const g = laneSpan(ns, ns ? x : z, ns ? z : x, 1.8, 0.3);
   if (!g) return;
@@ -10589,7 +10455,7 @@ laundryWire = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.55,
   const cloth = new THREE.Mesh(
     new THREE.PlaneGeometry(Math.min(1.4, g.span - 0.2), 1.8),
     new THREE.MeshStandardMaterial({
-      map: __bus.clothWearMap(), color: [0x6a4038, 0x5c584e, 0x4a6064, 0x6a5838][i],
+      map: __bus.clothWearMap(), color,
       side: THREE.DoubleSide, roughness: 0.94
     })
   );
@@ -10620,7 +10486,7 @@ pickables.forEach(mesh => {
 // sit on the perimeter, where there was air. The dark core does not grow them.
 // Each floor keeps its own bay grid. The cage, the glass, the night light
 // and the window unit all use that floor's openings.
-OPEN_YC = 1.28;
+OPEN_YC = lmCfg.openYc;
 sharedAcMat = null, sharedGrilleMat = null, sharedGrilleMats = null, sharedBambooMat = null, sharedClothColors = null;
 dressPerimeter();
 // Bamboo scaffolds on a few alley and outer faces, the repair frames in the 1980s photographs.
@@ -10691,7 +10557,7 @@ dressCages();
 })();
 separateBladesFromCages();
 winPos = [], winUv = [], winAz = [], winRGB = [], winPhase = [], winMood = [];
-WIN_LIGHT_CELL = 12;
+WIN_LIGHT_CELL = lmCfg.winLightCell;
 winLightGrid = new Map();
 winLightId = 0;
 glassQ = [], rainQ = [], frameQ = [], acQ = [];
@@ -10836,14 +10702,7 @@ dressCages.openings.forEach(op => {
     if (fam === 0 && f <= 2 && __bus.u01(b + f, hi + faceCode + 53) < 0.62) fam = 3;
     const blockVar = __bus.u01(hi, 43) < 0.5 ? 0 : 1;
     const variant = __bus.u01(b * 5 + f, hi + faceCode + 17) < 0.22 ? 1 - blockVar : blockVar;
-    const paints = [
-      [0.32, 0.28, 0.25],
-      [0.78, 0.42, 0.26],
-      [0.52, 0.70, 0.54],
-      [0.86, 0.82, 0.72],
-      [0.52, 0.66, 0.76],
-      [0.50, 0.34, 0.26]
-    ];
+    const paints = lmCfg.windowGrillePaints;
     const pr = __bus.u01(hi, 47);
     let pi = pr < 0.30 ? 0 : pr < 0.52 ? 1 : pr < 0.70 ? 2 : pr < 0.84 ? 3 : pr < 0.94 ? 4 : 5;
     if (__bus.u01(b * 3 + f, hi + faceCode + 59) < 0.16) pi = 1;
@@ -10977,7 +10836,7 @@ for (let i = 0; i < winPos.length; i += 3) {
 // One mesh of every pane shaded the whole city, including rooms behind the
 // camera. Blocks of about thirty-six metres cull on their own. The panes,
 // the colours and the shader are the ones the street already had.
-WIN_CELL = 36;
+WIN_CELL = lmCfg.winCell;
 winChunkMap = new Map();
 winPaneCount = (winPos.length / 18) | 0;
 for (let p = 0; p < winPaneCount; p++) {

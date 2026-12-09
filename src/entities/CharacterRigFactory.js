@@ -14,6 +14,11 @@ export class CharacterRigFactory {
     this._initialized = true;
     const __bus = this.context.bus;
     const THREE = this.context.THREE;
+    const charCfg = this.context.config && this.context.config.entities && this.context.config.entities.characters;
+    const propsCfg = this.context.config && this.context.config.entities && this.context.config.entities.props;
+    if (!charCfg || !propsCfg) {
+      throw new Error("CharacterRigFactory requires CityContext.config.entities.{characters,props}");
+    }
     let THIGH_L, SHIN_L, UPPER_L, FORE_L, FIG_SCALE, WALK_EYE, cuffGeo, collarGeo;
     let bandGeo, figGeo, figCloth, eyeWhite, irisMat, pupilMat, catchMat, lipMat;
     let mouthDark, toothMat, lipDeep, nostrilMat, buckleMat, apronMat, apronHemMat, bambooMat;
@@ -206,157 +211,27 @@ function outside(recipe, skull) {
 
 // Face looks +z. The origin sits on the eye line. A Steppy head is one cube,
 // with the ears as small blocks and the hair sitting outside that cube.
-function skullRecipe(box) {
-  box(-11, -10, -8, 11, 9, 7);
-  box(-13, -3, -2, -11, 3, 3);
-  box(11, -3, -2, 13, 3, 3);
-}
-
 // The old crop stopped at the top edge of the cube, so the temples and the
 // forehead were bare skin and a child read as an old man. The hairline now
 // sits just above the brow, and the sides meet the fringe.
-function hairShort(box) {
-  // Softer crown, fringe that meets the brow, sides that taper.
-  box(-11, 10, -8, 11, 14, 7);
-  box(-10, 5, 6, 10, 10, 10);
-  box(-12, 3, -1, -10, 9, 7);
-  box(10, 3, -1, 12, 9, 7);
-  box(-12, 2, -10, -10, 9, -1);
-  box(10, 2, -10, 12, 9, -1);
-  box(-11, 0, -11, 11, 9, -7);
-  box(-9, 8, -6, 9, 13, 4);
-}
-
-function hairBob(box) {
-  // Fuller crown, sides that fall past the jaw, rounded back.
-  box(-12, 10, -9, 12, 15, 7);
-  box(-11, 5, 6, 11, 10, 11);
-  box(-13, -6, -7, -10, 9, 7);
-  box(10, -6, -7, 13, 9, 7);
-  box(-12, -8, -12, 12, 9, -7);
-  box(-10, 7, -5, 10, 13, 5);
-}
-
-function hairBun(box) {
-  // Crown with a gathered bun at the back.
-  box(-11, 10, -8, 11, 14, 7);
-  box(-10, 6, 6, 10, 10, 9);
-  box(-12, 3, -1, -10, 9, 7);
-  box(10, 3, -1, 12, 9, 7);
-  box(-12, -1, -11, 12, 9, -7);
-  box(-4, 2, -16, 4, 11, -10);
-  box(-3, 4, -15, 3, 9, -12);
-}
-
-function hairGrey(box) {
-  // Thinner crown, receding front, sides that meet the back.
-  box(-10, 10, -8, 10, 13, 1);
-  box(-11, 1, -11, 11, 9, -6);
-  box(-12, 0, -8, -10, 9, 4);
-  box(10, 0, -8, 12, 9, 4);
-  box(-9, 6, -4, 9, 11, 2);
-}
-
-function capRecipe(box) {
-  // Crown with a soft brim. Sides taper, front brim extends.
-  box(-11, 8, -8, 11, 13, 6);
-  box(-10, 6, -6, 10, 9, 4);
-  box(-8, 5, 5, 8, 7, 11);
-  box(-12, 7, -4, -9, 10, 3);
-  box(9, 7, -4, 12, 10, 3);
-}
-
-function burnRecipe(box) {
-  // Sideburns that meet the cap edge.
-  box(-12, 0, 2, -10, 6, 6);
-  box(10, 0, 2, 12, 6, 6);
-}
-
-function lipRecipe(box) {
-  box(-3, -4, 6, 4, -2, 8);
-}
-
-function torsoRecipe(box) {
-  box(-13, -20, -7, 13, 20, 7);
-}
-
-function pelvisRecipe(box) {
-  box(-12, -5, -6, 12, 5, 6);
-}
-
-function neckRecipe(box) {
-  box(-3, -2, -3, 3, 2, 3);
-}
-
-function skirtRecipe(box) {
-  box(-14, -2, -8, 14, 8, 8);
-  box(-16, -16, -10, 16, -2, 10);
-  box(-17, -28, -11, 17, -16, 11);
-}
-
 // Centimetres in hip space. The bib clears the shirt by one centimetre.
 // The fall hangs forward of the hips so a stride does not cut it.
-function apronRecipe(box) {
-  box(-9, 28, 8, 9, 44, 9);
-  box(-12, 20, 8, 12, 24, 13);
-  box(-11, -8, 12, 11, 22, 13);
-}
-
-function apronHemRecipe(box) {
-  box(-11, -10, 12, 11, -8, 13);
-}
-
-function apronStrapRecipe(box) {
-  box(-8, 44, 8, -6, 49, 9);
-  box(6, 44, 8, 8, 49, 9);
-  box(-12, 47, 8, -8, 52, 9);
-  box(8, 47, 8, 12, 52, 9);
-}
-
-function thighRecipe(box) {
-  box(-6, -21, -6, 6, 21, 6);
-}
-
-function shinRecipe(box) {
-  box(-5, -20, -5, 6, 20, 5);
-}
-
-function kneeRecipe(box) {
-  box(-6, -2, -6, 6, 2, 6);
-}
-
-function upperRecipe(box) {
-  box(-4, -14, -4, 4, 14, 4);
-}
-
-function foreRecipe(box) {
-  box(-3, -13, -3, 4, 13, 4);
-}
-
-function handRecipe(box) {
-  box(-3, -6, -2, 4, 1, 3);
-}
-
-function shoeRecipe(box) {
-  box(-6, -3, -4, 6, 1, 13);
-  box(-5, 1, -2, 5, 3, 7);
-}
-
-function soleRecipe(box) {
-  box(-6, -4, -4, 6, -3, 14);
-}
-
-function slipperRecipe(box) {
-  box(-6, -3, -3, 6, -1, 13);
-  box(-2, -1, 3, 2, 1, 8);
-}
-
-function canopyRecipe(box, cut) {
-  box(-32, -1, -32, 32, 1, 32);
-  cut(-32, -1, -32, -22, 1, -22);
-  cut(22, -1, -32, 32, 1, -22);
-  cut(-32, -1, 22, -22, 1, 32);
-  cut(22, -1, 22, 32, 1, 32);
+function recipeOf(name) {
+  const spec = charCfg.voxelBodyRecipes[name];
+  return function (box, cut) {
+    if (spec && spec.boxes) {
+      for (let i = 0; i < spec.boxes.length; i++) {
+        const b = spec.boxes[i];
+        box(b[0], b[1], b[2], b[3], b[4], b[5]);
+      }
+    }
+    if (cut && spec && spec.cuts) {
+      for (let i = 0; i < spec.cuts.length; i++) {
+        const c = spec.cuts[i];
+        cut(c[0], c[1], c[2], c[3], c[4], c[5]);
+      }
+    }
+  };
 }
 
 function umbrellaArc(r) {
@@ -458,22 +333,6 @@ function umbrellaCanopyGeo() {
   geo.computeBoundingSphere();
   umbrellaCanopyGeo.geo = geo;
   return geo;
-}
-
-function sackRecipe(box) {
-  box(-6, -7, -4, 6, 6, 4);
-  box(-5, 6, -3, 5, 8, 3);
-  box(-5, 3, 3, 5, 7, 5);
-}
-
-function basketRecipe(box, cut) {
-  box(-9, -4, -7, 9, 3, 7);
-  cut(-7, -2, -5, 7, 4, 5);
-}
-
-function bucketRecipe(box, cut) {
-  box(-6, -6, -6, 6, 6, 6);
-  cut(-4, -4, -4, 4, 6, 4);
 }
 
 
@@ -847,293 +706,40 @@ function getProceduralTorsoTexture(primaryHex, secondaryHex, pattern) {
 // ============================================================================
 function createHandProp(type) {
     if (!type || type === 'none') return new THREE.Group();
-    const v = 0.028;
-    switch (type) {
-        case 'forceps':
-            return buildVoxelCluster([
-                [0, 0, 1, 1, 1, 5, 0x9fa6ad, 0, 0.4, 0.65],
-                [-0.6, 0, 4.5, 0.7, 0.7, 3, 0xb8bec4, 0, 0.35, 0.7],
-                [0.6, 0, 4.5, 0.7, 0.7, 3, 0xb8bec4, 0, 0.35, 0.7]
-            ], v);
-        case 'dental_mirror':
-            return buildVoxelCluster([
-                [0, 0, 2, 0.7, 0.7, 6, 0xa8aeb5, 0, 0.4, 0.65],
-                [0, 0.6, 5.2, 2.0, 0.6, 2.0, 0xcfd6db, 0, 0.25, 0.8]
-            ], v);
-        case 'mortar':
-            return buildVoxelCluster([
-                [0, 0, 1.5, 4.2, 2.8, 4.2, 0x8f713a, 0, 0.5, 0.45],
-                [0, 1.2, 1.5, 3.0, 1.0, 3.0, 0x3b2c1a]
-            ], v);
-        case 'pestle':
-            return buildVoxelCluster([
-                [0, 0, 1.5, 1.2, 5.2, 1.2, 0x997942, 0, 0.5, 0.45],
-                [0, -2.6, 1.5, 1.8, 1.4, 1.8, 0x7d6131]
-            ], v);
-        case 'bamboo_strainer':
-            return buildVoxelCluster([
-                [0, 0, 3.5, 1.0, 1.0, 8.5, 0x8f7044],
-                [0, -0.8, 8.2, 3.6, 2.6, 3.6, 0xa88a58],
-                [0, -0.2, 8.2, 2.8, 1.6, 2.8, 0x69512e]
-            ], v);
-        case 'soup_ladle':
-            return buildVoxelCluster([
-                [0, 0, 3.2, 0.9, 0.9, 7.5, 0x8c9299, 0, 0.45, 0.6],
-                [0, -0.6, 7.2, 2.6, 1.4, 2.6, 0x9ea4ab, 0, 0.4, 0.65]
-            ], v);
-        case 'meat_cleaver':
-            return buildVoxelCluster([
-                [0, 0, 1.0, 1.1, 1.1, 3.2, 0x633c22],
-                [0, -0.8, 5.2, 0.6, 3.6, 6.2, 0x9ea5ad, 0, 0.4, 0.7],
-                [0, -2.5, 5.2, 0.5, 0.6, 6.2, 0xc7cdd4, 0, 0.3, 0.8]
-            ], v);
-        case 'roast_duck':
-            return buildVoxelCluster([
-                [0, 1.6, 1.5, 0.6, 2.2, 0.6, 0x9aa1a8],
-                [0, -1.2, 1.5, 3.6, 4.4, 2.6, 0x7d3b1d],
-                [0, -3.5, 1.5, 1.6, 1.8, 1.4, 0x632b12]
-            ], v);
-        case 'tea_kettle':
-            return buildVoxelCluster([
-                [0, -1.8, 1.8, 4.2, 4.4, 4.2, 0x9e7d47, 0, 0.45, 0.55],
-                [0, 0.6, 1.8, 3.4, 0.8, 1.0, 0x262626],
-                [0, -1.6, 4.5, 1.0, 1.2, 2.4, 0x9e7d47]
-            ], v);
-        case 'order_pad':
-            return buildVoxelCluster([
-                [0, 0.5, 1.8, 3.2, 4.2, 0.6, 0xcfc9b8],
-                [0, 2.4, 1.8, 1.6, 0.6, 0.9, 0x454a52]
-            ], v);
-        case 'steel_pipe':
-            return buildVoxelCluster([
-                [0, 1.5, 1.5, 1.1, 14.0, 1.1, 0x6a727a, 0, 0.48, 0.65],
-                [0, -4.5, 1.5, 1.3, 3.2, 1.3, 0x2e2d2b]
-            ], v);
-        case 'cigarette_hand':
-            return buildVoxelCluster([
-                [0, 0.2, 1.8, 0.5, 0.5, 2.4, 0xd4cfc2],
-                [0, 0.2, 3.1, 0.55, 0.55, 0.5, 0xc7422c, 0x992814]
-            ], v);
-        case 'dimsum_bamboo':
-            return buildVoxelCluster([
-                [0, 0.8, 2.2, 4.8, 2.2, 4.8, 0xa88a5a],
-                [0, 3.1, 2.2, 4.8, 2.2, 4.8, 0x9c7d4d],
-                [0, 4.5, 2.2, 5.0, 0.9, 5.0, 0xb39666]
-            ], v);
-        case 'canvas_satchel':
-            return buildVoxelCluster([
-                [0, -1.8, 1.5, 4.6, 3.8, 1.8, 0x5c6148],
-                [0, -0.5, 2.3, 4.6, 1.6, 0.5, 0x4b4f3a]
-            ], v);
-        case 'tailor_shears':
-            return buildVoxelCluster([
-                [0, 0, 1.0, 1.8, 1.0, 2.2, 0x2a2c30],
-                [-0.4, 0, 4.2, 0.6, 0.8, 5.2, 0xa8afb8, 0, 0.35, 0.75],
-                [0.4, 0, 4.2, 0.6, 0.8, 5.2, 0x8f969e, 0, 0.35, 0.75]
-            ], v);
-        case 'fabric_roll':
-            return buildVoxelCluster([
-                [0, 0.2, 2.0, 7.6, 2.4, 2.4, 0x3b4d63],
-                [0, 0.2, 2.0, 8.0, 1.2, 1.2, 0x8c7550]
-            ], v);
-        case 'soldering_iron':
-            return buildVoxelCluster([
-                [0, 0, 1.5, 1.2, 1.2, 4.2, 0x873b32],
-                [0, 0, 5.0, 0.7, 0.7, 3.8, 0x9fa6ad, 0, 0.4, 0.7],
-                [0, 0, 7.1, 0.5, 0.5, 0.8, 0xc76932, 0x8c3b14]
-            ], v);
-        case 'wire_pliers':
-            return buildVoxelCluster([
-                [-0.6, 0, 0.8, 0.8, 0.8, 3.2, 0x8c3a32],
-                [0.6, 0, 0.8, 0.8, 0.8, 3.2, 0x8c3a32],
-                [0, 0, 3.5, 1.6, 0.9, 2.6, 0x6f757d, 0, 0.45, 0.65]
-            ], v);
-        case 'bird_cage':
-            return buildVoxelCluster([
-                [0, 2.6, 1.8, 0.7, 2.0, 0.7, 0x8f7447],
-                [0, -1.6, 1.8, 5.0, 1.0, 5.0, 0x7d6138],
-                [0, 1.8, 1.8, 4.6, 0.8, 4.6, 0x8f7447],
-                [-2.1, 0.1, -0.3, 0.5, 3.4, 0.5, 0xa88c5d],
-                [2.1, 0.1, -0.3, 0.5, 3.4, 0.5, 0xa88c5d],
-                [-2.1, 0.1, 3.9, 0.5, 3.4, 0.5, 0xa88c5d],
-                [2.1, 0.1, 3.9, 0.5, 3.4, 0.5, 0xa88c5d],
-                [0, -0.4, 1.8, 1.4, 1.4, 1.6, 0xc7a74a] // tiny songbird
-            ], v);
-        case 'beer_bottle':
-            return buildVoxelCluster([
-                [0, 0.4, 1.4, 1.8, 4.2, 1.8, 0x2e5938, 0, 0.3, 0.1],
-                [0, 3.2, 1.4, 0.9, 2.2, 0.9, 0x2e5938, 0, 0.3, 0.1],
-                [0, 0.6, 2.35, 1.4, 1.6, 0.2, 0xc9b98c]
-            ], v);
-        case 'walkie_talkie':
-            return buildVoxelCluster([
-                [0, 1.2, 1.5, 2.2, 5.0, 1.8, 0x242629],
-                [0.7, 5.2, 1.5, 0.4, 3.8, 0.4, 0x45494f],
-                [0, 2.2, 2.45, 1.5, 1.4, 0.2, 0x3b4047]
-            ], v);
-        case 'brass_knuckles':
-            return buildVoxelCluster([
-                [0, 0, 1.4, 3.2, 1.5, 1.2, 0xa88c42, 0, 0.38, 0.75]
-            ], v);
-        case 'watermelon_knife':
-            return buildVoxelCluster([
-                [0, 0, 1.0, 1.0, 1.0, 3.0, 0x8f8878],
-                [0, -0.3, 6.2, 0.5, 1.8, 8.6, 0xadb4bd, 0, 0.35, 0.75],
-                [0, -0.3, 4.2, 0.8, 2.0, 3.5, 0xb8b09c] // newspaper wrap
-            ], v);
-        case 'bike_chain':
-            return buildVoxelCluster([
-                [0, -1.5, 1.8, 1.2, 4.5, 1.2, 0x4d535c, 0, 0.5, 0.65],
-                [0.6, -4.8, 1.8, 1.2, 3.8, 1.2, 0x626873, 0, 0.5, 0.65]
-            ], v);
-        case 'spray_can':
-            return buildVoxelCluster([
-                [0, 0.6, 1.5, 1.9, 4.0, 1.9, 0x7d3632],
-                [0, 2.9, 1.5, 1.0, 0.8, 1.0, 0xcfc9bc]
-            ], v);
-        case 'debt_ledger':
-            return buildVoxelCluster([
-                [0, 0.6, 1.8, 3.6, 4.6, 1.0, 0x6e2727],
-                [0, 0.6, 2.35, 2.0, 2.8, 0.2, 0xc7beaa]
-            ], v);
-        case 'wooden_club':
-            return buildVoxelCluster([
-                [0, 2.8, 1.4, 1.3, 12.0, 1.3, 0x694528],
-                [0, 7.2, 1.4, 1.8, 3.4, 1.8, 0x57371e]
-            ], v);
-        case 'rice_scoop':
-            return buildVoxelCluster([
-                [0, 0, 1.2, 1.0, 1.0, 2.8, 0x6e4a2c],
-                [0, -0.4, 4.4, 3.2, 2.0, 4.2, 0x9aa1a8, 0, 0.45, 0.6],
-                [0, 0.4, 4.4, 2.6, 1.0, 3.4, 0xd9d4c5] // jasmine rice
-            ], v);
-        case 'wooden_abacus':
-            return buildVoxelCluster([
-                [0, 0.5, 1.8, 5.2, 3.2, 0.9, 0x5c381f],
-                [0, 0.5, 1.8, 4.2, 2.2, 0.5, 0x9e7d47]
-            ], v);
-        case 'barber_comb':
-            return buildVoxelCluster([
-                [0, 0.4, 2.6, 0.5, 1.2, 5.2, 0x7d2e2b]
-            ], v);
-        case 'candy_jar':
-            return buildVoxelCluster([
-                [0, -0.8, 2.0, 3.6, 4.2, 3.6, 0xb8c7c4, 0, 0.25, 0.1],
-                [0, 1.5, 2.0, 2.8, 0.9, 2.8, 0x7d322e],
-                [0, -1.2, 2.0, 2.6, 2.2, 2.6, 0xa86b42]
-            ], v);
-        case 'lollipop_bundle':
-            return buildVoxelCluster([
-                [0, 1.2, 1.5, 0.6, 4.2, 0.6, 0xc7beaa],
-                [-0.8, 3.6, 1.5, 1.4, 1.4, 0.8, 0x9c4545],
-                [0.8, 3.8, 1.5, 1.4, 1.4, 0.8, 0xb59548]
-            ], v);
-        case 'red_plastic_basin':
-            return buildVoxelCluster([
-                [0, -0.5, 2.8, 6.2, 2.4, 6.2, 0x8f3330],
-                [0, 0.3, 2.8, 5.0, 1.2, 5.0, 0x732624]
-            ], v);
-        case 'incense_bundle':
-            return buildVoxelCluster([
-                [0, 2.0, 1.5, 1.2, 7.5, 1.2, 0x997942],
-                [0, 5.9, 1.5, 1.2, 0.8, 1.2, 0xc94d2c, 0x9c2f14]
-            ], v);
-        case 'joss_gold_ingot':
-            return buildVoxelCluster([
-                [0, 0.4, 1.8, 4.2, 2.0, 2.4, 0xb89644],
-                [0, 1.2, 1.8, 2.0, 1.2, 1.8, 0xa68232]
-            ], v);
-        case 'pipe_wrench':
-            return buildVoxelCluster([
-                [0, 1.8, 1.5, 1.1, 9.0, 1.1, 0x82362e],
-                [0, 6.4, 2.0, 2.6, 2.2, 2.2, 0x5e656e, 0, 0.45, 0.65]
-            ], v);
-        case 'metal_bucket':
-            return buildVoxelCluster([
-                [0, -3.2, 1.6, 4.8, 5.0, 4.8, 0x828991, 0, 0.5, 0.55],
-                [0, -0.5, 1.6, 4.6, 0.5, 0.5, 0x52575e],
-                [0, -1.6, 1.6, 4.0, 0.8, 4.0, 0x4a6b78]
-            ], v);
-        case 'claypot_stew':
-            return buildVoxelCluster([
-                [0, -0.8, 2.2, 4.8, 3.2, 4.8, 0x6e422b],
-                [0, 0.9, 2.2, 4.0, 0.8, 4.0, 0x4d2d1d]
-            ], v);
-        case 'paper_plane':
-            return buildVoxelCluster([
-                [0, 0.4, 2.4, 4.4, 0.4, 3.6, 0xd4cfc2],
-                [0, 0.4, 4.4, 2.0, 0.4, 2.0, 0xc7c1b4],
-                [0, 0.0, 2.4, 0.5, 1.2, 3.8, 0xb8b2a4]
-            ], v);
-        case 'pinwheel_toy':
-            return buildVoxelCluster([
-                [0, 2.2, 1.4, 0.5, 6.5, 0.5, 0x9e8255],
-                [-1.3, 5.2, 1.8, 2.0, 1.4, 0.4, 0x9e4343],
-                [1.3, 5.2, 1.8, 2.0, 1.4, 0.4, 0x456e85],
-                [0, 6.4, 1.8, 1.4, 2.0, 0.4, 0xb59546],
-                [0, 4.0, 1.8, 1.4, 2.0, 0.4, 0x4a7357]
-            ], v);
-        default:
-            return new THREE.Group();
-    }
+    const blocks = propsCfg.handProps[type];
+    if (!blocks) return new THREE.Group();
+    return buildVoxelCluster(blocks, propsCfg.handPropVoxelSize);
 }
 
 
 function createKowloonRedStool() {
-    const v = 0.04;
-    const g = buildVoxelCluster([
-        // Weathered Hong Kong plastic stool top
-        [0, 11.2, 0, 7.6, 1.1, 7.6, 0x8f332e],
-        [0, 11.3, 0, 1.6, 1.2, 1.6, 0x261211], // center finger hole
-        // 4 splayed-style stepped legs + bracing
-        [-2.8, 5.5, -2.8, 1.1, 11.0, 1.1, 0x7a2a26],
-        [2.8, 5.5, -2.8, 1.1, 11.0, 1.1, 0x7a2a26],
-        [-2.8, 5.5, 2.8, 1.1, 11.0, 1.1, 0x7a2a26],
-        [2.8, 5.5, 2.8, 1.1, 11.0, 1.1, 0x7a2a26],
-        [0, 3.8, -2.8, 5.4, 0.8, 0.8, 0x6e2420],
-        [0, 3.8, 2.8, 5.4, 0.8, 0.8, 0x6e2420],
-        [-2.8, 3.8, 0, 0.8, 0.8, 5.4, 0x6e2420],
-        [2.8, 3.8, 0, 0.8, 0.8, 5.4, 0x6e2420]
-    ], v);
+    const g = buildVoxelCluster(propsCfg.redStool.blocks, propsCfg.redStool.voxelSize);
     g.visible = false;
     return g;
 }
 
 
-function createKowloonVoxelUmbrella(accentHex = 0x3b4d5e) {
+function createKowloonVoxelUmbrella(accentHex) {
+    const umbCfg = propsCfg.umbrella;
+    const accent = accentHex == null ? umbCfg.palette[0] : accentHex;
     const g = new THREE.Group();
-    const v = 0.032;
-    const blocks = [
-        // Curved wooden J-handle & steel shaft pointing straight up (+Y)
-        [0, -1.5, 0, 1.0, 3.0, 1.0, 0x5c3c24],
-        [0, -2.8, 1.1, 1.0, 1.0, 2.2, 0x5c3c24],
-        [0, 11.0, 0, 0.7, 23.0, 0.7, 0x7a8087, 0, 0.45, 0.65],
-        [0, 23.5, 0, 0.5, 3.0, 0.5, 0x61666b],
-        // Stepped octagonal voxel dome canopy (weathered 1980s cloth)
-        [0, 22.0, 0, 7.0, 1.2, 7.0, accentHex],
-        [0, 20.9, 0, 14.0, 1.3, 14.0, accentHex],
-        [0, 19.7, 0, 20.0, 1.3, 16.0, accentHex],
-        [0, 19.7, 0, 16.0, 1.3, 20.0, accentHex],
-        [0, 18.5, 0, 24.0, 1.2, 18.0, 0x2c343d],
-        [0, 18.5, 0, 18.0, 1.2, 24.0, 0x2c343d],
-        // Internal stretcher ribs
-        [0, 19.0, 0, 16.0, 0.4, 0.4, 0x454a52],
-        [0, 19.0, 0, 0.4, 0.4, 16.0, 0x454a52]
-    ];
+    const v = umbCfg.voxelSize;
+    const blocks = umbCfg.shaftBlocks.concat(
+        umbCfg.accentDomeDims.map((d) => [d[0], d[1], d[2], d[3], d[4], d[5], accent]),
+        umbCfg.rimBlocks,
+        umbCfg.ribBlocks
+    );
     g.add(buildVoxelCluster(blocks, v));
 
     // 8 animated canopy drip droplets
     const drips = [];
-    const dripMat = getVoxelMat(0x88b8cc, 0.2, 0.1, 0x224455, 0.78);
-    const rimPts = [
-        [0.36, 0.58, 0.0], [-0.36, 0.58, 0.0], [0.0, 0.58, 0.36], [0.0, 0.58, -0.36],
-        [0.26, 0.58, 0.26], [-0.26, 0.58, 0.26], [0.26, 0.58, -0.26], [-0.26, 0.58, -0.26]
-    ];
-    rimPts.forEach(([dx, dy, dz], i) => {
+    const dc = umbCfg.drip;
+    const dripMat = getVoxelMat(dc.color, dc.roughness, dc.metalness, dc.emissive, dc.opacity);
+    dc.rimPoints.forEach(([dx, dy, dz], i) => {
         const d = new THREE.Mesh(unitBoxGeo, dripMat);
-        d.scale.set(0.015, 0.045, 0.015);
+        d.scale.set(dc.scale[0], dc.scale[1], dc.scale[2]);
         d.position.set(dx, dy, dz);
-        d.userData = { baseX: dx, baseY: dy, baseZ: dz, phase: i * 0.78 };
+        d.userData = { baseX: dx, baseY: dy, baseZ: dz, phase: i * dc.phaseStep };
         g.add(d);
         drips.push(d);
     });
@@ -1144,139 +750,58 @@ function createKowloonVoxelUmbrella(accentHex = 0x3b4d5e) {
 
 
 function createHeavyCarryCargoProp(type) {
-    const v = 0.032;
-    let meshGroup;
-    let propHeight = 0.24;
-
-    if (type === 'kerosene_tins') {
-        propHeight = 0.29;
-        meshGroup = buildVoxelCluster([
-            [0, 0.4, 0, 12.6, 0.9, 7.6, 0x6b5033],
-            [-3.0, 4.8, 0, 5.2, 8.0, 5.4, 0x8e959c, 0, 0.45, 0.6],
-            [3.0, 4.8, 0, 5.2, 8.0, 5.4, 0x828990, 0, 0.45, 0.6],
-            [-3.0, 9.0, 0, 1.8, 0.8, 1.8, 0x8a342e],
-            [3.0, 9.0, 0, 1.8, 0.8, 1.8, 0x8a342e]
-        ], v);
-    } else if (type === 'dimsum_stack') {
-        propHeight = 0.26;
-        meshGroup = buildVoxelCluster([
-            [0, 1.2, 0, 8.6, 2.4, 8.6, 0xa88a5a],
-            [0, 3.8, 0, 8.6, 2.4, 8.6, 0x9c7d4d],
-            [0, 6.4, 0, 8.6, 2.4, 8.6, 0xa88a5a],
-            [0, 7.9, 0, 9.0, 0.9, 9.0, 0xb59868]
-        ], v);
-    } else if (type === 'herb_carton') {
-        propHeight = 0.25;
-        meshGroup = buildVoxelCluster([
-            [0, 3.8, 0, 11.4, 7.6, 8.0, 0x8c6d4a],
-            [0, 3.8, 0, 11.6, 0.7, 8.2, 0xc7beaa], // twine
-            [0, 3.8, 0, 0.7, 7.8, 8.2, 0xc7beaa],
-            [0, 4.2, 4.05, 4.6, 3.2, 0.2, 0xb8ad97]
-        ], v);
-    } else if (type === 'fabric_bales') {
-        propHeight = 0.24;
-        meshGroup = buildVoxelCluster([
-            [0, 1.8, -1.8, 12.2, 3.6, 3.6, 0x3b4d63],
-            [0, 1.8, 1.8, 12.2, 3.6, 3.6, 0x5c3638],
-            [0, 5.4, 0, 12.2, 3.6, 4.0, 0x45594c],
-            [-3.2, 3.6, 0, 0.7, 7.4, 7.6, 0xb5aa92],
-            [3.2, 3.6, 0, 0.7, 7.4, 7.6, 0xb5aa92]
-        ], v);
-    } else if (type === 'crt_tv') {
-        propHeight = 0.30;
-        meshGroup = buildVoxelCluster([
-            [0, 4.6, 0, 11.6, 9.2, 8.4, 0x36383b],
-            [-1.1, 4.8, 4.25, 7.8, 6.4, 0.3, 0x222c30, 0x0d1a1f, 0.25, 0.15],
-            [4.2, 5.8, 4.25, 1.4, 1.4, 0.4, 0x7d8287],
-            [4.2, 3.6, 4.25, 1.4, 1.4, 0.4, 0x595e63]
-        ], v);
-    } else {
-        // Default: Weathered Red Plastic Wet-Market Crate
-        propHeight = 0.25;
-        meshGroup = buildVoxelCluster([
-            [0, 0.6, 0, 12.0, 1.2, 8.4, 0x87322e],
-            [0, 3.8, -3.8, 12.0, 6.0, 0.8, 0x943834],
-            [0, 3.8, 3.8, 12.0, 6.0, 0.8, 0x943834],
-            [-5.6, 3.8, 0, 0.8, 6.0, 8.4, 0x7d2d29],
-            [5.6, 3.8, 0, 0.8, 6.0, 8.4, 0x7d2d29],
-            // Contents: bottles & brown paper parcels
-            [-2.8, 4.2, -1.0, 2.2, 5.2, 2.2, 0x335c3e],
-            [0.2, 4.2, -1.0, 2.2, 5.2, 2.2, 0x335c3e],
-            [2.8, 3.6, 1.0, 4.2, 3.8, 3.6, 0x9c8260]
-        ], v);
-    }
-
-    meshGroup.userData.propHeight = propHeight;
+    const spec = propsCfg.cargoProps[type] || propsCfg.cargoProps.market_crate;
+    const meshGroup = buildVoxelCluster(spec.blocks, propsCfg.cargoVoxelSize);
+    meshGroup.userData.propHeight = spec.propHeight;
     meshGroup.userData.cargoType = type;
     return meshGroup;
 }
 
 
 function createKowloonGoodsBicycle(cargoType = 'kerosene_tins') {
+    const gb = propsCfg.goodsBicycle;
     const bike = new THREE.Group();
-    const v = 0.036;
+    const v = gb.voxelSize;
 
     // Heavy-duty black 28" Phoenix double-top-tube frame + handlebars + seat + rear rack
-    bike.add(buildVoxelCluster([
-        // Double top tube & down tube
-        [0, 19.5, 1.5, 1.1, 1.1, 14.5, 0x1e2022, 0, 0.5, 0.5],
-        [0, 17.5, 1.5, 1.0, 1.0, 14.5, 0x1e2022, 0, 0.5, 0.5],
-        [0, 13.0, 2.5, 1.1, 1.2, 13.0, 0x26282b],
-        // Seat tube & saddle
-        [0, 15.5, -5.0, 1.1, 13.0, 1.1, 0x1e2022],
-        [0, 22.8, -5.6, 3.6, 1.6, 5.2, 0x452d1c],
-        // Front fork & stem + handlebars
-        [0, 15.0, 9.2, 1.2, 15.0, 1.2, 0x1e2022],
-        [0, 23.0, 9.2, 1.1, 3.2, 1.1, 0x8f969e, 0, 0.35, 0.7],
-        [0, 24.4, 8.4, 13.0, 1.1, 1.1, 0x8f969e, 0, 0.35, 0.7],
-        [-6.4, 24.4, 7.4, 1.3, 1.3, 2.6, 0x242424],
-        [6.4, 24.4, 7.4, 1.3, 1.3, 2.6, 0x242424],
-        // Rear heavy steel cargo rack
-        [0, 18.8, -12.8, 7.8, 1.0, 11.5, 0x3b4047, 0, 0.5, 0.6],
-        [-3.4, 13.8, -14.2, 0.8, 10.0, 0.8, 0x3b4047],
-        [3.4, 13.8, -14.2, 0.8, 10.0, 0.8, 0x3b4047]
-    ], v));
+    bike.add(buildVoxelCluster(gb.frameBlocks, v));
 
     function makeSpokedWheel() {
         const w = new THREE.Group();
-        const r = 8.4;
+        const wh = gb.wheel;
+        const r = wh.radius;
         const blocks = [];
-        for (let i = 0; i < 12; i++) {
-            const a = (i / 12) * Math.PI * 2;
-            blocks.push([0, Math.sin(a) * r, Math.cos(a) * r, 1.4, 2.1, 2.1, 0x191a1c]);
-            blocks.push([0, Math.sin(a) * (r - 1.2), Math.cos(a) * (r - 1.2), 1.0, 1.2, 1.2, 0x8c9299, 0, 0.4, 0.65]);
+        for (let i = 0; i < wh.spokes; i++) {
+            const a = (i / wh.spokes) * Math.PI * 2;
+            blocks.push([0, Math.sin(a) * r, Math.cos(a) * r, wh.tireSize[0], wh.tireSize[1], wh.tireSize[2], wh.tireColor]);
+            blocks.push([
+                0, Math.sin(a) * (r - wh.rimInset), Math.cos(a) * (r - wh.rimInset),
+                wh.rimSize[0], wh.rimSize[1], wh.rimSize[2],
+                wh.rimColor, 0, wh.rimRoughness, wh.rimMetalness
+            ]);
         }
-        // Cross spokes
-        blocks.push([0, 0, 0, 0.6, 14.5, 0.6, 0x7d838a]);
-        blocks.push([0, 0, 0, 0.6, 0.6, 14.5, 0x7d838a]);
-        blocks.push([0, 0, 0, 2.2, 2.0, 2.0, 0x45494f]);
+        for (let i = 0; i < wh.hubBlocks.length; i++) blocks.push(wh.hubBlocks[i]);
         w.add(buildVoxelCluster(blocks, v));
         return w;
     }
 
     const frontWheel = makeSpokedWheel();
-    frontWheel.position.set(0, 8.8 * v, 10.6 * v);
+    frontWheel.position.set(gb.wheel.frontPos[0] * v, gb.wheel.frontPos[1] * v, gb.wheel.frontPos[2] * v);
     bike.add(frontWheel);
 
     const rearWheel = makeSpokedWheel();
-    rearWheel.position.set(0, 8.8 * v, -12.6 * v);
+    rearWheel.position.set(gb.wheel.rearPos[0] * v, gb.wheel.rearPos[1] * v, gb.wheel.rearPos[2] * v);
     bike.add(rearWheel);
 
     const crank = new THREE.Group();
-    crank.position.set(0, 9.2 * v, -3.2 * v);
-    crank.add(buildVoxelCluster([
-        [0, 0, 0, 3.0, 2.4, 2.4, 0x7d838a],
-        [2.4, 2.4, 0, 0.7, 4.2, 0.7, 0x8c9299],
-        [3.6, 4.2, 0, 2.2, 0.8, 1.8, 0x222326],
-        [-2.4, -2.4, 0, 0.7, 4.2, 0.7, 0x8c9299],
-        [-3.6, -4.2, 0, 2.2, 0.8, 1.8, 0x222326]
-    ], v));
+    crank.position.set(gb.crank.pos[0] * v, gb.crank.pos[1] * v, gb.crank.pos[2] * v);
+    crank.add(buildVoxelCluster(gb.crank.blocks, v));
     bike.add(crank);
 
     // Mounted rear cargo load
     const cargo = createHeavyCarryCargoProp(cargoType);
-    cargo.position.set(0, 19.4 * v, -12.8 * v);
-    cargo.scale.setScalar(1.08);
+    cargo.position.set(gb.cargoMount.pos[0] * v, gb.cargoMount.pos[1] * v, gb.cargoMount.pos[2] * v);
+    cargo.scale.setScalar(gb.cargoMount.scale);
     bike.add(cargo);
 
     bike.userData = { frontWheel, rearWheel, crank };
@@ -1383,25 +908,27 @@ function studioBuildCharacter(spec, opts) {
             spine.add(bellyBox);
         }
 
+        const ad = charCfg.studioAvatarDetails;
         // Shoulder sweat towel
         if (b.towel) {
             spine.add(buildVoxelCluster([
-                [-3.2, 12.2, 2.2, 2.2, 5.5, 1.2, 0xb8b2a2],
-                [3.2, 12.2, 2.2, 2.2, 5.5, 1.2, 0xb8b2a2],
-                [0, 14.5, -1.5, 8.2, 1.6, 2.8, 0xb8b2a2]
+                [-3.2, 12.2, 2.2, 2.2, 5.5, 1.2, ad.towelColor],
+                [3.2, 12.2, 2.2, 2.2, 5.5, 1.2, ad.towelColor],
+                [0, 14.5, -1.5, 8.2, 1.6, 2.8, ad.towelColor]
             ], 0.028 * hScale));
         }
 
         // Tool belt for Hardware / Electrician
         if (b.toolBelt) {
             spine.add(buildVoxelCluster([
-                [0, 1.2, 0, 11.2 * wScale, 1.6, 6.8, 0x452d1c],
-                [-4.8 * wScale, 0.8, 1.8, 2.2, 2.6, 2.0, 0x5c3c24],
-                [4.8 * wScale, 0.8, 1.8, 2.2, 2.6, 2.0, 0x5c3c24]
+                [0, 1.2, 0, 11.2 * wScale, 1.6, 6.8, ad.toolBeltColors.belt],
+                [-4.8 * wScale, 0.8, 1.8, 2.2, 2.6, 2.0, ad.toolBeltColors.pouch],
+                [4.8 * wScale, 0.8, 1.8, 2.2, 2.6, 2.0, ad.toolBeltColors.pouch]
             ], 0.032));
         }
     }
 
+    const ad = charCfg.studioAvatarDetails;
     // Neck & Head
     const neck = new THREE.Group();
     neck.position.set(0, torsoH, 0);
@@ -1453,14 +980,14 @@ function studioBuildCharacter(spec, opts) {
     rBrow.position.x = 1.6 * hv;
     head.add(rBrow);
 
-    const mouth = new THREE.Mesh(unitBoxGeo, getVoxelMat(0x522522, 0.85));
+    const mouth = new THREE.Mesh(unitBoxGeo, getVoxelMat(ad.mouthColor, 0.85));
     mouth.scale.set(1.8 * hv, 0.48 * hv, 0.3 * hv);
     mouth.position.set(0, 1.7 * hv, 3.46 * hv);
     head.add(mouth);
 
     // 3D Sweat Droplets (shown when overloaded carrying 4–5 items)
     const sweatDrops = [];
-    const sweatMat = getVoxelMat(0x9bc7d9, 0.2, 0.1, 0x204050, 0.85);
+    const sweatMat = getVoxelMat(ad.sweatDrop.color, 0.2, 0.1, ad.sweatDrop.emissive, 0.85);
     for (let i = 0; i < 4; i++) {
         const sd = new THREE.Mesh(unitBoxGeo, sweatMat);
         sd.scale.set(0.018, 0.028, 0.018);
@@ -1471,6 +998,7 @@ function studioBuildCharacter(spec, opts) {
 
     // Hair Styles (Stepped Voxel Clusters)
     const hc = spec.hairColor;
+    const hac = ad.hairAccessoryColors;
     if (spec.hairStyle === 'receding') {
         head.add(buildVoxelCluster([
             [0, 7.6, -0.8, 7.4, 1.4, 5.4, hc],
@@ -1505,7 +1033,7 @@ function studioBuildCharacter(spec, opts) {
             [0, 5.2, -3.6, 7.4, 4.8, 1.0, hc]
         ], hv));
     } else if (spec.hairStyle === 'headband_messy' || spec.hairStyle === 'bandana_red') {
-        const bandCol = spec.hairStyle === 'bandana_red' ? 0x7d2926 : 0xb8b09c;
+        const bandCol = spec.hairStyle === 'bandana_red' ? hac.bandanaRed : hac.headband;
         head.add(buildVoxelCluster([
             [0, 7.8, 0, 7.8, 1.8, 7.4, hc],
             [0, 6.2, 0, 7.6, 1.1, 7.3, bandCol],
@@ -1513,16 +1041,16 @@ function studioBuildCharacter(spec, opts) {
         ], hv));
     } else if (spec.hairStyle === 'headscarf_bun') {
         head.add(buildVoxelCluster([
-            [0, 7.8, -0.2, 7.8, 2.0, 7.4, 0x6e3a42],
-            [-3.8, 5.4, -0.8, 1.1, 4.4, 5.8, 0x6e3a42],
-            [3.8, 5.4, -0.8, 1.1, 4.4, 5.8, 0x6e3a42],
+            [0, 7.8, -0.2, 7.8, 2.0, 7.4, hac.headscarf],
+            [-3.8, 5.4, -0.8, 1.1, 4.4, 5.8, hac.headscarf],
+            [3.8, 5.4, -0.8, 1.1, 4.4, 5.8, hac.headscarf],
             [0, 5.2, -4.4, 3.2, 3.0, 2.2, hc]
         ], hv));
     } else if (spec.hairStyle === 'headlamp_cap') {
         head.add(buildVoxelCluster([
-            [0, 7.8, 0, 7.8, 2.0, 7.6, 0x3b4852],
-            [0, 6.8, 4.4, 6.8, 0.8, 2.6, 0x2d3740],
-            [0, 7.6, 4.1, 2.2, 1.6, 1.2, 0xd4c385, 0x9c8238] // headlamp
+            [0, 7.8, 0, 7.8, 2.0, 7.6, hac.capCrown],
+            [0, 6.8, 4.4, 6.8, 0.8, 2.6, hac.capBrim],
+            [0, 7.6, 4.1, 2.2, 1.6, 1.2, hac.headlamp, hac.headlampEmissive] // headlamp
         ], hv));
     } else if (spec.hairStyle === 'spiky_bleached') {
         head.add(buildVoxelCluster([
@@ -1538,8 +1066,8 @@ function studioBuildCharacter(spec, opts) {
             [0, 5.4, -3.6, 7.6, 4.4, 1.0, hc],
             [-4.6, 5.6, -0.6, 1.8, 3.4, 1.8, hc],
             [4.6, 5.6, -0.6, 1.8, 3.4, 1.8, hc],
-            [-4.2, 6.6, -0.6, 1.2, 0.8, 1.2, 0x8c3532],
-            [4.2, 6.6, -0.6, 1.2, 0.8, 1.2, 0x8c3532]
+            [-4.2, 6.6, -0.6, 1.2, 0.8, 1.2, hac.pigtailTie],
+            [4.2, 6.6, -0.6, 1.2, 0.8, 1.2, hac.pigtailTie]
         ], hv));
     } else if (spec.hairStyle === 'bowl_cut') {
         head.add(buildVoxelCluster([
@@ -1559,18 +1087,19 @@ function studioBuildCharacter(spec, opts) {
     }
 
     // Glasses
+    const gc = ad.glassesColors;
     if (spec.glasses === 'wireframe' || spec.glasses === 'reading') {
         head.add(buildVoxelCluster([
-            [-1.7, 4.6, 3.6, 2.2, 1.6, 0.4, 0x9ca3ab, 0, 0.4, 0.7],
-            [1.7, 4.6, 3.6, 2.2, 1.6, 0.4, 0x9ca3ab, 0, 0.4, 0.7],
-            [0, 4.7, 3.6, 1.2, 0.4, 0.4, 0x9ca3ab]
+            [-1.7, 4.6, 3.6, 2.2, 1.6, 0.4, gc.wireframe, 0, 0.4, 0.7],
+            [1.7, 4.6, 3.6, 2.2, 1.6, 0.4, gc.wireframe, 0, 0.4, 0.7],
+            [0, 4.7, 3.6, 1.2, 0.4, 0.4, gc.wireframe]
         ], hv));
     } else if (spec.glasses === 'aviator' || spec.glasses === 'gold_tint') {
-        const lensCol = spec.glasses === 'gold_tint' ? 0x6e4b22 : 0x1b1e21;
+        const lensCol = spec.glasses === 'gold_tint' ? gc.goldTint : gc.aviator;
         head.add(buildVoxelCluster([
             [-1.7, 4.5, 3.65, 2.4, 1.8, 0.5, lensCol, 0, 0.25, 0.4],
             [1.7, 4.5, 3.65, 2.4, 1.8, 0.5, lensCol, 0, 0.25, 0.4],
-            [0, 5.1, 3.65, 5.6, 0.4, 0.4, 0xa88c44]
+            [0, 5.1, 3.65, 5.6, 0.4, 0.4, gc.aviatorBar]
         ], hv));
     }
 
@@ -1578,13 +1107,13 @@ function studioBuildCharacter(spec, opts) {
     if (spec.facialHair === 'goatee_white' || spec.facialHair === 'long_beard') {
         const len = spec.facialHair === 'long_beard' ? 4.2 : 2.4;
         head.add(buildVoxelCluster([
-            [0, 0.2 - len * 0.35, 3.3, 2.4, len, 1.6, 0xb8b5ad],
-            [0, -0.4 - len * 0.45, 3.3, 1.4, len * 0.6, 1.2, 0x9e9b93]
+            [0, 0.2 - len * 0.35, 3.3, 2.4, len, 1.6, ad.beardColors.upper],
+            [0, -0.4 - len * 0.45, 3.3, 1.4, len * 0.6, 1.2, ad.beardColors.lower]
         ], hv));
     } else if (spec.facialHair === 'cigarette') {
         head.add(buildVoxelCluster([
-            [0.9, 1.8, 4.2, 0.6, 0.6, 2.2, 0xd4cfc2],
-            [0.9, 1.8, 5.4, 0.65, 0.65, 0.6, 0xc7422c, 0x992814]
+            [0.9, 1.8, 4.2, 0.6, 0.6, 2.2, ad.cigaretteColors.paper],
+            [0.9, 1.8, 5.4, 0.65, 0.65, 0.6, ad.cigaretteColors.ash, ad.cigaretteColors.ember]
         ], hv));
     }
 
@@ -1612,7 +1141,7 @@ function studioBuildCharacter(spec, opts) {
 
         // Tattoo sleeve for Triad enforcers
         if (b.tattoo && side === 1) {
-            const tat = new THREE.Mesh(unitBoxGeo, getVoxelMat(0x284d4a, 0.85));
+            const tat = new THREE.Mesh(unitBoxGeo, getVoxelMat(ad.tattooColor, 0.85));
             tat.scale.set(armW * 1.05, upperLen * 0.55, armW * 1.05);
             tat.position.set(0, -upperLen * 0.55, 0);
             shoulder.add(tat);
@@ -1631,13 +1160,13 @@ function studioBuildCharacter(spec, opts) {
 
         // Wrist accessories
         if (b.goldWatch && side === -1) {
-            const wMesh = new THREE.Mesh(unitBoxGeo, getVoxelMat(0xb59542, 0.35, 0.75));
+            const wMesh = new THREE.Mesh(unitBoxGeo, getVoxelMat(ad.goldWatchColor, 0.35, 0.75));
             wMesh.scale.set(armW * 1.08, 0.028, armW * 1.08);
             wMesh.position.set(0, -lowerLen * 0.82, 0);
             elbow.add(wMesh);
         }
         if (b.jadeBangle && side === 1) {
-            const jMesh = new THREE.Mesh(unitBoxGeo, getVoxelMat(0x4b8768, 0.35, 0.15));
+            const jMesh = new THREE.Mesh(unitBoxGeo, getVoxelMat(ad.jadeBangleColor, 0.35, 0.15));
             jMesh.scale.set(armW * 1.1, 0.025, armW * 1.1);
             jMesh.position.set(0, -lowerLen * 0.82, 0);
             elbow.add(jMesh);
@@ -2867,7 +2396,7 @@ function dressHead(portrait, wear, matOf) {
 
 function playerWear() {
   if (!playerWear.picked) {
-    playerWear.picked = wearCopy(STUDIO.kwok, { gait: "walk", role: null, prop: null });
+    playerWear.picked = wearCopy(STUDIO[charCfg.rosters.playerKey], { gait: "walk", role: null, prop: null });
   }
   return playerWear.picked;
 }
@@ -2962,122 +2491,62 @@ function folkStub(wear) {
     this._stages = [
       // Stage 0
       () => {
-THIGH_L = 0.42, SHIN_L = 0.4, UPPER_L = 0.28, FORE_L = 0.26;
-FIG_SCALE = 0.82;
+const sk = charCfg.skeleton;
+THIGH_L = sk.thighL, SHIN_L = sk.shinL, UPPER_L = sk.upperL, FORE_L = sk.foreL;
+FIG_SCALE = sk.figScale;
 // Eye of a standing resident, metres above the feet, after the figure is
 // scaled to the shopfronts. The hip rests on a leg whose knee is still soft.
 WALK_EYE = (function () {
-  const knee = 0.06, lean = 0.035;
-  const hip = THIGH_L + SHIN_L * Math.cos(knee) + 0.04;
-  const eye = hip + 0.65 * Math.cos(lean) - 0.02 * Math.sin(lean);
+  const wp = sk.walkEyePose;
+  const hip = THIGH_L + SHIN_L * Math.cos(wp.knee) + wp.hipLift;
+  const eye = hip + wp.eyeUp * Math.cos(wp.lean) - wp.eyeFwd * Math.sin(wp.lean);
   return eye * FIG_SCALE;
 })();
 // Centimetre voxels. The rig still bends at the same joints, so a squat and a
 // carried pole keep their places. The whole figure is scaled to the lanes.
-cuffGeo = new THREE.BoxGeometry(0.1, 0.028, 0.1);
-collarGeo = new THREE.BoxGeometry(0.2, 0.04, 0.12);
-bandGeo = new THREE.BoxGeometry(0.12, 0.03, 0.12);
-figGeo = {
-  head: new THREE.BoxGeometry(0.22, 0.24, 0.2),
-  neck: new THREE.BoxGeometry(0.09, 0.1, 0.09),
-  torso: new THREE.BoxGeometry(0.32, 0.46, 0.18),
-  pelvis: new THREE.BoxGeometry(0.26, 0.14, 0.16),
-  skirt: new THREE.BoxGeometry(0.38, 0.52, 0.26),
-  thigh: new THREE.BoxGeometry(0.12, THIGH_L, 0.12),
-  shin: new THREE.BoxGeometry(0.1, SHIN_L, 0.1),
-  upper: new THREE.BoxGeometry(0.09, UPPER_L, 0.09),
-  fore: new THREE.BoxGeometry(0.08, FORE_L, 0.08),
-  joint: new THREE.BoxGeometry(1.2, 1.2, 1.2),
-  belt: new THREE.BoxGeometry(0.3, 0.045, 0.18),
-  buckle: new THREE.BoxGeometry(0.04, 0.026, 0.012),
-  suspender: new THREE.BoxGeometry(0.022, 0.36, 0.016),
-  hand: new THREE.BoxGeometry(0.07, 0.06, 0.05),
-  slipper: new THREE.BoxGeometry(0.1, 0.045, 0.2),
-  shoe: new THREE.BoxGeometry(0.11, 0.06, 0.22),
-  sole: new THREE.BoxGeometry(0.11, 0.02, 0.22),
-  thong: new THREE.BoxGeometry(0.05, 0.012, 0.04),
-  hairCrown: new THREE.BoxGeometry(0.24, 0.08, 0.22),
-  hairBack: new THREE.BoxGeometry(0.24, 0.16, 0.06),
-  fringe: new THREE.BoxGeometry(0.22, 0.06, 0.05),
-  bun: new THREE.BoxGeometry(0.1, 0.1, 0.1),
-  cap: new THREE.BoxGeometry(0.26, 0.1, 0.24),
-  brim: new THREE.BoxGeometry(0.2, 0.02, 0.12),
-  eye: new THREE.BoxGeometry(0.048, 0.026, 0.012),
-  iris: new THREE.BoxGeometry(0.026, 0.02, 0.008),
-  pupil: new THREE.BoxGeometry(0.012, 0.012, 0.006),
-  speck: new THREE.BoxGeometry(0.007, 0.007, 0.005),
-  nose: new THREE.BoxGeometry(0.028, 0.046, 0.026),
-  jaw: new THREE.BoxGeometry(0.15, 0.052, 0.042),
-  ear: new THREE.BoxGeometry(0.026, 0.062, 0.04),
-  brow: new THREE.BoxGeometry(0.05, 0.011, 0.012),
-  mouth: new THREE.BoxGeometry(0.064, 0.012, 0.012),
-  finger: new THREE.BoxGeometry(0.015, 0.036, 0.015),
-  thumb: new THREE.BoxGeometry(0.016, 0.028, 0.015),
-  toeCap: new THREE.BoxGeometry(0.088, 0.028, 0.052),
-  heel: new THREE.BoxGeometry(0.086, 0.036, 0.046),
-  shoulder: new THREE.BoxGeometry(0.09, 0.08, 0.15),
-  placket: new THREE.BoxGeometry(0.016, 0.28, 0.014),
-  lapel: new THREE.BoxGeometry(0.052, 0.068, 0.016),
-  pocket: new THREE.BoxGeometry(0.062, 0.052, 0.016),
-  kneeCap: new THREE.BoxGeometry(0.104, 0.038, 0.096),
-  bulk: new THREE.BoxGeometry(0.108, 0.13, 0.108),
-  wrist: new THREE.BoxGeometry(0.07, 0.026, 0.058),
-  hairStep: new THREE.BoxGeometry(0.18, 0.042, 0.16),
-  sideburn: new THREE.BoxGeometry(0.038, 0.1, 0.068),
-  skirtHem: new THREE.BoxGeometry(0.42, 0.055, 0.3),
-  skirtWaist: new THREE.BoxGeometry(0.33, 0.042, 0.23),
-  pleat: new THREE.BoxGeometry(0.026, 0.34, 0.016),
-  rim: new THREE.BoxGeometry(0.22, 0.018, 0.18),
-  flap: new THREE.BoxGeometry(0.1, 0.038, 0.014),
-  sack: new THREE.BoxGeometry(0.14, 0.16, 0.1),
-  handle: new THREE.BoxGeometry(0.09, 0.02, 0.02),
-  basket: new THREE.BoxGeometry(0.2, 0.1, 0.16),
-  veg: new THREE.BoxGeometry(1, 1, 1),
-  pole: new THREE.BoxGeometry(0.03, 0.03, 1.08),
-  rope: new THREE.BoxGeometry(0.012, 0.46, 0.012),
-  bucket: new THREE.BoxGeometry(0.13, 0.14, 0.13),
-  shaft: new THREE.BoxGeometry(0.02, 0.56, 0.02),
-  canopy: new THREE.BoxGeometry(0.72, 0.07, 0.72),
-  rib: new THREE.BoxGeometry(0.012, 0.36, 0.012),
-  finial: new THREE.BoxGeometry(1, 1, 1),
-  blob: new THREE.BoxGeometry(0.34, 0.34, 0.01),
-  fan: new THREE.BoxGeometry(0.16, 0.18, 0.016),
-  cig: new THREE.BoxGeometry(0.008, 0.008, 0.05),
-  towel: new THREE.BoxGeometry(0.07, 0.2, 0.028)
-};
-Object.keys(figGeo).forEach(function (k) { addTangents(figGeo[k]); });
+cuffGeo = new THREE.BoxGeometry(sk.cuffBox[0], sk.cuffBox[1], sk.cuffBox[2]);
+collarGeo = new THREE.BoxGeometry(sk.collarBox[0], sk.collarBox[1], sk.collarBox[2]);
+bandGeo = new THREE.BoxGeometry(sk.bandBox[0], sk.bandBox[1], sk.bandBox[2]);
+figGeo = {};
+Object.keys(sk.figGeoBoxes).forEach(function (k) {
+  const b = sk.figGeoBoxes[k];
+  figGeo[k] = new THREE.BoxGeometry(b[0], b[1], b[2]);
+  addTangents(figGeo[k]);
+});
 [cuffGeo, collarGeo, bandGeo].forEach(addTangents);
 figCloth = {};
-eyeWhite = new THREE.MeshStandardMaterial({ color: 0xf3efe8, roughness: 0.45, clippingPlanes: __bus.clips });
-irisMat = new THREE.MeshStandardMaterial({ color: 0x2c1c12, roughness: 0.4, metalness: 0.04, clippingPlanes: __bus.clips });
-pupilMat = new THREE.MeshStandardMaterial({ color: 0x0c0a08, roughness: 0.3, clippingPlanes: __bus.clips });
+const lm = charCfg.legacyMaterials;
+const lc = lm.colors;
+eyeWhite = new THREE.MeshStandardMaterial({ color: lc.eyeWhite, roughness: 0.45, clippingPlanes: __bus.clips });
+irisMat = new THREE.MeshStandardMaterial({ color: lc.iris, roughness: 0.4, metalness: 0.04, clippingPlanes: __bus.clips });
+pupilMat = new THREE.MeshStandardMaterial({ color: lc.pupil, roughness: 0.3, clippingPlanes: __bus.clips });
 eyeWhite.userData.streetGrade = irisMat.userData.streetGrade = pupilMat.userData.streetGrade = "figure";
-catchMat = new THREE.MeshBasicMaterial({ color: 0xfffaf4, clippingPlanes: __bus.clips });
-lipMat = clothMat(0xb06a62, 0.55);
-mouthDark = clothMat(0x3a2428, 0.55);
-toothMat = new THREE.MeshStandardMaterial({ color: 0xf6f3ec, roughness: 0.42, metalness: 0, clippingPlanes: __bus.clips });
+catchMat = new THREE.MeshBasicMaterial({ color: lc.catch, clippingPlanes: __bus.clips });
+lipMat = clothMat(lc.lip, 0.55);
+mouthDark = clothMat(lc.mouthDark, 0.55);
+toothMat = new THREE.MeshStandardMaterial({ color: lc.tooth, roughness: 0.42, metalness: 0, clippingPlanes: __bus.clips });
 toothMat.userData.streetGrade = "figure";
-lipDeep = clothMat(0x7a403c, 0.5);
-nostrilMat = clothMat(0x5c382c, 0.7);
-buckleMat = clothMat(0xd9d3c6, 0.35);
-apronMat = clothMat(0xefe8dc, 0.94, "cloth");
-apronHemMat = clothMat(0xd2c4ae, 0.96, "cloth");
-bambooMat = clothMat(0x3a2c20, 0.96);
-ropeMat = clothMat(0x6a5844, 0.92);
-capMat = clothMat(0x32383c, 0.72);
-vegGreen = clothMat(0x3f6a38, 0.86);
-vegOrange = clothMat(0xc46a30, 0.8);
-soleMat = clothMat(0x141210, 0.9);
-bucketMetal = new THREE.MeshStandardMaterial({ color: 0x3a3c38, roughness: 0.86, metalness: 0.08, clippingPlanes: __bus.clips });
-bucketRed = new THREE.MeshStandardMaterial({ color: 0x7a2822, roughness: 0.84, metalness: 0.04, clippingPlanes: __bus.clips });
-shaftMat = new THREE.MeshStandardMaterial({ color: 0x2a2c2e, roughness: 0.62, metalness: 0.22, clippingPlanes: __bus.clips });
+lipDeep = clothMat(lc.lipDeep, 0.5);
+nostrilMat = clothMat(lc.nostril, 0.7);
+buckleMat = clothMat(lc.buckle, 0.35);
+apronMat = clothMat(lc.apron, 0.94, "cloth");
+apronHemMat = clothMat(lc.apronHem, 0.96, "cloth");
+bambooMat = clothMat(lc.bamboo, 0.96);
+ropeMat = clothMat(lc.rope, 0.92);
+capMat = clothMat(lc.cap, 0.72);
+vegGreen = clothMat(lc.vegGreen, 0.86);
+vegOrange = clothMat(lc.vegOrange, 0.8);
+soleMat = clothMat(lc.sole, 0.9);
+bucketMetal = new THREE.MeshStandardMaterial({ color: lc.bucketMetal, roughness: 0.86, metalness: 0.08, clippingPlanes: __bus.clips });
+bucketRed = new THREE.MeshStandardMaterial({ color: lc.bucketRed, roughness: 0.84, metalness: 0.04, clippingPlanes: __bus.clips });
+shaftMat = new THREE.MeshStandardMaterial({ color: lc.shaft, roughness: 0.62, metalness: 0.22, clippingPlanes: __bus.clips });
 bucketMetal.userData.streetGrade = bucketRed.userData.streetGrade = shaftMat.userData.streetGrade = "figure";
 blobMat = new THREE.MeshBasicMaterial({
-  color: 0x12100e, transparent: true, opacity: 0.18, depthWrite: false,
+  color: lc.blob, transparent: true, opacity: 0.18, depthWrite: false,
   polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   clippingPlanes: __bus.clips
 });
-bagMats = [0xb7c8c0, 0x9a1816, 0x244e62, 0xc8c4b4].map(color => {
+bagMats = lm.bags.map(color => {
   const mat = new THREE.MeshStandardMaterial({
     color, roughness: 0.78, metalness: 0.02, transparent: true, opacity: 0.8,
     clippingPlanes: __bus.clips
@@ -3086,9 +2555,9 @@ bagMats = [0xb7c8c0, 0x9a1816, 0x244e62, 0xc8c4b4].map(color => {
   return mat;
 });
 figCloth.stripe = wearTex(function (g) {
-  g.fillStyle = "#e2dbd0";
+  g.fillStyle = lm.stripePrint.base;
   g.fillRect(0, 0, 64, 64);
-  g.fillStyle = "#6a7b88";
+  g.fillStyle = lm.stripePrint.band;
   g.fillRect(0, 4, 64, 12);
   g.fillRect(0, 36, 64, 12);
   g.fillStyle = "rgba(28,36,44,0.16)";
@@ -3098,12 +2567,12 @@ figCloth.stripe = wearTex(function (g) {
   g.fillRect(0, 47, 64, 1);
 });
 figCloth.check = wearTex(function (g) {
-  g.fillStyle = "#e6dfd2";
+  g.fillStyle = lm.checkPrint.base;
   g.fillRect(0, 0, 64, 64);
-  g.fillStyle = "#c5cdd0";
+  g.fillStyle = lm.checkPrint.alt;
   g.fillRect(32, 0, 32, 32);
   g.fillRect(0, 32, 32, 32);
-  g.fillStyle = "#3c4a58";
+  g.fillStyle = lm.checkPrint.line;
   g.fillRect(0, 0, 64, 2);
   g.fillRect(0, 0, 2, 64);
   g.fillRect(0, 30, 64, 3);
@@ -3113,7 +2582,7 @@ figCloth.check = wearTex(function (g) {
   const c = document.createElement("canvas");
   c.width = 64; c.height = 64;
   const g = c.getContext("2d");
-  ["#c4372f", "#f3f0e8", "#1d4e8a", "#f3f0e8"].forEach((col, i) => {
+  lm.rwbBagStripes.forEach((col, i) => {
     g.fillStyle = col;
     g.fillRect(0, i * 16, 64, 16);
   });
@@ -3135,58 +2604,59 @@ figCloth.check = wearTex(function (g) {
   mat.userData.streetGrade = "figure";
   bagMats.push(mat);
 })();
-cigPaper = new THREE.MeshStandardMaterial({ color: 0xe8e2d6, roughness: 0.72, metalness: 0, clippingPlanes: __bus.clips });
+cigPaper = new THREE.MeshStandardMaterial({ color: lc.cigPaper, roughness: 0.72, metalness: 0, clippingPlanes: __bus.clips });
 cigPaper.userData.streetGrade = "figure";
 hairMats = {
-  short: clothMat(0x1a1512, 0.92, "hair"),
-  bob: clothMat(0x221816, 0.9, "hair"),
-  bun: clothMat(0x2e1c18, 0.88, "hair"),
-  grey: clothMat(0x726c66, 0.85, "hair")
+  short: clothMat(lm.hair.short, 0.92, "hair"),
+  bob: clothMat(lm.hair.bob, 0.9, "hair"),
+  bun: clothMat(lm.hair.bun, 0.88, "hair"),
+  grey: clothMat(lm.hair.grey, 0.85, "hair")
 };
-skinMats = [0xc9956c, 0xb07d56, 0x8f6244, 0xd4a882, 0xa36e4c].map((c, i) => clothMat(c, 1, i === 3 ? "skinAged" : "skin"));
+skinMats = lm.skins.map((c, i) => clothMat(c, 1, i === 3 ? "skinAged" : "skin"));
 // One centimetre, shared by the head, the clothes and the things they carry.
 // Runs of the same block become one face, so a person stays a handful of draws.
-VOX = 0.01;
+VOX = sk.vox;
 // A rain umbrella sized to the figure, before FIG_SCALE. An adult is about
 // 1.7 m here and ends up near 1.4 m tall, so a 1.04 m canopy becomes about
 // 85 cm in the street: wide enough to cover the head even though the shaft
 // sits beside it, with the rim a few centimetres above the hair.
-UMBRELLA = { R: 0.52, rise: 0.16, sag: 0.048, thick: 0.016, gores: 8, shaft: 0.56 };
-skullCells = occupy(skullRecipe);
+UMBRELLA = propsCfg.umbrella.legacyCanopy;
+skullCells = occupy(recipeOf("skull"));
+const fb = sk.partFaceBoxes;
 parts = {
   skull: geoFrom(skullCells, false),
-  short: geoFrom(outside(hairShort, skullCells), false),
-  bob: geoFrom(outside(hairBob, skullCells), false),
-  bun: geoFrom(outside(hairBun, skullCells), false),
-  grey: geoFrom(outside(hairGrey, skullCells), false),
-  cap: geoFrom(outside(capRecipe, skullCells), false),
-  burns: geoFrom(outside(burnRecipe, skullCells), false),
-  lips: geoFrom(occupy(lipRecipe), false),
-  torso: part(torsoRecipe, true),
-  pelvis: part(pelvisRecipe, true),
-  neck: part(neckRecipe, true),
-  skirt: part(skirtRecipe, false),
-  apron: part(apronRecipe, false),
-  apronHem: part(apronHemRecipe, false),
-  apronStraps: part(apronStrapRecipe, false),
-  thigh: part(thighRecipe, true),
-  shin: part(shinRecipe, true),
-  knee: part(kneeRecipe, true),
-  upper: part(upperRecipe, true),
-  fore: part(foreRecipe, true),
-  hand: part(handRecipe, false),
-  shoe: part(shoeRecipe, false),
-  sole: part(soleRecipe, false),
-  slipper: part(slipperRecipe, false),
-  canopy: part(canopyRecipe, true),
-  sack: part(sackRecipe, true),
-  basket: part(basketRecipe, true),
-  bucket: part(bucketRecipe, true),
-  eyeWhite: new THREE.BoxGeometry(0.04, 0.022, 0.01),
-  pupil: new THREE.BoxGeometry(0.013, 0.013, 0.008),
-  brow: new THREE.BoxGeometry(0.04, 0.008, 0.008),
-  mouthLine: new THREE.BoxGeometry(0.04, 0.006, 0.008),
-  nose: new THREE.BoxGeometry(0.02, 0.024, 0.014)
+  short: geoFrom(outside(recipeOf("hairShort"), skullCells), false),
+  bob: geoFrom(outside(recipeOf("hairBob"), skullCells), false),
+  bun: geoFrom(outside(recipeOf("hairBun"), skullCells), false),
+  grey: geoFrom(outside(recipeOf("hairGrey"), skullCells), false),
+  cap: geoFrom(outside(recipeOf("cap"), skullCells), false),
+  burns: geoFrom(outside(recipeOf("burns"), skullCells), false),
+  lips: geoFrom(occupy(recipeOf("lips")), false),
+  torso: part(recipeOf("torso"), true),
+  pelvis: part(recipeOf("pelvis"), true),
+  neck: part(recipeOf("neck"), true),
+  skirt: part(recipeOf("skirt"), false),
+  apron: part(recipeOf("apron"), false),
+  apronHem: part(recipeOf("apronHem"), false),
+  apronStraps: part(recipeOf("apronStraps"), false),
+  thigh: part(recipeOf("thigh"), true),
+  shin: part(recipeOf("shin"), true),
+  knee: part(recipeOf("knee"), true),
+  upper: part(recipeOf("upper"), true),
+  fore: part(recipeOf("fore"), true),
+  hand: part(recipeOf("hand"), false),
+  shoe: part(recipeOf("shoe"), false),
+  sole: part(recipeOf("sole"), false),
+  slipper: part(recipeOf("slipper"), false),
+  canopy: part(recipeOf("canopy"), true),
+  sack: part(recipeOf("sack"), true),
+  basket: part(recipeOf("basket"), true),
+  bucket: part(recipeOf("bucket"), true),
+  eyeWhite: new THREE.BoxGeometry(fb.eyeWhite[0], fb.eyeWhite[1], fb.eyeWhite[2]),
+  pupil: new THREE.BoxGeometry(fb.pupil[0], fb.pupil[1], fb.pupil[2]),
+  brow: new THREE.BoxGeometry(fb.brow[0], fb.brow[1], fb.brow[2]),
+  mouthLine: new THREE.BoxGeometry(fb.mouthLine[0], fb.mouthLine[1], fb.mouthLine[2]),
+  nose: new THREE.BoxGeometry(fb.nose[0], fb.nose[1], fb.nose[2])
 };
 figGeo.canopy = parts.canopy;
 figGeo.sack = parts.sack;
@@ -3198,437 +2668,10 @@ figGeo.bucket = parts.bucket;
 // ============================================================================
 // 1. CHARACTER SPECIFICATIONS (32 WEATHERED 1980s KOWLOON VOXEL AVATARS)
 // ============================================================================
-CHARACTER_SPECS = [
-    {
-        index: 1, id: 'dr_chan', cat: 'shops', name: 'Dr. Chan', role: 'Unlicensed Street Dentist',
-        badge: '#01 • Clinics & Pharmacies (醫務)',
-        desc: 'Operates a neon-lit ground-floor dental stall on Lung Tsun Road. Blood-stained lab coat over checkered shirt, wireframe spectacles, holding stainless dental forceps.',
-        skinColor: '#cfa789', hairColor: '#242322', hairStyle: 'receding',
-        shirtColor: '#cfc9bc', underShirtColor: '#5d768a', pantsColor: '#363c42', shoeColor: '#232426',
-        torsoPattern: 'labcoat_blood', glasses: 'wireframe', facialHair: 'mustache',
-        leftPropType: 'dental_mirror', rightPropType: 'forceps',
-        propLabel: 'Forceps & Mirror', workLabel: 'Tooth Extraction',
-        defaultCargo: 'herb_carton',
-        build: { width: 1.0, height: 1.02, belly: 0.05 }
-    },
-    {
-        index: 2, id: 'master_wong', cat: 'shops', name: 'Master Wong', role: 'Herbalist & Bone-Setter',
-        badge: '#02 • Clinics & Pharmacies (藥房)',
-        desc: 'Traditional Chinese Dit-Da bone-setter & apothecary master. Wears a silk brocade Tang vest, round reading spectacles, white goatee, grinding medicinal roots in a brass mortar.',
-        skinColor: '#c7a487', hairColor: '#a6a39c', hairStyle: 'bald_crown',
-        shirtColor: '#5c3326', underShirtColor: '#cfc3a7', pantsColor: '#2b2e33', shoeColor: '#1c1d1f',
-        torsoPattern: 'tang_vest', glasses: 'reading', facialHair: 'goatee_white',
-        leftPropType: 'mortar', rightPropType: 'pestle',
-        propLabel: 'Brass Mortar & Pestle', workLabel: 'Grinding Herbs',
-        defaultCargo: 'herb_carton',
-        build: { width: 0.96, height: 0.96, belly: 0.08 }
-    },
-    {
-        index: 3, id: 'uncle_keung', cat: 'shops', name: 'Uncle Keung', role: 'Fishball & Noodle Boss',
-        badge: '#03 • Fishball & Tofu Stalls (魚蛋)',
-        desc: 'Sweaty veteran of an alley fishball & cart-noodle kitchen. Ribbed off-white singlet, grease-stained striped apron, faded red sweat towel around neck, tossing noodles with a bamboo strainer.',
-        skinColor: '#bf8e6c', hairColor: '#242423', hairStyle: 'buzz',
-        shirtColor: '#cfc9b8', underShirtColor: '#873a36', pantsColor: '#3d4042', shoeColor: '#3d281a',
-        torsoPattern: 'singlet_apron', glasses: 'none', facialHair: 'stubble',
-        leftPropType: 'soup_ladle', rightPropType: 'bamboo_strainer',
-        propLabel: 'Bamboo Strainer & Ladle', workLabel: 'Blanching Fishballs',
-        defaultCargo: 'market_crate',
-        build: { width: 1.08, height: 1.0, belly: 0.14, towel: true }
-    },
-    {
-        index: 4, id: 'fatty_biao', cat: 'shops', name: 'Fatty Biao', role: 'Roast Meat & Cleaver Butcher',
-        badge: '#04 • Roast & Specialty Meat Stall',
-        desc: 'Heavy-set siu-mei & specialty meat butcher with rolled-up sleeves, blood-streaked butcher apron, gold watch, and a massive carbon-steel cleaver.',
-        skinColor: '#c49270', hairColor: '#1f1e1d', hairStyle: 'side_part',
-        shirtColor: '#693230', underShirtColor: '#cfc8be', pantsColor: '#2d3033', shoeColor: '#1c1d1e',
-        torsoPattern: 'butcher_apron', glasses: 'none', facialHair: 'stubble',
-        leftPropType: 'roast_duck', rightPropType: 'meat_cleaver',
-        propLabel: 'Heavy Cleaver & Roast', workLabel: 'Chopping Char Siu',
-        defaultCargo: 'market_crate',
-        build: { width: 1.24, height: 0.98, belly: 0.26, goldWatch: true }
-    },
-    {
-        index: 5, id: 'auntie_may', cat: 'shops', name: 'Auntie May', role: 'Tofu & Dai Pai Dong Auntie',
-        badge: '#05 • Fishball & Tofu Stalls (豆腐)',
-        desc: 'No-nonsense waitress & sweet tofu-fa vendor. Iconic 1980s permed curly hair, vintage floral blouse, jade bangle on wrist, pouring scalding silk-stocking milk tea.',
-        skinColor: '#d1ab8c', hairColor: '#2a221f', hairStyle: 'perm_80s',
-        shirtColor: '#8f474d', underShirtColor: '#bfa663', pantsColor: '#313d4f', shoeColor: '#522c2c',
-        torsoPattern: 'floral_blouse', glasses: 'none', facialHair: 'none',
-        leftPropType: 'order_pad', rightPropType: 'tea_kettle',
-        propLabel: 'Brass Kettle & Pad', workLabel: 'Pouring Milk Tea / Tofu',
-        defaultCargo: 'kerosene_tins',
-        build: { width: 0.95, height: 0.94, belly: 0.04, jadeBangle: true }
-    },
-    {
-        index: 6, id: 'ah_lung', cat: 'gangs', name: 'Ah Lung', role: 'Triad Alley Enforcer',
-        badge: '#06 • The Alley Chase (Chaser)',
-        desc: 'Guards the stairwell to an underground mahjong parlor. Sleeveless biker jacket revealing a blue dragon tattoo sleeve, gold chain, aviator sunglasses, and steel pipe.',
-        skinColor: '#c2906d', hairColor: '#181818', hairStyle: 'pompadour',
-        shirtColor: '#242324', underShirtColor: '#a88a44', pantsColor: '#324257', shoeColor: '#1a1a1a',
-        torsoPattern: 'biker_vest', glasses: 'aviator', facialHair: 'cigarette',
-        leftPropType: 'cigarette_hand', rightPropType: 'steel_pipe',
-        propLabel: 'Steel Pipe & Cigarette', workLabel: 'Alley Intimidation',
-        defaultCargo: 'crt_tv',
-        build: { width: 1.06, height: 1.04, belly: 0.0, tattoo: true }
-    },
-    {
-        index: 7, id: 'little_kwok', cat: 'gangs', name: 'Little Kwok', role: 'Dim Sum & Alley Runner',
-        badge: '#07 • The Alley Chase (Target)',
-        desc: 'Nimble teenager who sprints through pitch-black 3rd-floor corridors delivering stacked bamboo dim sum steamers and dodging triad lookouts.',
-        skinColor: '#cca07e', hairColor: '#1f1e1d', hairStyle: 'headband_messy',
-        shirtColor: '#3f5f75', underShirtColor: '#b89f58', pantsColor: '#3a4c63', shoeColor: '#bdb9ae',
-        torsoPattern: 'polo_stripes', glasses: 'none', facialHair: 'none',
-        leftPropType: 'canvas_satchel', rightPropType: 'dimsum_bamboo',
-        propLabel: 'Bamboo Steamers', workLabel: 'Balancing Steamers',
-        defaultCargo: 'dimsum_stack',
-        build: { width: 0.88, height: 0.92, belly: 0.0 }
-    },
-    {
-        index: 8, id: 'sister_fong', cat: 'shops', name: 'Sister Fong', role: 'Garment Sweatshop Seamstress',
-        badge: '#08 • Textile & Garment Workshop',
-        desc: 'Works 14-hour shifts in a fluorescent-lit textile workshop. Knitted argyle vest, protective cloth sleeve guards, headscarf, wielding heavy tailor shears.',
-        skinColor: '#d4b296', hairColor: '#24211f', hairStyle: 'headscarf_bun',
-        shirtColor: '#345450', underShirtColor: '#8c494f', pantsColor: '#393e45', shoeColor: '#26292e',
-        torsoPattern: 'argyle_vest', glasses: 'reading', facialHair: 'none',
-        leftPropType: 'fabric_roll', rightPropType: 'tailor_shears',
-        propLabel: 'Tailor Shears & Cloth', workLabel: 'Cutting Denim Bolts',
-        defaultCargo: 'fabric_bales',
-        build: { width: 0.92, height: 0.93, belly: 0.02 }
-    },
-    {
-        index: 9, id: 'old_man_ho', cat: 'shops', name: 'Old Man Ho', role: 'Hardware Store & Electrician',
-        badge: '#09 • Hardware Stores (五金)',
-        desc: 'Runs a cramped hardware stall and splices the labyrinth of overhead cables. Open work shirt, leather tool belt, forehead work lamp, soldering iron and insulated wire pliers.',
-        skinColor: '#b58460', hairColor: '#7d7d7a', hairStyle: 'headlamp_cap',
-        shirtColor: '#38525c', underShirtColor: '#b0b3b0', pantsColor: '#43494f', shoeColor: '#292826',
-        torsoPattern: 'work_shirt', glasses: 'none', facialHair: 'stubble',
-        leftPropType: 'wire_pliers', rightPropType: 'soldering_iron',
-        propLabel: 'Soldering Iron & Pliers', workLabel: 'Splicing High-Voltage',
-        defaultCargo: 'crt_tv',
-        build: { width: 0.98, height: 0.97, belly: 0.08, toolBelt: true }
-    },
-    {
-        index: 10, id: 'grandpa_leung', cat: 'shops', name: 'Grandpa Leung', role: 'Tenement Elder & Early Sleeper',
-        badge: '#10 • Sleepers Before 8AM / Elder',
-        desc: 'Lived in Kowloon Walled City since 1952. Wears elastic suspenders over a cotton kung-fu undershirt, plastic slippers, carrying his prized bamboo songbird cage and a San Miguel bottle.',
-        skinColor: '#bf987a', hairColor: '#b8b5ad', hairStyle: 'wispy_elder',
-        shirtColor: '#c4c0b4', underShirtColor: '#596069', pantsColor: '#3d3c3a', shoeColor: '#3d5c6e',
-        torsoPattern: 'suspenders', glasses: 'none', facialHair: 'long_beard',
-        leftPropType: 'beer_bottle', rightPropType: 'bird_cage',
-        propLabel: 'Bamboo Birdcage & Beer', workLabel: 'Tending Songbird',
-        defaultCargo: 'herb_carton',
-        build: { width: 0.94, height: 0.91, belly: 0.1 }
-    },
-    {
-        index: 11, id: 'brother_fei', cat: 'gangs', name: 'Brother Fei', role: 'Red Pole Syndicate Boss',
-        badge: '#11 • Triad Syndicate Boss',
-        desc: 'High-ranking 1980s Kowloon triad leader overseeing underground casinos. Sharp double-breasted cream suit over burgundy silk shirt, chunky gold chain, amber sunglasses, brass knuckles & brick walkie-talkie.',
-        skinColor: '#c79979', hairColor: '#1b1b1c', hairStyle: 'slick_back',
-        shirtColor: '#bfb7a6', underShirtColor: '#5c222d', pantsColor: '#262422', shoeColor: '#3b2416',
-        torsoPattern: 'boss_suit', glasses: 'gold_tint', facialHair: 'mustache',
-        leftPropType: 'walkie_talkie', rightPropType: 'brass_knuckles',
-        propLabel: 'Brass Knuckles & Radio', workLabel: 'Giving Syndicate Orders',
-        defaultCargo: 'crt_tv',
-        build: { width: 1.15, height: 1.05, belly: 0.12, goldWatch: true }
-    },
-    {
-        index: 12, id: 'hatchet_wah', cat: 'gangs', name: 'Hatchet Wah', role: 'Double-Blade Street Enforcer',
-        badge: '#12 • The Alley Chase (Chaser)',
-        desc: 'Fearsome frontline 49er shock trooper. Scar across left cheek, red bandana headband, sleeveless denim vest over bare tattooed chest, dual-wielding newspaper-wrapped watermelon knives.',
-        skinColor: '#ba8765', hairColor: '#181818', hairStyle: 'bandana_red',
-        shirtColor: '#2f4057', underShirtColor: '#ba8765', pantsColor: '#232326', shoeColor: '#1a1a1a',
-        torsoPattern: 'open_tattoo_vest', glasses: 'none', facialHair: 'scar_stubble',
-        leftPropType: 'watermelon_knife', rightPropType: 'watermelon_knife',
-        propLabel: 'Twin Watermelon Knives', workLabel: 'Sharpening Blades',
-        defaultCargo: 'market_crate',
-        build: { width: 1.1, height: 1.03, belly: 0.0, tattoo: true }
-    },
-    {
-        index: 13, id: 'spiky_wai', cat: 'gangs', name: 'Spiky Wai', role: 'Neon Alley Street Punk',
-        badge: '#13 • The Alley Chase (Target)',
-        desc: 'Young recruit running protection rackets near Sai Tau Tsuen. Bleached spiky 80s hair, oversized plum-and-slate windbreaker, swinging a heavy steel bicycle chain and spray-paint can.',
-        skinColor: '#cfa484', hairColor: '#b59858', hairStyle: 'spiky_bleached',
-        shirtColor: '#543b66', underShirtColor: '#487570', pantsColor: '#334661', shoeColor: '#7a3330',
-        torsoPattern: 'windbreaker_80s', glasses: 'none', facialHair: 'cigarette',
-        leftPropType: 'spray_can', rightPropType: 'bike_chain',
-        propLabel: 'Bike Chain & Spray Can', workLabel: 'Swinging Chain & Tagging',
-        defaultCargo: 'crt_tv',
-        build: { width: 0.94, height: 0.99, belly: 0.0 }
-    },
-    {
-        index: 14, id: 'loanshark_hung', cat: 'gangs', name: 'Loan Shark Hung', role: 'Gambling Den Debt Collector',
-        badge: '#14 • Underground Den Collector',
-        desc: 'Cold-eyed bookkeeper and debt collector for Pai Gow & Mahjong dens. Dark pinstripe blazer over black turtleneck, gold wristwatch, holding a red debt ledger and weighted wooden club.',
-        skinColor: '#c49d7d', hairColor: '#212224', hairStyle: 'side_part',
-        shirtColor: '#282e36', underShirtColor: '#1a1a1c', pantsColor: '#1e2126', shoeColor: '#171717',
-        torsoPattern: 'pinstripe_jacket', glasses: 'aviator', facialHair: 'stubble',
-        leftPropType: 'debt_ledger', rightPropType: 'wooden_club',
-        propLabel: 'Wooden Club & Debt Book', workLabel: 'Checking Debt Ledger',
-        defaultCargo: 'herb_carton',
-        build: { width: 1.02, height: 1.04, belly: 0.03, goldWatch: true }
-    },
-    {
-        index: 15, id: 'boss_cheung', cat: 'shops', name: 'Boss Cheung', role: 'General Store & Rice Shopkeeper',
-        badge: '#15 • General & Rice Shops (士多 & 米舖)',
-        desc: 'Proprietor of a ground-floor "Si-Do" sundry & burlap-sack rice shop. Canvas waist money-apron over polo shirt, measuring fragrant Thai jasmine rice with a galvanized tin scoop and wooden abacus.',
-        skinColor: '#c79775', hairColor: '#292827', hairStyle: 'side_part',
-        shirtColor: '#394f6e', underShirtColor: '#bfb17a', pantsColor: '#383d42', shoeColor: '#242629',
-        torsoPattern: 'rice_apron', glasses: 'reading', facialHair: 'mustache',
-        leftPropType: 'wooden_abacus', rightPropType: 'rice_scoop',
-        propLabel: 'Tin Rice Scoop & Abacus', workLabel: 'Scooping Rice & Tallying',
-        defaultCargo: 'herb_carton',
-        build: { width: 1.1, height: 0.99, belly: 0.16 }
-    },
-    {
-        index: 16, id: 'master_fook', cat: 'shops', name: 'Master Fook', role: 'Shanghai Alley Barber',
-        badge: '#16 • Barbershops (理髮)',
-        desc: 'Veteran Shanghai-style barber operating a two-chair mirror parlor under humming fluorescent tubes. Crisp off-white short-sleeve barber smock with breast-pocket comb, wielding chrome shears and barber comb.',
-        skinColor: '#cca587', hairColor: '#4f4e4c', hairStyle: 'slick_back',
-        shirtColor: '#d4d0c5', underShirtColor: '#486273', pantsColor: '#2c3138', shoeColor: '#1d1f21',
-        torsoPattern: 'barber_smock', glasses: 'wireframe', facialHair: 'mustache',
-        leftPropType: 'barber_comb', rightPropType: 'tailor_shears',
-        propLabel: 'Barber Shears & Comb', workLabel: 'Precision Haircut',
-        defaultCargo: 'market_crate',
-        build: { width: 0.96, height: 1.01, belly: 0.04 }
-    },
-    {
-        index: 17, id: 'granny_gan', cat: 'shops', name: 'Granny Gan', role: 'Candy & Confectionery Hawker',
-        badge: '#17 • Candy Stalls (糖果)',
-        desc: 'Beloved stairwell sweet-stall grandma selling White Rabbit creamy candies, haw flakes, and maltose lollipops from glass jars to rooftop schoolchildren.',
-        skinColor: '#c49b7c', hairColor: '#a8a59e', hairStyle: 'headscarf_bun',
-        shirtColor: '#693446', underShirtColor: '#bfa969', pantsColor: '#2d3138', shoeColor: '#383635',
-        torsoPattern: 'tang_vest', glasses: 'reading', facialHair: 'none',
-        leftPropType: 'candy_jar', rightPropType: 'lollipop_bundle',
-        propLabel: 'Candy Jar & Lollipops', workLabel: 'Selling Maltose Sweets',
-        defaultCargo: 'market_crate',
-        build: { width: 0.94, height: 0.89, belly: 0.08, jadeBangle: true }
-    },
-    {
-        index: 18, id: 'uncle_tat', cat: 'shops', name: 'Uncle Tat', role: 'Plastic Molding & Goods Boss',
-        badge: '#18 • Plastic Goods Shops (塑膠)',
-        desc: 'Runs a noisy injection-molding plastic workshop churning out iconic red plastic washbasins, colanders, and stools. Pigment-stained work apron, holding a fresh red basin and deburring pliers.',
-        skinColor: '#bd8c6a', hairColor: '#242423', hairStyle: 'buzz',
-        shirtColor: '#395569', underShirtColor: '#8c3b43', pantsColor: '#3b3e42', shoeColor: '#26282b',
-        torsoPattern: 'plastic_apron', glasses: 'none', facialHair: 'stubble',
-        leftPropType: 'red_plastic_basin', rightPropType: 'wire_pliers',
-        propLabel: 'Red Plastic Basin & Pliers', workLabel: 'Trimming Molded Plastic',
-        defaultCargo: 'market_crate',
-        build: { width: 1.05, height: 1.0, belly: 0.1, towel: true }
-    },
-    {
-        index: 19, id: 'auntie_lin', cat: 'shops', name: 'Auntie Lin', role: 'Incense & Joss Paper Shopkeeper',
-        badge: '#19 • Incense & Joss Shops (香燭)',
-        desc: 'Keeper of a fragrant temple-supply stall near Tin Hau Temple. Surrounded by red paper lanterns and sandalwood smoke, bundling glowing incense sticks and folding gold paper ingots.',
-        skinColor: '#c9a183', hairColor: '#292726', hairStyle: 'headscarf_bun',
-        shirtColor: '#632a28', underShirtColor: '#b08643', pantsColor: '#262423', shoeColor: '#2b2624',
-        torsoPattern: 'tang_vest', glasses: 'none', facialHair: 'none',
-        leftPropType: 'joss_gold_ingot', rightPropType: 'incense_bundle',
-        propLabel: 'Glowing Incense & Gold Joss', workLabel: 'Bundling Sandalwood',
-        defaultCargo: 'herb_carton',
-        build: { width: 0.93, height: 0.94, belly: 0.03, jadeBangle: true }
-    },
-    {
-        index: 20, id: 'water_ah_piu', cat: 'shops', name: 'Water-Room Ah Piu', role: 'Water Station Attendant',
-        badge: '#20 • Water Stations (水房)',
-        desc: 'Manages the wet communal standpipe & electric pump distribution room (水房). Rolled trousers with tall rubber wet-market boots, sweat towel, heavy pipe wrench and galvanized water bucket.',
-        skinColor: '#b3815f', hairColor: '#1f1e1d', hairStyle: 'headband_messy',
-        shirtColor: '#335752', underShirtColor: '#c4c2b8', pantsColor: '#2f3d52', shoeColor: '#2e4f42',
-        torsoPattern: 'singlet_apron', glasses: 'none', facialHair: 'stubble',
-        leftPropType: 'metal_bucket', rightPropType: 'pipe_wrench',
-        propLabel: 'Pipe Wrench & Bucket', workLabel: 'Pumping Standpipe Water',
-        defaultCargo: 'kerosene_tins',
-        build: { width: 1.08, height: 1.02, belly: 0.06, towel: true }
-    },
-    {
-        index: 21, id: 'old_kwan', cat: 'shops', name: 'Old Kwan', role: 'Charcoal Claypot & Dog Meat Hawker',
-        badge: '#21 • Dog Meat Stalls (狗肉)',
-        desc: 'Operates a hidden winter-solstice charcoal brazier stall in the back alleys. Brown quilted vest over dark work shirt, heavy butcher apron, stirring an aromatic earthenware claypot stew.',
-        skinColor: '#b88563', hairColor: '#3d3b38', hairStyle: 'bald_crown',
-        shirtColor: '#452c1c', underShirtColor: '#6e2e2c', pantsColor: '#2b2d30', shoeColor: '#1c1d1f',
-        torsoPattern: 'butcher_apron', glasses: 'none', facialHair: 'goatee_white',
-        leftPropType: 'claypot_stew', rightPropType: 'soup_ladle',
-        propLabel: 'Earthen Claypot & Ladle', workLabel: 'Braising Charcoal Stew',
-        defaultCargo: 'market_crate',
-        build: { width: 1.12, height: 0.98, belly: 0.16, towel: true }
-    },
-    {
-        index: 22, id: 'drunkard_choi', cat: 'shops', name: 'Drunkard Choi', role: 'Before-8AM Alley Sleeper',
-        badge: '#22 • Sleepers Before 8:00 AM',
-        desc: 'Night-shift mahjong gambler found fast asleep on cardboard outside closed metal shutters before 8:00 AM. Disheveled open shirt, flushed cheeks, clutching a green glass San Miguel bottle.',
-        skinColor: '#c48d72', hairColor: '#24211f', hairStyle: 'headband_messy',
-        shirtColor: '#474f57', underShirtColor: '#c9c1b6', pantsColor: '#363b40', shoeColor: '#3b5769',
-        torsoPattern: 'work_shirt', glasses: 'none', facialHair: 'stubble',
-        leftPropType: 'beer_bottle', rightPropType: 'beer_bottle',
-        propLabel: 'Twin Beer Bottles', workLabel: 'Sleeping on Alley Floor',
-        defaultCargo: 'market_crate',
-        build: { width: 1.02, height: 0.98, belly: 0.14 }
-    },
-    // 8 ROOFTOP CHILDREN VARIATIONS (#23 - #30)
-    {
-        index: 23, id: 'kid_xiaoming', cat: 'kids', name: 'Kid #1 Xiao Ming', role: 'Rooftop Paper-Plane Boy',
-        badge: '#23 • Rooftop Children (1/8)',
-        desc: 'Scrappy 9-year-old who climbs up to the TV-antenna jungle on the 14th-floor rooftop to launch paper airplanes at low-flying Kai Tak Boeing 747s.',
-        skinColor: '#d4ab8c', hairColor: '#1f1e1d', hairStyle: 'buzz',
-        shirtColor: '#96423d', underShirtColor: '#bfb173', pantsColor: '#354861', shoeColor: '#bdb8ad',
-        torsoPattern: 'polo_stripes', glasses: 'none', facialHair: 'none',
-        leftPropType: 'lollipop_bundle', rightPropType: 'paper_plane',
-        propLabel: 'Paper Plane & Lollipop', workLabel: 'Spotting Kai Tak Jets',
-        defaultCargo: 'dimsum_stack',
-        build: { width: 0.68, height: 0.62, belly: 0.0, isChild: true }
-    },
-    {
-        index: 24, id: 'kid_meiling', cat: 'kids', name: 'Kid #2 Mei Ling', role: 'Rooftop Schoolgirl (Pigtails)',
-        badge: '#24 • Rooftop Children (2/8)',
-        desc: 'Primary schoolgirl doing homework on an overturned crate on the breezy rooftop. Off-white Peter-Pan collar blouse, navy pinafore dress, muted red neckerchief, twin voxel pigtails.',
-        skinColor: '#d6b092', hairColor: '#1f1e1d', hairStyle: 'twin_pigtails',
-        shirtColor: '#2d3d54', underShirtColor: '#d4d0c5', pantsColor: '#2d3d54', shoeColor: '#212124',
-        torsoPattern: 'school_uniform', glasses: 'none', facialHair: 'none',
-        leftPropType: 'canvas_satchel', rightPropType: 'pinwheel_toy',
-        propLabel: 'Pinwheel & Schoolbag', workLabel: 'Spinning Rooftop Pinwheel',
-        defaultCargo: 'herb_carton',
-        build: { width: 0.65, height: 0.60, belly: 0.0, isChild: true }
-    },
-    {
-        index: 25, id: 'kid_ah_b', cat: 'kids', name: 'Kid #3 Ah B', role: 'Rooftop Kung-Fu Tracksuit Boy',
-        badge: '#25 • Rooftop Children (3/8)',
-        desc: 'Energetic kid wearing a faded mustard Bruce Lee side-striped tracksuit on the rooftop, practicing martial arts forms with a toy wooden stick.',
-        skinColor: '#cfa586', hairColor: '#1a1918', hairStyle: 'bowl_cut',
-        shirtColor: '#ad8d3b', underShirtColor: '#262523', pantsColor: '#947832', shoeColor: '#bdb8ad',
-        torsoPattern: 'polo_stripes', glasses: 'none', facialHair: 'none',
-        leftPropType: 'lollipop_bundle', rightPropType: 'wooden_club',
-        propLabel: 'Practice Stick & Candy', workLabel: 'Rooftop Kung-Fu Forms',
-        defaultCargo: 'market_crate',
-        build: { width: 0.67, height: 0.63, belly: 0.0, isChild: true }
-    },
-    {
-        index: 26, id: 'kid_siufong', cat: 'kids', name: 'Kid #4 Siu Fong', role: 'Rooftop Floral-Overalls Girl',
-        badge: '#26 • Rooftop Children (4/8)',
-        desc: 'Little sister playing hopscotch between rooftop water tanks. Dusty-rose floral shirt under faded denim overalls, holding a spinning pinwheel.',
-        skinColor: '#d9b396', hairColor: '#29221e', hairStyle: 'twin_pigtails',
-        shirtColor: '#9c5868', underShirtColor: '#668191', pantsColor: '#374a63', shoeColor: '#7a343b',
-        torsoPattern: 'floral_blouse', glasses: 'none', facialHair: 'none',
-        leftPropType: 'paper_plane', rightPropType: 'pinwheel_toy',
-        propLabel: 'Pinwheel Toy', workLabel: 'Playing on Rooftop',
-        defaultCargo: 'dimsum_stack',
-        build: { width: 0.64, height: 0.58, belly: 0.0, isChild: true }
-    },
-    {
-        index: 27, id: 'kid_fat_tim', cat: 'kids', name: 'Kid #5 Fat Boy Tim', role: 'Rooftop Suspenders Snack Kid',
-        badge: '#27 • Rooftop Children (5/8)',
-        desc: 'Chubby neighborhood kid in muted red clip-on suspenders over a faded olive-green t-shirt and round glasses, munching sweets from a glass jar on the rooftop parapet.',
-        skinColor: '#d4ab8b', hairColor: '#242322', hairStyle: 'bowl_cut',
-        shirtColor: '#4c6e50', underShirtColor: '#873835', pantsColor: '#303e52', shoeColor: '#bdb8ad',
-        torsoPattern: 'suspenders', glasses: 'reading', facialHair: 'none',
-        leftPropType: 'candy_jar', rightPropType: 'lollipop_bundle',
-        propLabel: 'Candy Jar & Lollipop', workLabel: 'Sharing Rooftop Snacks',
-        defaultCargo: 'dimsum_stack',
-        build: { width: 0.78, height: 0.61, belly: 0.12, isChild: true }
-    },
-    {
-        index: 28, id: 'kid_ah_kit', cat: 'kids', name: 'Kid #6 Ah Kit', role: 'Rooftop Pigeon-Keeper Boy',
-        badge: '#28 • Rooftop Children (6/8)',
-        desc: 'Sun-tanned boy in a summer cotton singlet, faded blue shorts, and plastic sandals who helps elders tend homing pigeons and songbirds on the highest roof.',
-        skinColor: '#c2926e', hairColor: '#1f1e1d', hairStyle: 'headband_messy',
-        shirtColor: '#cfc9bc', underShirtColor: '#5c788a', pantsColor: '#3f5a6e', shoeColor: '#3b5769',
-        torsoPattern: 'singlet_apron', glasses: 'none', facialHair: 'none',
-        leftPropType: 'paper_plane', rightPropType: 'bird_cage',
-        propLabel: 'Songbird Cage & Plane', workLabel: 'Feeding Rooftop Birds',
-        defaultCargo: 'market_crate',
-        build: { width: 0.68, height: 0.65, belly: 0.0, isChild: true }
-    },
-    {
-        index: 29, id: 'kid_bobo', cat: 'kids', name: 'Kid #7 Little Bobo', role: 'Rooftop Knitted-Vest Toddler',
-        badge: '#29 • Rooftop Children (7/8)',
-        desc: 'Smallest child in the rooftop playgroup, wearing a hand-knitted rust-and-ochre argyle sweater vest knitted by Sister Fong, chasing paper planes.',
-        skinColor: '#dbb698', hairColor: '#24211f', hairStyle: 'bowl_cut',
-        shirtColor: '#9e5c37', underShirtColor: '#bfa963', pantsColor: '#3a3f45', shoeColor: '#7d3430',
-        torsoPattern: 'argyle_vest', glasses: 'none', facialHair: 'none',
-        leftPropType: 'pinwheel_toy', rightPropType: 'lollipop_bundle',
-        propLabel: 'Pinwheel & Sweet', workLabel: 'Cheering at Airplanes',
-        defaultCargo: 'herb_carton',
-        build: { width: 0.62, height: 0.55, belly: 0.04, isChild: true }
-    },
-    {
-        index: 30, id: 'kid_kakui', cat: 'kids', name: 'Kid #8 Ka Kui', role: 'Rooftop Jacket Plane Spotter',
-        badge: '#30 • Rooftop Children (8/8)',
-        desc: 'Older rooftop kid wearing an 80s weathered teal-and-plum windbreaker and work cap, pretending to guide Kai Tak landings with a toy walkie-talkie and paper glider.',
-        skinColor: '#cfa382', hairColor: '#1f1e1d', hairStyle: 'headlamp_cap',
-        shirtColor: '#3c6e75', underShirtColor: '#874863', pantsColor: '#2d333b', shoeColor: '#bdb8ad',
-        torsoPattern: 'windbreaker_80s', glasses: 'none', facialHair: 'none',
-        leftPropType: 'walkie_talkie', rightPropType: 'paper_plane',
-        propLabel: 'Toy Radio & Glider', workLabel: 'Guiding 747 Landings',
-        defaultCargo: 'crt_tv',
-        build: { width: 0.70, height: 0.67, belly: 0.0, isChild: true }
-    },
-    // 2 GOODS BIKE DELIVERY RIDERS (#31 - #32)
-    {
-        index: 31, id: 'cyclist_ah_fai', cat: 'bikes', name: 'Cyclist Ah Fai', role: 'Kerosene & Rice Bike Rider #1',
-        badge: '#31 • Goods Bike Riders (1/2)',
-        desc: 'Rides a heavy-duty black 28-inch Phoenix cargo bicycle reinforced with steel rear racks, hauling kerosene tins and rice sacks along the outer perimeter lanes.',
-        skinColor: '#b88563', hairColor: '#1f1e1d', hairStyle: 'headband_messy',
-        shirtColor: '#395742', underShirtColor: '#b8ab72', pantsColor: '#2c3138', shoeColor: '#1c1d1f',
-        torsoPattern: 'work_shirt', glasses: 'none', facialHair: 'stubble',
-        leftPropType: 'none', rightPropType: 'none',
-        propLabel: 'Heavy Cargo Bicycle #1', workLabel: 'Pedaling Kerosene Delivery',
-        defaultCargo: 'kerosene_tins',
-        build: { width: 1.02, height: 1.01, belly: 0.0, towel: true, hasGoodsBike: true, bikeCargo: 'kerosene_tins' }
-    },
-    {
-        index: 32, id: 'cyclist_siu_keung', cat: 'bikes', name: 'Cyclist Siu Keung', role: 'Ice & Crate Goods Bike Rider #2',
-        badge: '#32 • Goods Bike Riders (2/2)',
-        desc: 'Second delivery cyclist navigating wet outer streets on a vintage double-top-tube goods bike loaded with red plastic wet-market crates and bottled soda.',
-        skinColor: '#c2906d', hairColor: '#242322', hairStyle: 'buzz',
-        shirtColor: '#395469', underShirtColor: '#c9c5b9', pantsColor: '#363b42', shoeColor: '#222426',
-        torsoPattern: 'polo_stripes', glasses: 'aviator', facialHair: 'none',
-        leftPropType: 'none', rightPropType: 'none',
-        propLabel: 'Heavy Cargo Bicycle #2', workLabel: 'Pedaling Crate Delivery',
-        defaultCargo: 'market_crate',
-        build: { width: 0.98, height: 1.0, belly: 0.0, hasGoodsBike: true, bikeCargo: 'market_crate' }
-    }
-];
-
-ANIMATION_STATES = [
-    { id: 'walk', label: 'Walk', icon: '🚶', short: 'Walk' },
-    { id: 'run', label: 'Run', icon: '🏃', short: 'Run' },
-    { id: 'fight', label: 'Fight (Combat)', icon: '🥊', short: 'Fight' },
-    { id: 'chase', label: 'Chasing', icon: '⚡', short: 'Chase' },
-    { id: 'flee', label: 'Being Chased', icon: '😰', short: 'Flee' },
-    { id: 'wave_stand', label: 'Waving (Standing)', icon: '👋', short: 'Wave' },
-    { id: 'wave_sit', label: 'Waving (Sitting)', icon: '🪑', short: 'Sit Wave' },
-    { id: 'work_stand', label: 'Working (Standing)', icon: '🛠️', short: 'Work' },
-    { id: 'work_sit', label: 'Working (Sitting)', icon: '🪑', short: 'Sit Work' },
-    { id: 'drunk', label: 'Drunk Swaying', icon: '🍺', short: 'Drunk' },
-    { id: 'sleep_ground', label: 'Sleeping on Ground', icon: '💤', short: 'Sleep' },
-    { id: 'carry_load', label: 'Object Carrying (1–5)', icon: '📦', short: 'Carry' },
-    { id: 'umbrella_rain', label: 'Umbrella (Raining)', icon: '☂️', short: 'Rain' },
-    { id: 'ride_bike', label: 'Goods Bike Cycling', icon: '🚲', short: 'Bike' }
-];
-
-ROLE_LOCATION_MAPPING = [
-    { title: 'Clinics & Pharmacies (醫務 & 藥房)', items: [{ idx: 0, anim: 'work_stand' }, { idx: 1, anim: 'work_sit' }] },
-    { title: 'General Stores & Rice Shops (士多 & 米舖)', items: [{ idx: 14, anim: 'work_stand' }] },
-    { title: 'Barbershops (理髮)', items: [{ idx: 15, anim: 'work_stand' }] },
-    { title: 'Hardware Stores (五金)', items: [{ idx: 8, anim: 'work_stand' }] },
-    { title: 'Fishball & Tofu Stalls (魚蛋 & 豆腐)', items: [{ idx: 2, anim: 'work_stand' }, { idx: 4, anim: 'work_stand' }] },
-    { title: 'Candy / Confectionery Stalls (糖果)', items: [{ idx: 16, anim: 'wave_sit' }] },
-    { title: 'Plastic Goods Shops (塑膠)', items: [{ idx: 17, anim: 'carry_load' }] },
-    { title: 'Incense & Joss Paper Shops (香燭)', items: [{ idx: 18, anim: 'work_stand' }] },
-    { title: 'Water Stations / Water Rooms (水房)', items: [{ idx: 19, anim: 'carry_load' }] },
-    { title: 'Dog Meat & Winter Claypot Stalls (狗肉)', items: [{ idx: 3, anim: 'work_stand' }, { idx: 20, anim: 'work_stand' }] },
-    { title: 'The Alley Chase (Chasers & Targets)', items: [{ idx: 5, anim: 'chase' }, { idx: 11, anim: 'chase' }, { idx: 6, anim: 'flee' }, { idx: 12, anim: 'flee' }] },
-    { title: 'The Sleepers Before 8:00 AM', items: [{ idx: 21, anim: 'sleep_ground' }, { idx: 9, anim: 'drunk' }] },
-    { title: 'The Children on the Rooftops (8 Variations)', items: [22, 23, 24, 25, 26, 27, 28, 29].map(i => ({ idx: i, anim: 'wave_stand' })) },
-    { title: 'The Two Riders on the Goods Bikes', items: [{ idx: 30, anim: 'ride_bike' }, { idx: 31, anim: 'ride_bike' }] }
-];
-
-CARGO_CATALOG = {
-    market_crate: { label: 'Red Wet-Market Crate', weight: 10 },
-    kerosene_tins: { label: 'Twin Kerosene Tins', weight: 14 },
-    dimsum_stack: { label: 'Dim Sum Steamer Stack', weight: 8 },
-    herb_carton: { label: 'Apothecary Herb Carton', weight: 9 },
-    fabric_bales: { label: 'Garment Textile Bales', weight: 11 },
-    crt_tv: { label: '1980s 14" CRT TV', weight: 15 }
-};
+CHARACTER_SPECS = charCfg.characterSpecs;
+ANIMATION_STATES = charCfg.animationStates;
+ROLE_LOCATION_MAPPING = charCfg.roleLocationMapping;
+CARGO_CATALOG = propsCfg.cargoCatalog;
 CARGO_KEYS = Object.keys(CARGO_CATALOG);
 
 // ============================================================================
@@ -3717,36 +2760,16 @@ CarryStackManager = class CarryStackManager {
     }
 };
 
-UMBRELLA_PALETTE = [0x3b4d5e, 0x5c3638, 0x3b5245, 0x4b4459, 0x6b5838];
+UMBRELLA_PALETTE = propsCfg.umbrella.palette;
 
 // The city still asks for a Group and the older clip names. The studio
 // builds a rig and speaks its own clip ids. This is the join.
-STUDIO_CLIP = {
-  chasing: "chase",
-  being_chased: "flee",
-  drunk_sway: "drunk",
-  drunk_sleep: "sleep_ground",
-  carry_object: "carry_load",
-  idle_stand: "idle",
-  idle_sit: "idle_sit"
-};
+STUDIO_CLIP = charCfg.studioClip;
 STUDIO_BY_ID = {};
 for (let studioI = 0; studioI < CHARACTER_SPECS.length; studioI++) {
   STUDIO_BY_ID[CHARACTER_SPECS[studioI].id] = CHARACTER_SPECS[studioI];
 }
-STUDIO_ID_ALIAS = {
-  dentist_chan: "dr_chan", herbalist_wong: "master_wong", noodle_keung: "uncle_keung",
-  butcher_biao: "fatty_biao", waitress_may: "auntie_may", triad_lung: "ah_lung",
-  courier_kwok: "little_kwok", seamstress_fong: "sister_fong", electrician_ho: "old_man_ho",
-  elder_leung: "grandpa_leung", gang_boss_fei: "brother_fei", gang_hatchet_wah: "hatchet_wah",
-  gang_punk_keung: "spiky_wai", gang_collector_hung: "loanshark_hung", store_boss_cheung: "boss_cheung",
-  barber_fook: "master_fook", candy_granny_gan: "granny_gan", plastic_uncle_tat: "uncle_tat",
-  incense_auntie_lin: "auntie_lin", water_station_keung: "water_ah_piu", dog_meat_master_kwan: "old_kwan",
-  sleeper_drunk_choi: "drunkard_choi", kid_01_aeroplane: "kid_xiaoming", kid_02_schoolgirl: "kid_meiling",
-  kid_03_kungfu_boy: "kid_ah_b", kid_04_kite_girl: "kid_siufong", kid_05_marble_champ: "kid_fat_tim",
-  kid_06_pigeon_boy: "kid_ah_kit", kid_07_arcade_vest: "kid_bobo", kid_08_boy_scout: "kid_kakui",
-  bike_rider_fai: "cyclist_ah_fai", bike_rider_keung: "cyclist_siu_keung"
-};
+STUDIO_ID_ALIAS = charCfg.studioIdAlias;
 for (const oldId in STUDIO_ID_ALIAS) {
   const spec = STUDIO_BY_ID[STUDIO_ID_ALIAS[oldId]];
   if (spec) STUDIO_BY_ID[oldId] = spec;
@@ -3760,44 +2783,11 @@ gaitStrideCache = new Map();
       () => {
 // The studio cast. Every person on a lane, a counter, a roof, a bike
 // or the street is one of these bodies, scaled to the shopfronts.
-STUDIO = {
-  chan: { studioId: "dr_chan",  top: "check", sleeve: "long", pants: 0x334155, hair: "short", skin: 0, shoes: 0x1e1b18, coat: 0xf8fafc, glasses: 1, gait: "slow" },
-  wong: { studioId: "master_wong",  top: 0x7c2d12, sleeve: "long", pants: 0x1e293b, hair: "grey", skin: 3, shoes: 0x0f172a, glasses: 1, gait: "slow" },
-  keung: { studioId: "uncle_keung",  top: 0xf8fafc, sleeve: "skin", pants: 0x374151, hair: "short", skin: 1, shoes: 0x111827, apron: true, apronColor: 0xd6d3d1, straps: 0xdc2626, shorts: true, towel: true, gait: "walk" },
-  biao: { studioId: "fatty_biao",  top: 0xb91c1c, sleeve: "short", pants: 0x1f2937, hair: "short", skin: 0, shoes: 0x7f1d1d, apron: true, apronColor: 0x44403c, straps: 0x292524, gait: "walk" },
-  may: { studioId: "auntie_may",  top: 0xbe185d, sleeve: "short", pants: 0x1e293b, hair: "bob", skin: 3, shoes: 0x451a03, apron: true, apronColor: 0xfce7f3, straps: 0x9f1239, scale: 0.94, gait: "walk" },
-  lung: { studioId: "ah_lung",  top: 0x18181b, sleeve: "short", pants: 0x1e293b, hair: "short", skin: 1, shoes: 0x09090b, coat: 0x18181b, habit: "smoke", glasses: 1, gait: "slow", role: "lookout", speed: 0.36 },
-  kwok: { studioId: "little_kwok",  top: 0x0284c7, sleeve: "short", pants: 0x1d4ed8, hair: "short", skin: 1, shoes: 0xf8fafc, prop: "basket", scale: 0.9, gait: "walk", role: "courier", speed: 1.1 },
-  fong: { studioId: "sister_fong",  top: 0x881337, sleeve: "long", pants: 0x334155, hair: "bun", skin: 3, shoes: 0x312e81, cloth: 0x1c1917, glasses: 1, skirt: false, scale: 0.93, gait: "walk" },
-  ho: { studioId: "old_man_ho",  top: 0x0f766e, sleeve: "short", pants: 0x4b5563, hair: "grey", skin: 1, shoes: 0x78350f, glasses: 1, gait: "slow" },
-  leung: { studioId: "grandpa_leung",  top: 0xcbd5e1, sleeve: "long", pants: 0x475569, hair: "grey", skin: 3, shoes: 0x0284c7, straps: 0x64748b, glasses: 1, scale: 0.92, gait: "slow", role: "elder", speed: 0.42 },
-  fei: { studioId: "brother_fei",  top: 0xf5f5f4, sleeve: "long", pants: 0xe7e5e4, hair: "short", skin: 1, shoes: 0xf8fafc, coat: 0xf5f5f4, glasses: "gold", gait: "walk" },
-  wah: { studioId: "hatchet_wah",  top: 0x1e3a8a, sleeve: "skin", pants: 0x171717, hair: "short", skin: 1, shoes: 0x09090b, gait: "walk" },
-  wai: { studioId: "spiky_wai",  top: 0x7e22ce, sleeve: "short", pants: 0x2563eb, hair: "short", skin: 1, shoes: 0xef4444, scale: 0.94, gait: "walk", role: "punk", speed: 0.95 },
-  hung: { studioId: "loanshark_hung",  top: 0x18181b, sleeve: "long", pants: 0x18181b, hair: "short", skin: 0, shoes: 0x09090b, coat: 0x18181b, glasses: 1, habit: "smoke", gait: "walk" },
-  cheung: { studioId: "boss_cheung",  top: 0x0369a1, sleeve: "short", pants: 0x334155, hair: "short", skin: 0, shoes: 0x78350f, apron: true, apronColor: 0xf8fafc, straps: 0x334155, glasses: 1, gait: "walk" },
-  fook: { studioId: "master_fook",  top: 0xf1f5f9, sleeve: "short", pants: 0x1e293b, hair: "grey", skin: 0, shoes: 0x18181b, apron: true, apronColor: 0xf8fafc, straps: 0xdc2626, glasses: 1, gait: "slow" },
-  gan: { studioId: "granny_gan",  top: 0x9d174d, sleeve: "long", pants: 0x334155, hair: "bun", skin: 3, shoes: 0x4c0519, cloth: 0xd4d4d8, glasses: 1, skirt: false, scale: 0.88, gait: "slow" },
-  tat: { studioId: "uncle_tat",  top: 0x0284c7, sleeve: "short", pants: 0x374151, hair: "short", skin: 1, shoes: 0x1e293b, apron: true, apronColor: 0xfef08a, straps: 0x374151, glasses: 1, gait: "walk" },
-  lin: { studioId: "auntie_lin",  top: 0x78350f, sleeve: "long", pants: 0x1c1917, hair: "bob", skin: 0, shoes: 0x292524, skirt: false, scale: 0.92, gait: "walk" },
-  piu: { studioId: "water_ah_piu",  top: 0xe2e8f0, sleeve: "skin", pants: 0x1e3a8a, hair: "short", skin: 4, shoes: 0x0f172a, apron: true, apronColor: 0x0284c7, straps: 0x1e3a8a, shorts: true, towel: true, gait: "walk" },
-  kwan: { studioId: "old_kwan",  top: 0x451a03, sleeve: "short", pants: 0x27272a, hair: "grey", skin: 4, shoes: 0x18181b, apron: true, apronColor: 0x44403c, straps: 0xd97706, scale: 0.96, gait: "slow" },
-  choi: { studioId: "drunkard_choi",  top: 0x64748b, sleeve: "short", pants: 0x334155, hair: "grey", skin: 1, shoes: 0xdc2626, scale: 0.95, gait: "slow", role: "drunk", speed: 0.4 },
-  ming: { studioId: "kid_xiaoming",  top: 0xef4444, sleeve: "short", pants: 0x1d4ed8, hair: "short", skin: 3, shoes: 0xf8fafc, scale: 0.62, shorts: true, play: "work", gait: "walk" },
-  mei: { studioId: "kid_meiling",  top: 0x1e3a8a, sleeve: "short", pants: 0x1e3a8a, hair: "bob", skin: 3, shoes: 0x18181b, scale: 0.60, skirt: true, play: "wave", gait: "walk" },
-  ahb: { studioId: "kid_ah_b",  top: 0xeab308, sleeve: "short", pants: 0x18181b, hair: "short", skin: 1, shoes: 0xfacc15, scale: 0.64, play: "fight", gait: "walk" },
-  sfong: { studioId: "kid_siufong",  top: 0xec4899, sleeve: "short", pants: 0x2563eb, hair: "bob", skin: 3, shoes: 0xbe185d, scale: 0.59, skirt: false, play: "work", gait: "walk" },
-  tim: { studioId: "kid_fat_tim",  top: 0x22c55e, sleeve: "short", pants: 0x1e3a8a, hair: "short", skin: 0, shoes: 0xef4444, straps: 0xfacc15, glasses: 1, scale: 0.63, play: "sit", gait: "walk" },
-  kit: { studioId: "kid_ah_kit",  top: 0xf8fafc, sleeve: "skin", pants: 0x78350f, hair: "short", skin: 1, shoes: 0x0284c7, scale: 0.65, shorts: true, play: "wave", gait: "walk" },
-  bobo: { studioId: "kid_bobo",  top: 0x7c3aed, sleeve: "short", pants: 0xbe185d, hair: "bob", skin: 3, shoes: 0xfde047, scale: 0.55, play: "wave", gait: "walk" },
-  kakui: { studioId: "kid_kakui",  top: 0x0d9488, sleeve: "short", pants: 0x1e40af, hair: "short", skin: 1, shoes: 0xffffff, glasses: 1, scale: 0.67, play: "work", gait: "walk" },
-  fai: { studioId: "cyclist_ah_fai",  top: 0xb45309, sleeve: "short", pants: 0x1e293b, hair: "short", skin: 4, shoes: 0x111827, gait: "walk" },
-  skeung: { studioId: "cyclist_siu_keung",  top: 0x15803d, sleeve: "short", pants: 0x1e3a8a, hair: "short", skin: 1, shoes: 0xf8fafc, glasses: 1, gait: "walk" }
-};
+STUDIO = charCfg.studio;
 // Everyday civilian pedestrians (excludes triad bosses/enforcers and blood-stained specialists).
-STUDIO_STREET = ["keung", "may", "kwok", "fong", "ho", "leung", "cheung", "fook", "gan", "tat", "lin", "piu", "kwan", "choi"];
-STUDIO_GANG = ["fei", "wah", "wai", "hung"];
-STUDIO_KIDS = ["ming", "mei", "ahb", "sfong", "tim", "kit", "bobo", "kakui"];
+STUDIO_STREET = charCfg.rosters.street;
+STUDIO_GANG = charCfg.rosters.gang;
+STUDIO_KIDS = charCfg.rosters.kids;
 outfits = STUDIO_STREET.map(function (key) { return STUDIO[key]; });
       }
     ];

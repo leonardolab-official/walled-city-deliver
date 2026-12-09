@@ -1,0 +1,157 @@
+{
+  "roadBeams": 16,
+  "vehicleShowDist": 88,
+  "vehicleHideDist": 98,
+  "carriageway": {
+    "overhangX": 52,
+    "asphaltSeed": 5357741,
+    "asphaltBase": "#2a2c2e",
+    "asphaltSpecks": 1400,
+    "kerbSeed": 5357746,
+    "kerbBase": "#444038",
+    "kerbSpecks": 700,
+    "kerbTint": "#6e6860",
+    "walkwaySeed": 4102733,
+    "walkwayBase": "#4e4a44",
+    "walkwaySpecks": 900,
+    "walkwayTint": "#868076",
+    "lanePaint": "#5a564e",
+    "dashZ": -9.6,
+    "dashStep": 9
+  },
+  "plates": [
+    "DH 2841",
+    "BY 6592",
+    "DE 5506",
+    "ER 1740",
+    "AW 8823",
+    "CJ 4417",
+    "FK 2095",
+    "GM 7730",
+    "HJ 3164",
+    "KS 5508"
+  ],
+  "lanes": [
+    {
+      "z": -6.8,
+      "dir": -1,
+      "bikeZ": -4.9,
+      "row": [
+        "minibus",
+        "taxi",
+        "car",
+        "minibus"
+      ]
+    },
+    {
+      "z": -12.3,
+      "dir": 1,
+      "bikeZ": -14.35,
+      "row": [
+        "bus",
+        "taxi",
+        "van",
+        "lorry"
+      ]
+    }
+  ],
+  "paints": {
+    "busRed": "#c81018",
+    "cream": "#f3ead8",
+    "miniCream": "#f4e4c4",
+    "kmbCream": "#f3e6c4",
+    "kmbOrange": "#c4161c",
+    "taxiRed": "#d6141a",
+    "taxiRoof": "#d4d8de",
+    "silver": "#d5d8dc",
+    "ivory": "#e6dece",
+    "carBlue": "#6d92a8",
+    "carMaroon": "#6e3032",
+    "carWhite": "#f3f0e8",
+    "vanCream": "#e4d8c2",
+    "vanWhite": "#e7e4dc",
+    "lorryBlue": "#243c50",
+    "lorryGreen": "#3a4c3c",
+    "bedWood": "#6e604c",
+    "canvas": "#4e584c",
+    "crate": "#8a5e34",
+    "crateDark": "#5c4030",
+    "crateBlue": "#22568a",
+    "crateRed": "#a82424",
+    "roofRack": "#8a9298",
+    "bumper": "#3a3c3e",
+    "steel": "#c4c8cc",
+    "rubber": "#161616",
+    "skin": "#c9956c",
+    "plateWhite": "#f4f1e6",
+    "plateYellow": "#e4c24a",
+    "grille": "#141618",
+    "blind": "#1a1c16",
+    "pane": "#1c2c34",
+    "chrome": "#d8dee6",
+    "blackTrim": "#16181a"
+  },
+  "vehicles": {
+    "bus": {
+      "len": 10.8,
+      "axle": 0.48,
+      "cruise": 6.5,
+      "amp": 0.02,
+      "route": "5C",
+      "destZh": "尖沙咀碼頭",
+      "destEn": "STAR FERRY",
+      "fleetCode": "G312",
+      "operator": "KMB",
+      "slogan": "九龍巴士  日日進步"
+    },
+    "minibus": {
+      "len": 7.05,
+      "axle": 0.4,
+      "cruise": 8.3,
+      "route": "14",
+      "header": "PUBLIC LIGHT BUS  公共小型巴士",
+      "origZh": "旺角",
+      "destZh": "九龍城",
+      "make": "TOYOTA"
+    },
+    "taxi": {
+      "len": 4.95,
+      "axle": 0.33,
+      "cruise": 9.1,
+      "roofLabel": "TAXI",
+      "doorZh": "的士",
+      "doorEn": "TAXI",
+      "seatsLabel": "5 SEATS"
+    },
+    "car": {
+      "len": 4.45,
+      "axle": 0.33,
+      "cruise": 8.4
+    },
+    "van": {
+      "len": 4.95,
+      "axle": 0.34,
+      "cruise": 7.6
+    },
+    "lorry": {
+      "len": 6.6,
+      "axle": 0.42,
+      "cruise": 6.7
+    },
+    "bike": {
+      "len": 2.2,
+      "wheelRadius": 0.33,
+      "cruise": 4.6,
+      "amp": 0.08,
+      "weave": 1.4,
+      "lean": 1.1,
+      "yaw": 0.04,
+      "bagBands": [
+        "#b4232a",
+        "#f3efe4",
+        "#1d3f86",
+        "#f3efe4"
+      ]
+    }
+  }
+}

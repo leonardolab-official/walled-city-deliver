@@ -22,6 +22,10 @@ export class AtmosphereSystem {
     const camera = this.context.renderEngine.camera;
     const controls = this.context.renderEngine.controls;
     const flushGlass = (mutations) => this.context.crtGlass.flush(mutations);
+    const atmoCfg = this.context.config && this.context.config.world.atmosphere;
+    if (!atmoCfg) {
+      throw new Error("AtmosphereSystem requires CityContext.config.world.atmosphere");
+    }
     let vfx, puff, smokes, rainN, rainSeed, rainUniforms, LAMP_LIT, rainBase;
     let rainGeo, rain, splashN, splashSeed, splashGeo, splash, drips, dripOpacity;
     let dripTime, dripColor, dripBaseGeo, dripInstGeo, dripMesh, TOD_HOLD, OPEN_CLOCK, weather;
@@ -759,7 +763,8 @@ function stepAirlinerAudio(visible, x, y, z) {
 }
 
 function nextAirlinerGap() {
-  return 26 + Math.random() * 16;
+  const tr = atmoCfg.airliner.track;
+  return tr.gapMin + Math.random() * tr.gapSpan;
 }
 
 function cueAirlinerPass(delaySec) {
@@ -771,7 +776,8 @@ function cueAirlinerPass(delaySec) {
 }
 
 function stepAirliner(now) {
-  const x0 = -180, x1 = 400, speed = 42;
+  const tr = atmoCfg.airliner.track;
+  const x0 = tr.x0, x1 = tr.x1, speed = tr.speed;
   const span = x1 - x0;
   const flight = span / speed;
   // Frame time, not the page clock. The first draw of this model can stall
@@ -802,14 +808,14 @@ function stepAirliner(now) {
   const u = airlinerState.t * speed;
   const t = u / span;
   const x = x0 + u;
-  const y = 58 - t * 12;
-  const z = 96 + t * 18;
+  const y = tr.y0 - t * tr.yDrop;
+  const z = tr.z0 + t * tr.zDrift;
   airliner.position.set(x, y, z);
   airliner.rotation.order = "YXZ";
   // Kai Tak Runway 13 rolling out of its right-hand bank toward level wings.
   const bankOut = 1 - THREE.MathUtils.smoothstep(t, 0.08, 0.82);
   const roll = -0.22 * bankOut + Math.sin(now * 0.47) * 0.012;
-  airliner.rotation.set(roll, -Math.atan2(18, span), 0.048);
+  airliner.rotation.set(roll, -Math.atan2(tr.zDrift, span), 0.048);
   const flash = Math.sin(now * 7.2) > 0.55;
   const beacons = airliner.userData.beacons;
   for (let i = 0; i < beacons.length; i++) beacons[i].visible = flash;
@@ -921,9 +927,13 @@ vfx = new THREE.Group();
 scene.add(vfx);
 puff = __bus.puffTexture();
 smokes = [];
-[[138.75, 46], [138.75, 62], [138.75, 70], [57.75, 80], [57.75, 88], [180.75, 68], [9.75, 44]].forEach(([x, z], i) => {
+atmoCfg.smokeVents.coords.forEach(([x, z], i) => {
   const mat = new THREE.SpriteMaterial({
-    map: puff, color: i % 2 ? 0xc9b8a4 : 0x9aa7b0, transparent: true, opacity: 0.28, depthWrite: false
+    map: puff,
+    color: i % 2 ? atmoCfg.smokeVents.oddColor : atmoCfg.smokeVents.evenColor,
+    transparent: true,
+    opacity: atmoCfg.smokeVents.opacity,
+    depthWrite: false
   });
   const s = new THREE.Sprite(mat);
   s.position.set(x, 4 + i, z);
@@ -932,7 +942,7 @@ smokes = [];
   vfx.add(s);
   smokes.push(s);
 });
-rainN = dropCap(glInfo.tier, 1600, 2800, 4000);
+rainN = dropCap(glInfo.tier, atmoCfg.rain.tierDrops[0], atmoCfg.rain.tierDrops[1], atmoCfg.rain.tierDrops[2]);
 rainSeed = new Float32Array(rainN * 4);
 for (let i = 0; i < rainN; i++) {
   rainSeed[i * 4] = u01(i, 1);
@@ -950,14 +960,14 @@ rainUniforms = {
   uDrift: { value: 1.6 },
   uLean: { value: 0.07 },
   uLen: { value: 1 },
-  uColor: { value: new THREE.Color(0x101820) },
-  uSplashCol: { value: new THREE.Color(0xaeb8c0) },
+  uColor: { value: new THREE.Color(atmoCfg.rain.streakColor) },
+  uSplashCol: { value: new THREE.Color(atmoCfg.rain.splashColor) },
   uOpacity: { value: 0 },
   uSplash: { value: 0 },
   uSplashBox: { value: new THREE.Vector4(-1e4, -1e4, 1e4, 1e4) },
   uNight: { value: 0 },
   uLampPos: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()) },
-  uLampCol: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Color(0xd7f0e4)) }
+  uLampCol: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Color(atmoCfg.rain.defaultLampColor)) }
 };
 // Night streaks and rings take their colour from the six alley fittings,
 // plus a warm shop spill just under each tube. Open air stays blue-grey.
@@ -1043,7 +1053,7 @@ rain.frustumCulled = false;
 rain.renderOrder = 3;
 rain.visible = false;
 vfx.add(rain);
-splashN = dropCap(glInfo.tier, 420, 800, 1200);
+splashN = dropCap(glInfo.tier, atmoCfg.rain.tierSplashes[0], atmoCfg.rain.tierSplashes[1], atmoCfg.rain.tierSplashes[2]);
 splashSeed = new Float32Array(splashN * 4);
 for (let i = 0; i < splashN; i++) {
   splashSeed[i * 4] = u01(i, 5);
@@ -1135,13 +1145,13 @@ drips = [];
 // Batched into one instanced draw call with GPU kinematics and frustum culling.
 dripOpacity = { value: 0 };
 dripTime = { value: 0 };
-dripColor = { value: new THREE.Color(0x7d909c) };
+dripColor = { value: new THREE.Color(atmoCfg.rain.dripColor) };
 dripBaseGeo = new THREE.PlaneBufferGeometry(1, 1);
 dripInstGeo = new THREE.InstancedBufferGeometry();
 dripInstGeo.index = dripBaseGeo.index;
 dripInstGeo.setAttribute("position", dripBaseGeo.attributes.position);
 (function buildDripField() {
-  const clusters = [[138.75, 50], [138.75, 66], [104.25, 101], [57.75, 86], [180.75, 74]];
+  const clusters = atmoCfg.rain.dripClusters;
   const arr = new Float32Array(clusters.length * 5 * 4);
   let n = 0;
   let minX = Infinity, minY = Infinity, minZ = Infinity;
@@ -1285,51 +1295,38 @@ drips.push(dripMesh);
 // The street opens on the clock of the device that loaded it. A hair is added
 // so the fraction does not fall back across the hour label. The day and the
 // sky still move on their own after that.
-TOD_HOLD = { day: 0.54, sunset: 0.735, night: 0.90 };
+TOD_HOLD = atmoCfg.todHold;
 OPEN_CLOCK = deviceClock();
-weather = "rain";
+weather = atmoCfg.initialWeather;
 // Weights ease from one sky to the next. A shower takes about half a minute
 // on its own, and a chosen sky a little less, so the street does not jump.
-WX_NAMES = ["clear", "haze", "rain", "market"];
-WX_FADE = 34;
-WX_FADE_USER = 12;
-wxNow = { clear: 0, haze: 0, rain: 1, market: 0 };
-wxFrom = { clear: 0, haze: 0, rain: 1, market: 0 };
-wxGoal = { clear: 0, haze: 0, rain: 1, market: 0 };
-wxLeft = "rain";
+WX_NAMES = atmoCfg.wxNames;
+WX_FADE = atmoCfg.wxFade;
+WX_FADE_USER = atmoCfg.wxFadeUser;
+wxNow = {};
+wxFrom = {};
+wxGoal = {};
+WX_NAMES.forEach(n => {
+  const w = n === weather ? 1 : 0;
+  wxNow[n] = w;
+  wxFrom[n] = w;
+  wxGoal[n] = w;
+});
+wxLeft = weather;
 wxBlend = 1;
 wxT0 = 0;
 wxT1 = 0;
 darkness = darknessOf(OPEN_CLOCK);
 night = darkness > 0.55;
-WX = {
-  clear: {
-    day:    { near: 360, far: 1200, sky: 0xc4d0d8, sun: 1.18, sunColor: 0xffe8c2, exp: 1.04, hemi: 0.58, hemiSky: 0xcad8e4, hemiGround: 0x3c3228, fill: 0.24, fillColor: 0x9eb8cc, ground: 0x221e1a },
-    sunset: { near: 210, far: 920,  sky: 0xd8764c, sun: 1.06, sunColor: 0xff9248, exp: 1.08, hemi: 0.48, hemiSky: 0xe49870, hemiGround: 0x4c281c, fill: 0.30, fillColor: 0x7a8cb8, ground: 0x2e1e18 },
-    night:  { near: 130, far: 760,  sky: 0x050912, sun: 0.14, sunColor: 0x88a8cc, exp: 0.96, hemi: 0.48, hemiSky: 0x304a66, hemiGround: 0x5c3622, fill: 0.22, fillColor: 0x7494b0, ground: 0x12161e }
-  },
-  haze: {
-    day:    { near: 170, far: 820,  sky: 0x8e9ca6, sun: 0.68, sunColor: 0xe8e2d4, exp: 0.94, hemi: 0.48, hemiSky: 0xb6c4cc, hemiGround: 0x2e322e, fill: 0.20, fillColor: 0x9eb0bc, ground: 0x181a1c },
-    sunset: { near: 145, far: 740,  sky: 0xb86e44, sun: 0.62, sunColor: 0xf08854, exp: 1.00, hemi: 0.42, hemiSky: 0xc8845c, hemiGround: 0x44281e, fill: 0.24, fillColor: 0x8890a8, ground: 0x261c16 },
-    night:  { near: 110, far: 640,  sky: 0x070c14, sun: 0.12, sunColor: 0x88a2be, exp: 0.94, hemi: 0.46, hemiSky: 0x2c4256, hemiGround: 0x4c3222, fill: 0.20, fillColor: 0x728ca4, ground: 0x10141a }
-  },
-  rain: {
-    day:    { near: 58,  far: 320,  sky: 0x788692, sun: 0.42, sunColor: 0xc2d0dc, exp: 0.96, hemi: 0.48, hemiSky: 0x92a4b0, hemiGround: 0x22201c, fill: 0.20, fillColor: 0x90a6b4, ground: 0x141414 },
-    sunset: { near: 64,  far: 420,  sky: 0x524242, sun: 0.30, sunColor: 0xd09278, exp: 0.94, hemi: 0.40, hemiSky: 0x8a7878, hemiGround: 0x2c1e18, fill: 0.18, fillColor: 0x7c8ea0, ground: 0x1a1414 },
-    night:  { near: 56,  far: 520,  sky: 0x04070e, sun: 0.08, sunColor: 0x7894b0, exp: 0.90, hemi: 0.42, hemiSky: 0x22384c, hemiGround: 0x382418, fill: 0.16, fillColor: 0x627c94, ground: 0x0e1014 }
-  },
-  market: {
-    day:    { near: 82,  far: 440,  sky: 0x20141c, sun: 0.12, sunColor: 0xffb884, exp: 0.94, hemi: 0.30, hemiSky: 0x5e3428, hemiGround: 0x26140c, fill: 0.08, fillColor: 0xc87e4c, ground: 0x16100c },
-    sunset: { near: 86,  far: 480,  sky: 0x361c16, sun: 0.24, sunColor: 0xff9258, exp: 1.02, hemi: 0.44, hemiSky: 0x824434, hemiGround: 0x642a18, fill: 0.26, fillColor: 0xff9c64, ground: 0x18100c },
-    night:  { near: 88,  far: 500,  sky: 0x140d14, sun: 0.14, sunColor: 0xffa068, exp: 1.06, hemi: 0.54, hemiSky: 0x603830, hemiGround: 0x8a3a22, fill: 0.34, fillColor: 0xff8c48, ground: 0x120c0a }
-  }
-};
-WX_COL = ["sky", "sunColor", "hemiSky", "hemiGround", "fillColor", "ground"];
-Object.keys(WX).forEach(name => {
-  ["day", "sunset", "night"].forEach(phase => {
-    const src = WX[name][phase];
-    src.cols = {};
+WX_COL = atmoCfg.wxColorKeys;
+PHASES = atmoCfg.phases;
+WX = {};
+Object.keys(atmoCfg.wx).forEach(name => {
+  WX[name] = {};
+  PHASES.forEach(phase => {
+    const src = { ...atmoCfg.wx[name][phase], cols: {} };
     WX_COL.forEach(key => { src.cols[key] = new THREE.Color(src[key]); });
+    WX[name][phase] = src;
   });
 });
 skyCol = new THREE.Color();
@@ -1344,9 +1341,9 @@ sky = new THREE.Mesh(
       uClock: { value: OPEN_CLOCK },
       uDark: { value: darkness },
       uBowl: { value: nightBowlOf(OPEN_CLOCK) },
-      uHaze: { value: 0 },
-      uRain: { value: 1 },
-      uMarket: { value: 0 },
+      uHaze: { value: wxNow.haze || 0 },
+      uRain: { value: wxNow.rain || 0 },
+      uMarket: { value: wxNow.market || 0 },
       uTime: { value: 0 },
       uFlash: { value: 0 },
       uBoltAz: { value: 0 },
@@ -1489,51 +1486,9 @@ mixA = new THREE.Color();
 mixB = new THREE.Color();
 wxTmp = new THREE.Color();
 wxAcc = new THREE.Color();
-PHASES = ["day", "sunset", "night"];
 phaseTmp = new THREE.Color();
-TOD_BANDS = [
-  { h: 0, key: "deepNight" },
-  { h: 4.5, key: "earlyMorning" },
-  { h: 7, key: "morning" },
-  { h: 11, key: "noon" },
-  { h: 13.5, key: "afternoon" },
-  { h: 17, key: "dusk" },
-  { h: 18.5, key: "evening" },
-  { h: 20, key: "night" },
-  { h: 23.5, key: "deepNight" }
-];
-WHEN_LABELS = {
-  zh: {
-    earlyMorning: "天光",
-    morning: "朝早",
-    noon: "中午",
-    afternoon: "下晝",
-    dusk: "黃昏",
-    evening: "挨晚",
-    night: "夜晚",
-    deepNight: "半夜"
-  },
-  en: {
-    earlyMorning: "Early Morning",
-    morning: "Morning",
-    noon: "Noon",
-    afternoon: "Afternoon",
-    dusk: "Dusk",
-    evening: "Evening",
-    night: "Night",
-    deepNight: "Late Night"
-  },
-  ja: {
-    earlyMorning: "早朝",
-    morning: "朝",
-    noon: "昼",
-    afternoon: "午後",
-    dusk: "黄昏",
-    evening: "夕方",
-    night: "夜",
-    deepNight: "深夜"
-  }
-};
+TOD_BANDS = atmoCfg.todBands;
+WHEN_LABELS = this.context.config.getWhenLabels();
 sunAim = new THREE.Vector3();
 sunLit = new THREE.Vector3();
 sunHorizonFade = 1;
@@ -1548,7 +1503,7 @@ walkShadow = {
 };
 stepSky.origin = OPEN_CLOCK;
 // Midnight to midnight, in real seconds.
-stepSky.day = 120;
+stepSky.day = atmoCfg.daySeconds;
 stepSky.clock = OPEN_CLOCK;
 todLock = null;
 wxLock = false;
@@ -1565,20 +1520,25 @@ bindAirControls();
 // the scene, not of city: the city matrix shears the lot, and this track is
 // straight in world space. userData.live keeps a later static pack off it.
 airliner = (function buildWidebody() {
+  const airCfg = atmoCfg.airliner;
+  const matCfg = airCfg.materials;
+  const livCfg = airCfg.livery;
+  const fuseCfg = airCfg.fuselage;
+  const wingCfg = airCfg.wing;
   const paintMat = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.47, metalness: 0.08, side: THREE.DoubleSide
   });
   const metalMat = new THREE.MeshStandardMaterial({
-    color: 0xc5cbcf, roughness: 0.34, metalness: 0.64, side: THREE.DoubleSide
+    color: matCfg.metal, roughness: 0.34, metalness: 0.64, side: THREE.DoubleSide
   });
   const rubberMat = new THREE.MeshStandardMaterial({
-    color: 0x16171a, roughness: 0.86, metalness: 0.02, side: THREE.DoubleSide
+    color: matCfg.rubber, roughness: 0.86, metalness: 0.02, side: THREE.DoubleSide
   });
   const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x14181e, roughness: 0.16, metalness: 0.48, side: THREE.DoubleSide
+    color: matCfg.glass, roughness: 0.16, metalness: 0.48, side: THREE.DoubleSide
   });
   const cabinMat = new THREE.MeshStandardMaterial({
-    color: 0x3a342c, emissive: 0xffd7ad, emissiveIntensity: 0.08,
+    color: matCfg.cabin, emissive: matCfg.cabinEmissive, emissiveIntensity: 0.08,
     roughness: 0.42, metalness: 0.08, side: THREE.DoubleSide
   });
   paintMat.userData.streetGrade = metalMat.userData.streetGrade = rubberMat.userData.streetGrade = "ride";
@@ -1608,18 +1568,18 @@ airliner = (function buildWidebody() {
   const rubber = new Builder();
   const glass = new Builder();
   const cabin = new Builder();
-  const WHITE = [0.94, 0.92, 0.87];
-  const BELLY = [0.70, 0.73, 0.75];
-  const GREEN = [0.075, 0.26, 0.175];
-  const GOLD = [0.79, 0.62, 0.30];
-  const WTOP = [0.78, 0.80, 0.83];
-  const WBOT = [0.62, 0.65, 0.68];
-  const METAL = [0.68, 0.71, 0.74];
-  const INLET = [0.16, 0.18, 0.20];
-  const EXH = [0.42, 0.36, 0.32];
-  const DARK = [0.10, 0.11, 0.12];
-  const GAP = [0.18, 0.19, 0.20];
-  const NOSE = 33.8, TAIL = -36.4, FLEN = NOSE - TAIL;
+  const WHITE = livCfg.white;
+  const BELLY = livCfg.belly;
+  const GREEN = livCfg.green;
+  const GOLD = livCfg.gold;
+  const WTOP = livCfg.wingTop;
+  const WBOT = livCfg.wingBot;
+  const METAL = livCfg.metal;
+  const INLET = livCfg.inlet;
+  const EXH = livCfg.exhaust;
+  const DARK = livCfg.dark;
+  const GAP = livCfg.gap;
+  const NOSE = fuseCfg.nose, TAIL = fuseCfg.tail, FLEN = NOSE - TAIL;
   function keys(pairs, s) {
     if (s <= pairs[0][0]) return pairs[0][1];
     for (let k = 1; k < pairs.length; k++) {
@@ -1632,8 +1592,8 @@ airliner = (function buildWidebody() {
     }
     return pairs[pairs.length - 1][1];
   }
-  const RAD = [[0, 0.015], [0.01, 0.38], [0.028, 1.12], [0.05, 1.95], [0.085, 2.72], [0.13, 3.15], [0.19, 3.26], [0.8, 3.26], [0.9, 2.28], [0.962, 0.82], [1, 0.02]];
-  const HUMP = [[0, 0], [0.048, 0], [0.072, 0.42], [0.105, 1.32], [0.145, 1.66], [0.30, 1.62], [0.332, 0.78], [0.368, 0.08], [0.40, 0], [1, 0]];
+  const RAD = fuseCfg.rad;
+  const HUMP = fuseCfg.hump;
   function section(x, th) {
     const s = (NOSE - x) / FLEN;
     const ry = keys(RAD, s);
@@ -1644,7 +1604,7 @@ airliner = (function buildWidebody() {
     if (c > 0) y += hump * Math.pow(c, 0.5);
     return { x: x, y: y, z: rz * sn, s: s, ry: ry, hump: hump };
   }
-  const NS = 96, NR = 56;
+  const NS = fuseCfg.rings, NR = fuseCfg.segments;
   const fuse = [];
   for (let i = 0; i < NS; i++) {
     const u = i / (NS - 1);
@@ -1823,12 +1783,12 @@ airliner = (function buildWidebody() {
   function cyl(target, x0, y0, z0, x1, y1, z1, r0, r1, seg, col) {
     spindle(target, x0, y0, z0, x1, y1, z1, t => r0 + (r1 - r0) * t, 1, seg, col);
   }
-  const SPAN = 27.6;
-  const SWEEP = Math.tan(37.5 * Math.PI / 180);
-  const DIH = Math.tan(7 * Math.PI / 180);
+  const SPAN = wingCfg.span;
+  const SWEEP = Math.tan(wingCfg.sweepDeg * Math.PI / 180);
+  const DIH = Math.tan(wingCfg.dihedralDeg * Math.PI / 180);
   function wingFrame(side, spanT, chordT) {
     const d = spanT * SPAN;
-    const chord = 15.2 + (3.42 - 15.2) * spanT;
+    const chord = wingCfg.rootChord + (wingCfg.tipChord - wingCfg.rootChord) * spanT;
     const xLE = 7.6 - d * SWEEP;
     const c = Math.max(chordT, 0.0006);
     const x = xLE - c * chord;
@@ -1860,7 +1820,7 @@ airliner = (function buildWidebody() {
   }
   function wingColor(spanT, chordT, top) {
     let col = top ? WTOP : WBOT;
-    if (chordT < 0.045) col = [0.55, 0.58, 0.62];
+    if (chordT < 0.045) col = livCfg.leadingEdge;
     if (Math.abs(chordT - 0.70) < 0.012 || Math.abs(chordT - 0.13) < 0.01) col = GAP;
     if (spanT > 0.74 && Math.abs(chordT - 0.78) < 0.012) col = GAP;
     return col;
@@ -1915,10 +1875,10 @@ airliner = (function buildWidebody() {
     const scale = 0.46 * (1 - spanT * 0.4);
     spindle(paint, start.x, start.y, start.z, end.x, end.y, end.z, t => {
       return Math.sin(Math.PI * Math.pow(t, 0.72)) * scale * (1 - t * 0.25);
-    }, 14, 12, spanT % 0.2 < 0.1 ? WBOT : [0.58, 0.60, 0.63]);
+    }, 14, 12, spanT % 0.2 < 0.1 ? WBOT : livCfg.canoeAlt);
   }
   [-1, 1].forEach(side => {
-    [0.16, 0.30, 0.44, 0.56].forEach(spanT => canoe(side, spanT));
+    wingCfg.canoeSpans.forEach(spanT => canoe(side, spanT));
   });
   function nacelle(cx, cy, cz) {
     const len = 6.85, steps = 30, seg = 24;
@@ -1988,8 +1948,7 @@ airliner = (function buildWidebody() {
     });
   }
   [-1, 1].forEach(side => {
-    pylon(side, 0.34);
-    pylon(side, 0.62);
+    wingCfg.pylonSpans.forEach(spanT => pylon(side, spanT));
   });
   (function fairing() {
     const nu = 36, nv = 18;
@@ -2205,7 +2164,7 @@ airliner = (function buildWidebody() {
   // 1. Twin red anti-collision beacons (crown + belly) -> 1 mesh
   const crown = section(2.2, 0);
   const belly = section(-1.5, Math.PI);
-  const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+  const beaconMat = new THREE.MeshBasicMaterial({ color: matCfg.beacon });
   const beaconMesh = new THREE.Mesh(
     __bus.mergeGeos([sphereAt(crown.x, crown.y + 0.16, 0, 0.19), sphereAt(belly.x, belly.y - 0.16, 0, 0.17)]),
     beaconMat
@@ -2216,9 +2175,9 @@ airliner = (function buildWidebody() {
   const tipStarboard = wingFrame(1, 1, 0.15);
   const tipPort = wingFrame(-1, 1, 0.15);
   const navGeo = mergeColoredGeos([
-    paintGeoColor(sphereAt(tipPort.x, tipPort.y, tipPort.z, 0.15), 0xff2d2d),
-    paintGeoColor(sphereAt(tipStarboard.x, tipStarboard.y, tipStarboard.z, 0.15), 0x3dff6a),
-    paintGeoColor(sphereAt(TAIL + 0.05, 0.35, 0, 0.13), 0xfff4e0)
+    paintGeoColor(sphereAt(tipPort.x, tipPort.y, tipPort.z, 0.15), matCfg.navPort),
+    paintGeoColor(sphereAt(tipStarboard.x, tipStarboard.y, tipStarboard.z, 0.15), matCfg.navStarboard),
+    paintGeoColor(sphereAt(TAIL + 0.05, 0.35, 0, 0.13), matCfg.navTail)
   ]);
   const navMesh = new THREE.Mesh(navGeo, new THREE.MeshBasicMaterial({ vertexColors: true }));
   root.add(navMesh);
@@ -2229,7 +2188,7 @@ airliner = (function buildWidebody() {
       sphereAt(tipPort.x + 0.15, tipPort.y, tipPort.z, 0.12),
       sphereAt(tipStarboard.x + 0.15, tipStarboard.y, tipStarboard.z, 0.12)
     ]),
-    new THREE.MeshBasicMaterial({ color: 0xffffff })
+    new THREE.MeshBasicMaterial({ color: matCfg.strobe })
   );
   root.add(strobeMesh);
 
@@ -2242,7 +2201,7 @@ airliner = (function buildWidebody() {
     landGeos.push(g);
   });
   const landingMat = new THREE.MeshStandardMaterial({
-    color: 0xfff4d8, emissive: 0xffe4b4, emissiveIntensity: 0.9, roughness: 0.25
+    color: matCfg.landing, emissive: matCfg.landingEmissive, emissiveIntensity: 0.9, roughness: 0.25
   });
   const landingMesh = new THREE.Mesh(__bus.mergeGeos(landGeos), landingMat);
   root.add(landingMesh);
@@ -2262,8 +2221,8 @@ scene.add(airliner);
 jetAudio = { ready: false, gain: null, lp: null, whine: null, whineGain: null };
 airlinerState = {
   phase: "fly",
-  t: 268 / 42,
-  gap: 34,
+  t: atmoCfg.airliner.track.initialFlyDistance / atmoCfg.airliner.track.speed,
+  gap: atmoCfg.airliner.track.initialGap,
   prev: null
 };
       }

@@ -17,6 +17,12 @@ export class CollisionWorld {
     const THREE = this.context.THREE;
     const camera = this.context.renderEngine.camera;
     const controls = this.context.renderEngine.controls;
+    if (!this.context.config || !this.context.config.gameplay || !this.context.config.gameplay.delivery || !this.context.config.gameplay.cameraViews) {
+      throw new Error("CollisionWorld requires CityContext.config.gameplay.delivery and cameraViews");
+    }
+    const collisionCfg = this.context.config.gameplay.delivery.collision;
+    const bridgePal = collisionCfg.roofBridgePalette;
+    const viewBoundsCfg = this.context.config.gameplay.cameraViews.viewBounds;
     let viewSolids, VIEW_ZOOM_MIN, VIEW_WALL, VIEW_ROOF, walkSolids, clutterSolids, clutterGrid, WALK_GRID_PAD;
     let WALK_GRID_OX, WALK_GRID_OZ, WALK_GRID_W, WALK_GRID_H, walkSolidFlat, walkSolidExtra, walkSolidGridLen, clutterFlat;
     let WALK_R, roofMeshes, roofDecks, roofDoors, roofDeck, roofStay, roofOffer, roofQ;
@@ -659,14 +665,14 @@ function buildRoofLinks() {
     if (spanLen > 1.35 && __bus.lotRoll(seedX, seedZ, 0x91e) > 0.42) {
       const patchOff = (__bus.lotRoll(seedX, seedZ, 0x22a) - 0.5) * (spanLen * 0.32);
       const patchLen = Math.min(0.62, spanLen * 0.34);
-      pushBox(bridgePatches, spanMid + patchOff, bridgeY + 0.028, crossMid, patchLen, 0.012, bridgeW * 0.86, 0x8b867d);
+      pushBox(bridgePatches, spanMid + patchOff, bridgeY + 0.028, crossMid, patchLen, 0.012, bridgeW * 0.86, bridgePal.patch);
     }
     // 2. Heavy weathered timber under-bearers + rough side kerbs.
     const kerbY = bridgeY + 0.038;
     const bearerY = bridgeY - 0.055;
     [-1, 1].forEach(side => {
-      pushBox(bridgeFrames, spanMid, bearerY, crossMid + side * (halfW - 0.12), spanLen + 0.06, 0.072, 0.074, 0x7f776c);
-      pushBox(bridgeFrames, spanMid, kerbY, crossMid + side * (halfW - 0.035), spanLen, 0.056, 0.05, 0x8c8276);
+      pushBox(bridgeFrames, spanMid, bearerY, crossMid + side * (halfW - 0.12), spanLen + 0.06, 0.072, 0.074, bridgePal.bearer);
+      pushBox(bridgeFrames, spanMid, kerbY, crossMid + side * (halfW - 0.035), spanLen, 0.056, 0.05, bridgePal.kerb);
     });
     // 3. Rusted salvaged iron-pipe handrails + stanchions (no bright modern safety caps).
     const railH = 0.80 + (__bus.lotRoll(seedX, seedZ, 0x44f) - 0.5) * 0.10;
@@ -677,11 +683,11 @@ function buildRoofLinks() {
     [-1, 1].forEach(side => {
       const c = crossMid + side * railSide;
       const sideH = railH + (side < 0 ? 0 : (__bus.lotRoll(seedX, seedZ, 0x55d) - 0.5) * 0.04);
-      pushBox(bridgeRails, spanMid, bridgeY + sideH, c, spanLen, 0.034, 0.034, 0x8a847c);
-      pushBox(bridgeRails, spanMid, bridgeY + sideH * 0.50, c, spanLen, 0.024, 0.024, 0x7a7268);
+      pushBox(bridgeRails, spanMid, bridgeY + sideH, c, spanLen, 0.034, 0.034, bridgePal.topRail);
+      pushBox(bridgeRails, spanMid, bridgeY + sideH * 0.50, c, spanLen, 0.024, 0.024, bridgePal.midRail);
       for (let p = 0; p < postPositions.length; p++) {
         const pa = spanMid + postPositions[p];
-        pushBox(bridgeRails, pa, bridgeY + sideH * 0.5, c, 0.038, sideH + 0.03, 0.038, 0x847c72);
+        pushBox(bridgeRails, pa, bridgeY + sideH * 0.5, c, 0.038, sideH + 0.03, 0.038, bridgePal.post);
       }
     });
     // 4. Rough concrete-block & aged-timber parapet steps descending onto both decks.
@@ -708,7 +714,7 @@ function buildRoofLinks() {
           pushBox(bridgePlanks, pos, stepTop - 0.022, crossMid, treadD + 0.02, 0.044, stairW, t);
           const riserH = Math.max(0.04, stepTop - 0.044 - deckY);
           [-1, 1].forEach(side => {
-            pushBox(bridgeBlocks, pos, deckY + riserH * 0.5, crossMid + side * (stairW * 0.38), treadD * 0.82, riserH, 0.14, 0x848078);
+            pushBox(bridgeBlocks, pos, deckY + riserH * 0.5, crossMid + side * (stairW * 0.38), treadD * 0.82, riserH, 0.14, bridgePal.stepBlock);
           });
         }
       }
@@ -794,27 +800,27 @@ function buildRoofLinks() {
   if (bridgePlanks.length) {
     const unitBridgeBox = new THREE.BoxGeometry(1, 1, 1);
     const plankMat = new THREE.MeshStandardMaterial({
-      map: __bus.woodGrainMap(), color: 0x766858, roughness: 0.94, metalness: 0.02, clippingPlanes: __bus.clips
+      map: __bus.woodGrainMap(), color: bridgePal.plankWood, roughness: 0.94, metalness: 0.02, clippingPlanes: __bus.clips
     });
     __bus.attachBoxTile(plankMat, 0.42, 0.01, 0);
     __bus.attachWetRoof(plankMat);
     const frameMat = new THREE.MeshStandardMaterial({
-      map: __bus.woodGrainMap(), color: 0x4b3d30, roughness: 0.96, metalness: 0.04, clippingPlanes: __bus.clips
+      map: __bus.woodGrainMap(), color: bridgePal.patchWood, roughness: 0.96, metalness: 0.04, clippingPlanes: __bus.clips
     });
     __bus.attachBoxTile(frameMat, 0.48, 0.01, 0);
     __bus.attachWetRoof(frameMat);
     const railMat = new THREE.MeshStandardMaterial({
-      map: __bus.pipeStainMap(), color: 0x6c655c, roughness: 0.86, metalness: 0.22, clippingPlanes: __bus.clips
+      map: __bus.pipeStainMap(), color: bridgePal.frameMetal, roughness: 0.86, metalness: 0.22, clippingPlanes: __bus.clips
     });
     __bus.attachBoxTile(railMat, 0.36, 0.008, 0);
     __bus.attachWetWall(railMat);
     const patchMat = new THREE.MeshStandardMaterial({
-      map: __bus.pipeStainMap(), color: 0x6b6760, roughness: 0.84, metalness: 0.28, clippingPlanes: __bus.clips
+      map: __bus.pipeStainMap(), color: bridgePal.railMetal, roughness: 0.84, metalness: 0.28, clippingPlanes: __bus.clips
     });
     __bus.attachBoxTile(patchMat, 0.32, 0.006, 0);
     __bus.attachWetRoof(patchMat);
     const blockMat = new THREE.MeshStandardMaterial({
-      map: __bus.stoneNoiseMap(), color: 0x76726b, roughness: 0.96, metalness: 0.02, clippingPlanes: __bus.clips
+      map: __bus.stoneNoiseMap(), color: bridgePal.blockStone, roughness: 0.96, metalness: 0.02, clippingPlanes: __bus.clips
     });
     __bus.attachBoxTile(blockMat, 0.34, 0.01, 0);
     __bus.attachWetRoof(blockMat);
@@ -1155,24 +1161,24 @@ function bakeWalk() {
 // crosses: 2.4 m past the walls for the cages, 3.6 m past the roof for the
 // tanks and the fishbone aerials. Walk and cat keep the short minimum.
 viewSolids = [];
-VIEW_ZOOM_MIN = 8;
-VIEW_WALL = 2.4;
-VIEW_ROOF = 3.6;
+VIEW_ZOOM_MIN = viewBoundsCfg.zoomMin;
+VIEW_WALL = viewBoundsCfg.wall;
+VIEW_ROOF = viewBoundsCfg.roof;
       },
       // Stage 1
       () => {
 walkSolids = [];
 clutterSolids = [];
 clutterGrid = null;
-WALK_GRID_PAD = 0.6;
-WALK_GRID_OX = 8, WALK_GRID_OZ = 8, WALK_GRID_W = 72, WALK_GRID_H = 48;
+WALK_GRID_PAD = collisionCfg.walkGridPad;
+WALK_GRID_OX = collisionCfg.walkGridOx, WALK_GRID_OZ = collisionCfg.walkGridOz, WALK_GRID_W = collisionCfg.walkGridW, WALK_GRID_H = collisionCfg.walkGridH;
 walkSolidFlat = null;
 walkSolidExtra = null;
 walkSolidGridLen = -1;
 clutterFlat = null;
 // The body is a square this far out from the eye. Party gaps between lots
 // are often only a quarter to half a metre, so a wider body stops in the mouth.
-WALK_R = 0.08;
+WALK_R = collisionCfg.walkRadius;
 roofMeshes = [];
 roofDecks = [];
 roofDoors = [];
@@ -1185,11 +1191,11 @@ roofQ = { yagi: [], stair: [], tank: [], stand: [], shed: [], rpipe: [], cyl: []
       () => {
 // City face of each kerb. The sidewalk between the wall and the stone stays
 // open; the carriageway beyond it does not.
-WALK_KERB_N = -2.86;
-WALK_KERB_S = 122.86;
+WALK_KERB_N = collisionCfg.walkKerbN;
+WALK_KERB_S = collisionCfg.walkKerbS;
 // Shared rooftop obstacle pad & parapet inset so landing, spot scans, player movement, and camera boom agree.
-ROOF_PAD = 0.14;
-ROOF_EDGE = 0.24;
+ROOF_PAD = collisionCfg.roofPad;
+ROOF_EDGE = collisionCfg.roofEdge;
 roofBridgeWalk = null;
       },
       // Stage 3

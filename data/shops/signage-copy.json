@@ -1,0 +1,141 @@
+{
+  "stairStrips": {
+    "bg": "#7a2e28",
+    "ink": "#f3e6c8",
+    "left": [
+      "出",
+      "入"
+    ],
+    "right": [
+      "平",
+      "安"
+    ]
+  },
+  "shopCopy": {
+    "dentist": {
+      "zh": "地下牙醫舖。無牌診所沿住有光嘅地方，將啲招牌疊高幾層。相入面最密係東頭村道北面外牆；城寨入面就以西城路最多，龍城路都有。模型唔會將舖名亂安落冇測繪嘅舖位度。一九七〇年《香港年鑑》記黃景志牙醫喺東頭村道二十五號，嗰度係外街門牌。",
+      "en": "Ground-floor dentist. Unlicensed clinics stacked signs where there was light. The densest run in the photographs is the north front on Tung Tau Tsuen Road; inside, West City Road has the most, and Lung Shing Road has them too. The model does not pin a recorded name to an unsurveyed bay. The 1970 Hong Kong yearbook places the dentist Wong King-chi at 25 Tung Tau Tsuen Road, an address on the outer street.",
+      "ja": "地下は歯科。無免許の診療所が、光のある場所に招牌を重ねた。写真で最も密なのは東頭村道に面した北の外壁。城内では西城路が最も多く、龍城路にもある。測っていない位置に店名は置かない。一九七〇年の『香港年鑑』は、黄景志の歯科を東頭村道二十五号に置く。外の通りの番地である。"
+    },
+    "doctor": {
+      "zh": "地下醫務所。牌照多數係內地嘅，或者根本冇牌，舖頭多數開喺有光嘅街度。",
+      "en": "Ground-floor doctor. A licence, when there was one, was from the mainland, and many had none. These rooms took the lit streets.",
+      "ja": "地下は医院。免許は大陸のものか無免許で、光の入る街に面した。"
+    },
+    "pharmacy": {
+      "zh": "地下藥房。成幅牆都係細櫃桶，櫃面擺滿藥樽。龍津道有街坊由一九五〇年代一直開到清拆前。",
+      "en": "Ground-floor dispensary. A wall of small drawers, bottles on the counter. On Lung Tsun Road a recorded shop of this kind ran from the 1950s until clearance.",
+      "ja": "地下は薬房。小さな引き出しの壁と、カウンターの瓶。龍津道では一九五〇年代から清拆まで続いた店が記録にある。"
+    },
+    "bonesetter": {
+      "zh": "地下跌打館。整親或者做開粗重工夫嘅人都會嚟呢度。架上面係跌打酒同白布卷。",
+      "en": "Ground-floor bonesetter. People came with work injuries, and with the strain of heavy labour. Bottles and rolls of cloth sit on the shelves.",
+      "ja": "地下は跌打。仕事の怪我と、力仕事で痛めた体を見てもらう店。棚には瓶と布の巻。"
+    },
+    "herbal": {
+      "zh": "地下涼茶舖。個大金屬茶壺擺喺暗角位。模型唔會將舖名寫落冇測繪嘅位置度。",
+      "en": "Ground-floor herbal-tea shop. Large metal urns sit in the dark. No shop name is pinned to an unsurveyed bay.",
+      "ja": "地下は涼茶の店。大きな金属の壺を暗い店内に置く。測っていない位置に店名は置かない。"
+    },
+    "grocery": {
+      "zh": "地下士多。雜貨舖嚟，收工之後好多時就係屋企客廳。相入面仲見到有隻貓瞓喺櫃面。",
+      "en": "Ground-floor grocer. Often the living room after work. One photographed counter had a cat on it.",
+      "ja": "地下は雑貨。仕事のあと居間を兼ねた。写真にはカウンターの猫も残る。"
+    },
+    "rice": {
+      "zh": "地下米舖。麻包米疊高晒喺舖入面，街邊再放多幾包。",
+      "en": "Ground-floor rice shop. Sacks are stacked inside, and a few more sit at the street.",
+      "ja": "地下は米屋。麻袋を店内に積み、通りにも数袋出す。"
+    },
+    "cafe": {
+      "zh": "地下冰室。窗入面啲牌寫住飲品名，唔係邊間舖名。條街夠闊嗰陣，摺檯同膠凳先會擺出門口少少。",
+      "en": "Ground-floor cafe. The board lists drinks, not a shop name. A folding table and plastic stools come outside only where the street is wide enough.",
+      "ja": "地下は氷室。窓の板は飲み物の名で、店の名ではない。通りが広いときだけ、折り卓とプラスチックの椅子が入口の外に出る。"
+    },
+    "barber": {
+      "zh": "地下飛髮舖。大街多數係士多同飛髮舖，行入深巷先係工場。門邊有支紅白藍旋轉燈柱。",
+      "en": "Ground-floor barber. The thoroughfares held grocers and barbers. The deeper paths held workshops. A red, white and blue pole stands at the jamb.",
+      "ja": "地下は理髪。大通りは雑貨と理髪、奥の路は工場。入口の脇に赤白青のサインポール。"
+    },
+    "electrical": {
+      "zh": "地下電器舖。風扇、收音機同光管盒都擺喺夠光嗰邊。",
+      "en": "Ground-floor electrical shop. Fans, a radio and boxes of tubes sit in the light.",
+      "ja": "地下は電器店。扇風機、ラジオ、蛍光灯の箱を光の側に置く。"
+    },
+    "hardware": {
+      "zh": "地下五金舖。門口掛晒架生、繩卷同水桶。一九八三年街坊福利會嘅調查入面，龍城路就有呢行。",
+      "en": "Ground-floor hardware shop. Tools, a coil of rope and a bucket hang in the opening. The 1983 welfare-association survey records this trade on Lung Shing Road.",
+      "ja": "地下は金物。開口に道具、縄の輪、桶を掛ける。一九八三年の街坊福利会の調査に、龍城路のこの業種がある。"
+    },
+    "mahjong": {
+      "zh": "地下麻雀館。去到一九八〇年代尾仲聽得到洗牌聲，門口多數遮住唔全開。",
+      "en": "Ground-floor mahjong parlour. Tiles were still part of the sound in the late 1980s, and the door was often covered.",
+      "ja": "地下は麻雀荘。一九八〇年代末も牌の音はあり、入口は隠すことが多かった。"
+    },
+    "paikau": {
+      "zh": "地下牌九檔。魯金記過呢類賭檔早年集中喺龍津道，門口掛塊布簾。去到一九八〇年代尾已經少咗好多。",
+      "en": "Ground-floor pai kau. Lu Jin places these stalls on Lung Tsun Road in the earlier years, with a cloth at the door. By the late 1980s few were left.",
+      "ja": "地下は牌九。魯金は初期の龍津道にこの賭檔を置き、入口に布を掛けたと記す。一九八〇年代末には少ない。"
+    },
+    "dogmeat": {
+      "zh": "地下狗肉檔。魯金提過龍津道嘅孖記同釗記。模型冇舖位測繪，唔會寫呢兩間嘅名，亦唔會畫檔入面嘅做法。",
+      "en": "Ground-floor dog-meat stall. Lu Jin names 孖記 and 釗記 on Lung Tsun Road. This bay is not a surveyed address, so the model does not letter those shop names, and it does not show the work inside.",
+      "ja": "地下は狗肉の店。魯金は龍津道の孖記と釗記を記す。測量した位置ではないので、その店名は書かず、中の作業は描かない。"
+    },
+    "fishball": {
+      "zh": "地下魚蛋或者魚漿工場。個門口就係通風位，整好就送出城寨外賣。光明街同龍津路都有呢行。",
+      "en": "Ground-floor fish-ball or fish-paste works. The doorway was the ventilation, and the product left the city. Both Kwong Ming Street and Lung Chun Avenue had this trade.",
+      "ja": "地下は魚団子か魚漿の工場。戸口が換気口で、製品は城の外へ出た。光明街と龍津路の両方にある。"
+    },
+    "noodle": {
+      "zh": "地下麵廠。冇窗㗎，成張檯都係麵粉，夜晚就喺返同一間房度瞓。記錄入面許東才嘅麵廠就係開向光明街。",
+      "en": "Ground-floor noodle works. No window, flour on the work surface, and the same room used for sleep at night. The recorded shop of Hui Tung Choy opened onto Kwong Ming Street.",
+      "ja": "地下は製麺所。窓はなく、粉が作業面を覆い、夜は同じ部屋に寝る。記録にある許東才の工場は光明街に開いていた。"
+    },
+    "bbq": {
+      "zh": "地下燒味工場。有金屬爐同吊起晒嘅燒味。深巷入面呢層嘅燈光係暖色嘅。",
+      "en": "Ground-floor roast-meat works. A metal furnace and meat on hooks. On the deep alleys this floor is lit warm.",
+      "ja": "地下は焼味の工場。金属の炉と、吊るした焼味。奥の路地のこの階は暖かい光。"
+    },
+    "tofu": {
+      "zh": "地下豆腐檔。同魚蛋、糖果工場一樣，都係喺唔見天日嗰層。",
+      "en": "Ground-floor tofu shop, on the sunless floor with the fish balls and the sweets.",
+      "ja": "地下は豆腐。日の差さない階で、魚団子や飴と並ぶ。"
+    },
+    "candy": {
+      "zh": "地下糖果工場。擺滿玻璃樽同糖盤，同魚蛋、豆腐一樣都喺唔見天日嗰層。",
+      "en": "Ground-floor sweet workshop. Jars and trays, on the sunless floor with the fish balls and the tofu.",
+      "ja": "地下は飴の作業場。瓶と盆。日の差さない階で、魚団子や豆腐と並ぶ。"
+    },
+    "plastic": {
+      "zh": "地下塑膠工場。膠盆疊晒喺工作檯隔籬。龍津後街呢類山寨家庭工場，多數藏喺深巷多過做街舖。",
+      "en": "Ground-floor plastics workshop. Basins are stacked beside the bench. A family workshop of the kind recorded on 龍津後街, more alley than shopfront.",
+      "ja": "地下はプラスチック工場。たらいを作業台の脇に積む。龍津後街に記録されたような家庭工場で、店先というより路地の作業場。"
+    },
+    "textile": {
+      "zh": "地下織布工場。啲布匹疊晒喺暗位。龍津路後期仲剩低呢類一個人開嘅細布廠。",
+      "en": "Ground-floor weaving. Bolts of cloth are stacked in the dark. Lung Chun Avenue still had one-person cloth workshops late on.",
+      "ja": "地下は織布。反物を暗い店内に積む。龍津路には、遅い時期まで一人の織元が残っていた。"
+    },
+    "joss": {
+      "zh": "地下香燭衣紙舖。賣香、紅燭同金銀衣紙，喺天后廟街一帶，唔係第二間廟嚟。",
+      "en": "Ground-floor joss and paper offerings: incense, red candles and gold paper, along 天后廟街. Not a second temple.",
+      "ja": "地下は線香と紙製品。線香、赤い蝋燭、金紙。天后廟街のあたり。別の廟ではない。"
+    },
+    "water": {
+      "zh": "地下水房。封咗大井之後，啲水都要喺樓下裝好儲起，再擔上去。入面係水龍頭、水糟同水桶，唔係八條喉嘅實際位置。",
+      "en": "Ground-floor water room. After the well was sealed, water was still drawn and stored downstairs, then carried up. The room shows a tap, a trough and buckets, not the positions of the eight pipes.",
+      "ja": "地下は水場。大井が封じられたあと、水は階下で受け、ため、楼上へ運んだ。部屋にあるのは蛇口と水槽と桶で、水管八本の位置ではない。"
+    },
+    "door": {
+      "zh": "地下係屋企門口，唔係舖頭。一道鐵閘加一盞燈膽。老人街同埋一米左右嘅橫巷，地下多數係住戶入口，唔寫門牌。",
+      "en": "A door, not a shop. A collapsible gate and a bulb. On Lo Yan Street and in the metre-wide lanes the ground floor is mostly where a household goes in. No house number.",
+      "ja": "地下は店ではなく扉。伸縮門と電球。老人街や幅一メートルほどの横巷では、地面は住居の入口であることが多い。番地は書かない。"
+    },
+    "stair": {
+      "zh": "舖頭隔籬條窄樓梯。石屎級由門口直接上樓，鐵閘摺埋一邊，頭頂吊住一盞燈膽。門框貼住紅紙寫「出入」同「平安」，唔寫門牌。",
+      "en": "The narrow stair beside the shop. Concrete steps rise in the opening, the collapsible gate is folded to one jamb, and a bulb hangs above. Red paper on the frame reads 出入 and 平安. No house number.",
+      "ja": "店の脇の狭い階段。コンクリートの段が入口から上がり、伸縮門は片側に畳んであり、上に電球が一つ。枠の赤い紙は出入と平安。番地は書かない。"
+    }
+  }
+}

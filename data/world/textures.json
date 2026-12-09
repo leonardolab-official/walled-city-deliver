@@ -1,0 +1,86 @@
+{
+  "facadeSize": 128,
+  "facadeSeedBase": 17,
+  "facadeSeedStep": 29,
+  "facadeTints": [
+    "#706e6a",
+    "#62615e",
+    "#7a7874",
+    "#565552",
+    "#6c6d6c",
+    "#76736e",
+    "#5e5d5c",
+    "#7e7c78",
+    "#666461",
+    "#5a5b5c",
+    "#72706d",
+    "#686764"
+  ],
+  "wallCoat": {
+    "minGray": 0.74,
+    "spanGray": 0.18
+  },
+  "wornFloor": {
+    "size": 256,
+    "seeds": {
+      "alley": 5351363,
+      "earth": 2920932,
+      "default": 9323547
+    },
+    "bases": {
+      "alley": "#2e2a24",
+      "default": "#322c24"
+    }
+  },
+  "wallMask": {
+    "width": 256,
+    "height": 128
+  },
+  "wearMaps": {
+    "pipe": {
+      "width": 32,
+      "height": 128,
+      "base": "#5a564c"
+    },
+    "bamboo": {
+      "width": 32,
+      "height": 128,
+      "base": "#ffb86a",
+      "nodeDark": "#c47a3a",
+      "nodeLight": "#ffe0a4"
+    },
+    "cloth": {
+      "width": 64,
+      "height": 96,
+      "base": "#7e786c"
+    },
+    "stone": {
+      "width": 64,
+      "height": 64,
+      "base": "#5e5a54"
+    },
+    "wood": {
+      "width": 64,
+      "height": 128,
+      "base": "#4e382c"
+    }
+  },
+  "roofKit": {
+    "size": 128,
+    "bases": {
+      "rust": "#6a4030",
+      "concrete": "#5a564e",
+      "shedMid": "#5c5852",
+      "shedValley": "#2a2824",
+      "shedShoulder": "#6e6a62",
+      "shedCrest": "#8e8a80",
+      "pot": "#6a3828",
+      "leaf": "#3a4630",
+      "cloth": "#7a7268",
+      "pipe": "#7a756c",
+      "rod": "#a49e94",
+      "angle": "#a89888",
+      "galv": "#6a6e68"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "files": {
+    "world.site": "./data/world/site.json",
+    "world.zonesLots": "./data/world/zones-lots.json",
+    "world.landmarksProps": "./data/world/landmarks-props.json",
+    "world.textures": "./data/world/textures.json",
+    "world.atmosphere": "./data/world/atmosphere.json",
+    "world.traffic": "./data/world/traffic.json",
+    "shops.trades": "./data/shops/trades.json",
+    "shops.signageCopy": "./data/shops/signage-copy.json",
+    "entities.characters": "./data/entities/characters.json",
+    "entities.props": "./data/entities/props.json",
+    "entities.crowdEvents": "./data/entities/crowd-events.json",
+    "gameplay.delivery": "./data/gameplay/delivery.json",
+    "gameplay.cameraViews": "./data/gameplay/camera-views.json",
+    "audio.audio": "./data/audio/audio.json",
+    "i18n.zh": "./data/i18n/zh.json",
+    "i18n.en": "./data/i18n/en.json",
+    "i18n.ja": "./data/i18n/ja.json"
+  }
+}

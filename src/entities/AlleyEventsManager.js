@@ -19,15 +19,20 @@ export class AlleyEventsManager {
     const pace = this.context.pace;
     const scene = this.context.renderEngine.scene;
     const camera = this.context.renderEngine.camera;
+    const eventsCfg = this.context.config && this.context.config.entities && this.context.config.entities.crowdEvents && this.context.config.entities.crowdEvents.events;
+    if (!eventsCfg) {
+      throw new Error("AlleyEventsManager requires CityContext.config.entities.crowdEvents.events");
+    }
     let alleySleep, alleyHeat, heat, HEAT_BEAT, GANG_WEAR, GANG_PLAZAS, GANG_X0, GANG_X1;
     let GANG_Z0, GANG_Z1, gangFight, gang, roofKids, roofVisit;
 
 
 // Ah Lung and Hatchet Wah chase. Little Kwok or Spiky Wai runs, and looks back.
 function heatCastWear(nights) {
-  const flee = (nights & 1) ? __bus.STUDIO.wai : __bus.STUDIO.kwok;
-  const lead = (nights & 1) ? __bus.STUDIO.wah : __bus.STUDIO.lung;
-  const wing = (nights & 1) ? __bus.STUDIO.lung : __bus.STUDIO.wah;
+  const pair = (nights & 1) ? eventsCfg.heat.cast.odd : eventsCfg.heat.cast.even;
+  const flee = __bus.STUDIO[pair.flee];
+  const lead = __bus.STUDIO[pair.lead];
+  const wing = __bus.STUDIO[pair.wing];
   return [
     __bus.wearCopy(flee, { role: "run", gait: "walk", prop: null }),
     __bus.wearCopy(wing, { role: "shove", gait: "walk" }),
@@ -1009,12 +1014,13 @@ function stepGangFight(now, dt) {
 // Passed out across an alley before morning. The body lies from wall to wall,
 // and the path is closed until eight. The same places each night.
 function sleepWear(n) {
-  return __bus.wearCopy((n & 1) ? __bus.STUDIO.leung : __bus.STUDIO.choi, { gait: "walk", role: null });
+  const key = (n & 1) ? eventsCfg.sleepers.oddKey : eventsCfg.sleepers.evenKey;
+  return __bus.wearCopy(__bus.STUDIO[key], { gait: "walk", role: null });
 }
 
 function sleepNight() {
   const h = __bus.clockHour();
-  return h < 8.5 || h >= 23.5;
+  return h < eventsCfg.sleepers.wakeHour || h >= eventsCfg.sleepers.sleepHour;
 }
 
 // The void rectangle is wider than the walls you walk between. A body placed
@@ -1191,20 +1197,23 @@ function sleepSpan(path, along) {
   const right = sleepWall(path, along, 1);
   if (left == null || right == null) return null;
   const width = left + right;
+  const range = eventsCfg.sleepers.laneWidthRange;
   // A lane a body can lie across. A wide street stays open.
-  if (width < 0.95 || width > 2.2) return null;
+  if (width < range[0] || width > range[1]) return null;
   return { left: left, right: right, width: width };
 }
 
 function gatherSleepSpots() {
   const spots = [];
   const paths = [];
+  const maxSpots = eventsCfg.sleepers.maxSpots;
+  const minSep = eventsCfg.sleepers.minSeparation;
   for (let i = 0; i < __bus.streetPaths.length; i++) {
     const p = __bus.streetPaths[i];
     if (p.world || p.b - p.a < 8 || p.thick < 1.35) continue;
     paths.push(p);
   }
-  for (let i = 0; i < paths.length && spots.length < 7; i++) {
+  for (let i = 0; i < paths.length && spots.length < maxSpots; i++) {
     const path = paths[i];
     const span = path.b - path.a;
     let placed = false;
@@ -1216,7 +1225,7 @@ function gatherSleepSpots() {
       if (__bus.walkBlocked(spot.x, spot.z, { pad: 0.02, bodies: false })) continue;
       let clash = false;
       for (let s = 0; s < spots.length; s++) {
-        if (Math.hypot(spots[s].x - spot.x, spots[s].z - spot.z) < 8) clash = true;
+        if (Math.hypot(spots[s].x - spot.x, spots[s].z - spot.z) < minSep) clash = true;
       }
       if (clash) continue;
       spot.wear = sleepWear(spots.length);
@@ -1405,8 +1414,9 @@ function dropHeatMeshes() {
 // There is no chair up here.
 function roofKidsOut() {
   const hour = __bus.clockHour();
+  const rk = eventsCfg.rooftopKids;
   // 13/24 does not land on 13 in binary, so 1:00 pm needs a little slack; kids head indoors during rain.
-  return hour + 1e-4 >= 13 && hour < 18 && __bus.wxNow.rain <= 0.35;
+  return hour + 1e-4 >= rk.startHour && hour < rk.endHour && __bus.wxNow.rain <= rk.maxRain;
 }
 
 function roofBoxClear(group, x, z, pad) {
@@ -1573,7 +1583,8 @@ function spawnRoofVisit(opt) {
     clearRoofVisit();
     if (__bus.roofStay) __bus.roofStay.kidsOut = true;
   }
-  const n = 2 + ((Math.random() * 3) | 0);
+  const rk = eventsCfg.rooftopKids;
+  const n = rk.minKids + ((Math.random() * rk.extraKidsCount) | 0);
   const x0 = target.x0, x1 = target.x1, z0 = target.z0, z1 = target.z1;
   if (!(x1 - x0 > 1.2) || !(z1 - z0 > 1.2)) return;
   const deckY = target.y;
@@ -1817,47 +1828,22 @@ alleySleep = null;
 // are dropped together, and only after the last of them has left the lens.
 alleyHeat = [];
 heat = { phase: "quiet", nights: 0, prev: null, rolled: false, decided: false, want: false, t: 0, spot: null, leaving: false };
-HEAT_BEAT = {
-  run: [
-    { t: 0, act: "smoke" },
-    { t: 1.35, act: "gaze" },
-    { t: 2.15, act: "talk" },
-    { t: 3.45, act: "point" },
-    { t: 4.7, act: "smoke" }
-  ],
-  shove: [
-    { t: 0, act: "talk" },
-    { t: 1.15, act: "point" },
-    { t: 2.4, act: "talk" },
-    { t: 3.45, act: "stoop" },
-    { t: 4.6, act: "point" }
-  ],
-  follow: [
-    { t: 0, act: "point" },
-    { t: 1.6, act: "talk" },
-    { t: 3.1, act: "point" },
-    { t: 4.45, act: "talk" }
-  ]
-};
+HEAT_BEAT = eventsCfg.heat.beats;
 // A fight on the street in front of 天后廟, from one until three. The
 // number is fixed for the night, between five and eight. The bodies are
 // a separate cast from the alley chase. They are built only fully off the
 // lens, two a frame, and only while someone is on the street nearby. After
 // three, or once the street is left, a body that is still in the picture
 // keeps going until the lens has left it.
-GANG_WEAR = [__bus.STUDIO.fei, __bus.STUDIO.wah, __bus.STUDIO.wai, __bus.STUDIO.hung, __bus.STUDIO.lung, __bus.STUDIO.fei, __bus.STUDIO.wah, __bus.STUDIO.wai];
+GANG_WEAR = eventsCfg.gang.wearKeys.map(function (key) { return __bus.STUDIO[key]; });
 // The hall door is at z 25.42 and the iron gate at z 26.47. The open court
 // in front of 天后廟 runs south of that gate to about z 29.7. Pairs stand
 // in that court at their own angle and their own count, not on two lines.
-GANG_PLAZAS = [
-  { x0: 124.25, x1: 128.75, z0: 27.45, z1: 29.50 }, // Tin Hau Temple court
-  { x0: 93.80,  x1: 100.20, z0: 85.10, z1: 86.70 }, // Yamen gatehouse south plaza
-  { x0: 135.80, x1: 141.20, z0: 92.80, z1: 95.80 }  // Kwong Ming St / Lung Chun Ave junction
-];
-GANG_X0 = 124.25, GANG_X1 = 128.75;
-GANG_Z0 = 27.45, GANG_Z1 = 29.5;
+GANG_PLAZAS = eventsCfg.gang.plazas;
+GANG_X0 = GANG_PLAZAS[0].x0, GANG_X1 = GANG_PLAZAS[0].x1;
+GANG_Z0 = GANG_PLAZAS[0].z0, GANG_Z1 = GANG_PLAZAS[0].z1;
 gangFight = [];
-gang = { nights: 0, prev: null, rolled: false, count: 0, leaving: false, t: 0, plaza: GANG_PLAZAS[0] };;
+gang = { nights: 0, prev: null, rolled: false, count: 0, leaving: false, t: 0, plaza: GANG_PLAZAS[0] };
       },
       // Stage 2
       () => {

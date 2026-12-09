@@ -17,6 +17,12 @@ export class ShopBuilder {
     const THREE = this.context.THREE;
     const mulberry32 = PRNG.mulberry32;
     const renderer = this.context.renderEngine.renderer;
+    const tradesCfg = this.context.config && this.context.config.shops.trades;
+    const copyCfg = this.context.config && this.context.config.shops.signageCopy;
+    const landmarksCfg = this.context.config && this.context.config.world.landmarksProps;
+    if (!tradesCfg || !copyCfg || !landmarksCfg) {
+      throw new Error("ShopBuilder requires CityContext.config.{shops,world.landmarksProps}");
+    }
     let SHOP_FONT, SHOP_KIND, SHOP_HOURS, SHOP_HOUR_KIND, SHOP_HOUR_ID, SHOP_MIX, SHOP_COPY, shopGlow;
     let shopCache, shopFinish, shopGeo, shopQueue, NORTH_WALK_Y, massBuckets, shopCheeks, shopCheekGrid;
     let CHEEK_CELL, SHOP_ROOM_MAX, laneMouths, SHOP_SEAT, shopPosts, shopFronts, massAnchors, anchorGrid;
@@ -186,22 +192,23 @@ function buildShopFinish() {
     }
   });
   const offset = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, clippingPlanes: __bus.clips };
+  const fc = tradesCfg.finishColors;
   const finish = {
-    timber: new THREE.MeshStandardMaterial(Object.assign({ map: timberMap, color: 0x6a5040, roughness: 0.94, metalness: 0.02 }, offset)),
-    metal: new THREE.MeshStandardMaterial(Object.assign({ map: metalMap, color: 0x4a4038, roughness: 0.92, metalness: 0.08 }, offset)),
-    plaster: new THREE.MeshStandardMaterial({ map: plasterMap, color: 0xb4aea4, roughness: 0.96, metalness: 0.02, clippingPlanes: __bus.clips }),
-    concrete: new THREE.MeshStandardMaterial({ map: concreteMap, color: 0xb0aaa2, roughness: 0.97, metalness: 0.02, clippingPlanes: __bus.clips }),
-    mosaic: new THREE.MeshStandardMaterial({ map: mosaicMap, color: 0xc8c0b0, roughness: 0.88, metalness: 0.02, clippingPlanes: __bus.clips }),
-    shopTile: new THREE.MeshStandardMaterial({ map: shopTileMap, color: 0xc4b8a4, roughness: 0.86, metalness: 0.02, clippingPlanes: __bus.clips }),
+    timber: new THREE.MeshStandardMaterial(Object.assign({ map: timberMap, color: fc.timber, roughness: 0.94, metalness: 0.02 }, offset)),
+    metal: new THREE.MeshStandardMaterial(Object.assign({ map: metalMap, color: fc.metal, roughness: 0.92, metalness: 0.08 }, offset)),
+    plaster: new THREE.MeshStandardMaterial({ map: plasterMap, color: fc.plaster, roughness: 0.96, metalness: 0.02, clippingPlanes: __bus.clips }),
+    concrete: new THREE.MeshStandardMaterial({ map: concreteMap, color: fc.concrete, roughness: 0.97, metalness: 0.02, clippingPlanes: __bus.clips }),
+    mosaic: new THREE.MeshStandardMaterial({ map: mosaicMap, color: fc.mosaic, roughness: 0.88, metalness: 0.02, clippingPlanes: __bus.clips }),
+    shopTile: new THREE.MeshStandardMaterial({ map: shopTileMap, color: fc.shopTile, roughness: 0.86, metalness: 0.02, clippingPlanes: __bus.clips }),
     pane: new THREE.MeshStandardMaterial({
-      map: paneMap, color: 0xd8d2c2, roughness: 0.34, metalness: 0.05,
+      map: paneMap, color: fc.pane, roughness: 0.34, metalness: 0.05,
       transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: __bus.clips
     }),
-    sack: new THREE.MeshStandardMaterial({ map: sackMap, color: 0xa89068, roughness: 0.92, metalness: 0, clippingPlanes: __bus.clips }),
-    crateWood: new THREE.MeshStandardMaterial({ map: timberMap, color: 0x8a6848, roughness: 0.84, metalness: 0, clippingPlanes: __bus.clips }),
-    cratePlastic: new THREE.MeshStandardMaterial({ color: 0x243444, roughness: 0.82, metalness: 0.02, clippingPlanes: __bus.clips }),
-    chair: new THREE.MeshStandardMaterial({ map: __bus.clothWearMap(), color: 0x6e6c64, roughness: 0.9, metalness: 0.02, clippingPlanes: __bus.clips }),
-    shelf: new THREE.MeshStandardMaterial({ color: 0x6a4030, roughness: 0.84, metalness: 0, clippingPlanes: __bus.clips })
+    sack: new THREE.MeshStandardMaterial({ map: sackMap, color: fc.sack, roughness: 0.92, metalness: 0, clippingPlanes: __bus.clips }),
+    crateWood: new THREE.MeshStandardMaterial({ map: timberMap, color: fc.crateWood, roughness: 0.84, metalness: 0, clippingPlanes: __bus.clips }),
+    cratePlastic: new THREE.MeshStandardMaterial({ color: fc.cratePlastic, roughness: 0.82, metalness: 0.02, clippingPlanes: __bus.clips }),
+    chair: new THREE.MeshStandardMaterial({ map: __bus.clothWearMap(), color: fc.chair, roughness: 0.9, metalness: 0.02, clippingPlanes: __bus.clips }),
+    shelf: new THREE.MeshStandardMaterial({ color: fc.shelf, roughness: 0.84, metalness: 0, clippingPlanes: __bus.clips })
   };
   __bus.attachBoxTile(finish.timber, 0.36, 0.022, 0);
   __bus.attachBoxTile(finish.metal, 0.2, 0.01, 0);
@@ -565,7 +572,7 @@ function awningMat(style, salt) {
     c.width = 256; c.height = 128;
     const g = c.getContext("2d");
     if (style === "zinc") {
-      g.fillStyle = "#4e4c46";
+      g.fillStyle = tradesCfg.awnings.zincBase;
       g.fillRect(0, 0, 256, 128);
       g.strokeStyle = "rgba(24,20,16,0.55)";
       for (let y = 8; y < 128; y += 10) {
@@ -577,7 +584,8 @@ function awningMat(style, salt) {
       g.fillStyle = "rgba(20,16,12,0.28)";
       g.fillRect(0, 0, 256, 128);
     } else {
-      const cols = salt === 1 ? ["#6a3028", "#a89880"] : salt === 2 ? ["#1c3842", "#8e989e"] : ["#2a4036", "#948e82"];
+      const stripes = tradesCfg.awnings.canvasStripes;
+      const cols = salt === 1 ? stripes[1] : salt === 2 ? stripes[2] : stripes[0];
       for (let x = 0; x < 256; x += 32) {
         g.fillStyle = cols[(x / 32) % 2];
         g.fillRect(x, 0, 32, 128);
@@ -596,9 +604,9 @@ function barberPoleMat() {
     const c = document.createElement("canvas");
     c.width = 32; c.height = 128;
     const g = c.getContext("2d");
-    const cols = ["#9d1c1c", "#f4f1ea", "#1a3a6b"];
+    const cols = tradesCfg.awnings.barberPole;
     for (let i = 0; i < 12; i++) {
-      g.fillStyle = cols[i % 3];
+      g.fillStyle = cols[i % cols.length];
       g.fillRect(0, i * (128 / 12), 32, 128 / 12 + 1);
     }
     return new THREE.MeshStandardMaterial({ map: shopCanvasTex(c), roughness: 0.42, metalness: 0.1 });
@@ -995,15 +1003,19 @@ function sitY(x, z, localMin, scaleY) {
 }
 
 function massCovers(px, pz, x, z, w, d) {
+  const yc = landmarksCfg.compound.youthCentre;
+  const yh = landmarksCfg.compound.yiHokBuilding;
+  const ec = landmarksCfg.compound.elderCentre;
+  const yg = landmarksCfg.compound.yamenGate;
   // Youth centre, full width of the plate.
-  if (px > 82 && px < 123.18 && pz > 39.05 && pz < 51.48) return true;
+  if (px > yc.x && px < yc.x + yc.w && pz > yc.z && pz < yc.z + yc.d) return true;
   // 義學大樓, west plate, ending where the gate starts.
-  if (px > 82 && px < 99.24 && pz > 51.43 && pz < 78.3) return true;
+  if (px > yh.x && px < yh.x + yh.w && pz > yh.z && pz < yh.z + yh.d) return true;
   // Old people's centre, east plate, notch cut for the gate.
-  if (px > 99.18 && px < 123.18 && pz > 51.43 && pz < 78.25) return true;
-  if (px > 103.42 && px < 123.18 && pz > 78.25 && pz < 84.55) return true;
+  if (px > ec.x && px < ec.x + ec.w && pz > ec.z && pz < ec.z + ec.mainD) return true;
+  if (px > ec.southExtensionX0 && px < ec.eastX1 && pz > ec.southExtensionZ0 && pz < ec.southExtensionZ1) return true;
   // Yamen gatehouse, south of the school, opening south.
-  if (px > 91.15 && px < 103.42 && pz > 78.22 && pz < 84.55) return true;
+  if (px > yg.x && px < yg.x + yg.w && pz > yg.z && pz < yg.z + yg.d) return true;
   if (px > __bus.TEMPLE_X && px < __bus.TEMPLE_X + __bus.TEMPLE_W && pz > __bus.TEMPLE_Z && pz < __bus.TEMPLE_Z + __bus.TEMPLE_D) return true;
   if (!massBuckets) return false;
   const ix = Math.floor(px), iz = Math.floor(pz);
@@ -1033,8 +1045,10 @@ function probeFace(x, z, w, d, face, along) {
   const t = along < 0.012 ? 0.012 : along > 0.988 ? 0.988 : along;
   const origin = facePose(x, z, w, d, face, t, 0.06, 0);
   if (massCovers(origin.x, origin.z, x, z, w, d)) return { kind: "mass" };
-  if (Math.hypot(origin.x - 57.75, origin.z - 74.25) < 2.2) return { kind: "mass" };
-  if (Math.hypot(origin.x - 21.2, origin.z - 99) < 2.0) return { kind: "mass" };
+  const gw = landmarksCfg.greatWell;
+  const sh = landmarksCfg.shrine;
+  if (Math.hypot(origin.x - gw.x, origin.z - gw.z) < gw.probeClearRadius) return { kind: "mass" };
+  if (Math.hypot(origin.x - sh.x, origin.z - sh.z) < sh.probeClearRadius) return { kind: "mass" };
   const dir = faceDir(face);
   // The nearest other building along this ray, and the first named lane.
   // A neighbour against the wall closes it. A neighbour across a gap a person
@@ -1143,14 +1157,16 @@ function faceOpenRuns(x, z, w, d, face, allowSlit) {
 function intervalClear(x, z, w, d, face, m0, m1, out) {
   const span = (face === "n" || face === "s") ? w : d;
   if (!(span > 0) || m1 - m0 < 0.4) return false;
+  const gw = landmarksCfg.greatWell;
+  const sh = landmarksCfg.shrine;
   const steps = Math.max(2, Math.ceil((m1 - m0) / 0.28));
   for (let i = 0; i <= steps; i++) {
     const along = (m0 + (m1 - m0) * (i / steps)) / span;
     for (let o = -0.02; o <= out; o += 0.12) {
       const p = facePose(x, z, w, d, face, along, o, 0);
       if (massCovers(p.x, p.z, x, z, w, d)) return false;
-      if (Math.hypot(p.x - 57.75, p.z - 74.25) < 1.6) return false;
-      if (Math.hypot(p.x - 21.2, p.z - 99) < 1.5) return false;
+      if (Math.hypot(p.x - gw.x, p.z - gw.z) < 1.6) return false;
+      if (Math.hypot(p.x - sh.x, p.z - sh.z) < 1.5) return false;
     }
   }
   return true;
@@ -1158,8 +1174,10 @@ function intervalClear(x, z, w, d, face, m0, m1, out) {
 
 function frontBlocked(x, z, w, d, face) {
   const p = facePose(x, z, w, d, face, 0.5, 0.2, 0);
-  if (Math.hypot(p.x - 57.75, p.z - 74.25) < 2.2) return true;
-  if (Math.hypot(p.x - 21.2, p.z - 99) < 2.0) return true;
+  const gw = landmarksCfg.greatWell;
+  const sh = landmarksCfg.shrine;
+  if (Math.hypot(p.x - gw.x, p.z - gw.z) < gw.probeClearRadius) return true;
+  if (Math.hypot(p.x - sh.x, p.z - sh.z) < sh.probeClearRadius) return true;
   return false;
 }
 
@@ -1196,9 +1214,9 @@ function bayOnFace(x, z, w, d, face, a0, a1) {
 // concrete or one long shutter, reads as a thin shop stranded on the block.
 function shopBayCount(span) {
   // Authentic 1980s Kowloon Walled City shopfronts: wall-to-wall ~1.75–3.75 m bays.
-  const bay = 2.95;
-  const widest = 3.75;
-  const narrowest = 1.75;
+  const bay = tradesCfg.baySizing.target;
+  const widest = tradesCfg.baySizing.widest;
+  const narrowest = tradesCfg.baySizing.narrowest;
   let n = Math.max(1, Math.round(span / bay));
   if (span / n > widest) n = Math.ceil(span / widest);
   if (n > 1 && span / n < narrowest) n = Math.max(1, Math.floor(span / narrowest));
@@ -1227,8 +1245,8 @@ function planShopFace(x, z, w, d, face, run) {
     const picked = chooseShop(zoneId, bay.x + bay.w * 0.5, bay.z + bay.d * 0.5, 0x9e3779b9 + i * 17 + Math.floor(a0 * 13));
     // Only split off a residential door when BOTH a realistic 1.38 m door bay
     // and a >= 1.85 m neighbour shop fit cleanly, so every door cut clears minHoleW.
-    const doorBay = 1.38;
-    const splitGap = 0.08;
+    const doorBay = tradesCfg.baySizing.doorBay;
+    const splitGap = tradesCfg.baySizing.splitGap;
     if (picked.kind === "door" && (s1 - s0) >= doorBay + splitGap + 1.85) {
       const doorW = Math.min(1.50, (s1 - s0) - splitGap - 1.85);
       let left = __bus.lotRoll(s0, s1, 0x0d00) < 0.5;
@@ -3056,10 +3074,11 @@ function stairStripMat(side) {
     const c = document.createElement("canvas");
     c.width = W; c.height = H;
     const g = c.getContext("2d");
-    g.fillStyle = "#7a2e28";
+    const strips = copyCfg.stairStrips;
+    g.fillStyle = strips.bg;
     g.fillRect(0, 0, W, H);
-    const chars = side === 0 ? ["出", "入"] : ["平", "安"];
-    chars.forEach((ch, i) => paintWord(g, ch, W * 0.5, 76 + i * 88, 74, "#f3e6c8"));
+    const chars = side === 0 ? strips.left : strips.right;
+    chars.forEach((ch, i) => paintWord(g, ch, W * 0.5, 76 + i * 88, 74, strips.ink));
     g.fillStyle = "rgba(62,36,22,0.5)";
     g.fillRect(0, 0, W, 26);
     g.fillRect(0, H - 40, W, 40);
@@ -3484,33 +3503,8 @@ function alignStreetSides() {
 // A shop frontage keeps a narrow stair at one jamb: the 1987 photographs show
 // the steps, a collapsible gate and a bulb, and no house number.
 // Girard and Lambot, City of Darkness; Lu Jin, 九龍城寨史話; the 1983 welfare-association count.
-SHOP_FONT = '"PingFang HK", "Songti TC", "PMingLiU", "Noto Serif CJK JP", serif';
-SHOP_KIND = {
-  dentist:    { use: "clinic", words: ["牙科", "牙醫", "鑲牙", "脫牙"], blade: "#f3efe4", ink: "#9d1c1c", fascia: "#f4f0e6", inkF: "#8d1a1a", glass: true, stack: 5, tube: 0xe7f1f4 },
-  doctor:     { use: "clinic", words: ["醫務", "西醫"], blade: "#f4f7f5", ink: "#9d1c1c", fascia: "#f7f7f4", inkF: "#9d1c1c", glass: true, stack: 3, tube: 0xe7f1f4 },
-  pharmacy:   { use: "clinic", words: ["藥房"], blade: "#f3efe4", ink: "#6a1c14", fascia: "#6a2a24", inkF: "#f3e6c8", tube: 0xf0e6c8 },
-  bonesetter: { use: "clinic", words: ["跌打"], blade: "#f0e2c8", ink: "#6a1c14", fascia: "#8d2a22", inkF: "#f3e6c8", tube: 0xf0e2c0 },
-  herbal:     { use: "clinic", words: ["涼茶"], blade: "#1e3a32", ink: "#e6d48a", fascia: "#1c3830", inkF: "#e7d48a", tube: 0xf2e6b0 },
-  grocery:    { use: "shop", words: ["士多"], blade: "#f2efe6", ink: "#1c1a17", fascia: "#a33a30", inkF: "#f6f1e4", awning: "canvas", crates: true, tube: 0xe4eef2 },
-  rice:       { use: "shop", words: ["米舖"], blade: "#e6dcc4", ink: "#2a2418", fascia: "#b09058", inkF: "#2a2114", awning: "canvas", sacks: true, tube: 0xf0e6c8 },
-  cafe:       { use: "shop", words: ["冰室"], blade: "#f4f1ea", ink: "#1a3a6b", fascia: "#1e4a3a", inkF: "#f3efe2", awning: "canvas", stools: true, tube: 0xffe2b8 },
-  barber:     { use: "shop", words: ["理髮"], blade: "#f7f4ee", ink: "#142033", fascia: "#2a3340", inkF: "#f4efe6", awning: "canvas", tube: 0xf2efe6 },
-  electrical: { use: "shop", words: ["電器"], blade: "#eef3f6", ink: "#16324a", fascia: "#24506a", inkF: "#f2f6f8", tube: 0xe4eef2 },
-  hardware:   { use: "factory", words: ["五金"], blade: "#d7d2c8", ink: "#1c1a17", fascia: "#3e4650", inkF: "#f0e6c8", awning: "zinc", tube: 0xe4e6e2 },
-  mahjong:    { use: "shop", words: ["麻雀"], blade: "#1a6b3c", ink: "#f4f1ea", fascia: "#145c34", inkF: "#f3efe2", dim: true, tube: 0xa8c4ae },
-  paikau:     { use: "shop", words: ["牌九"], blade: "#6a1820", ink: "#f0d78a", fascia: "#4a1218", inkF: "#f0d78a", dim: true, tube: 0xd2bea0 },
-  dogmeat:    { use: "food", words: ["狗肉"], blade: "#f2efe6", ink: "#6a1c14", fascia: "#8a3030", inkF: "#f6efe4", awning: "canvas", stools: true, tube: 0xffd2aa },
-  fishball:   { use: "food", words: ["魚蛋", "魚漿"], blade: "#e7e2d4", ink: "#1c3a44", fascia: "#2a4038", inkF: "#e7f0ea", awning: "zinc", workshop: true, tube: 0xd7e4b8 },
-  noodle:     { use: "food", words: ["麵廠"], blade: "#f0eadc", ink: "#3a3428", fascia: "#c4b49a", inkF: "#2a241c", awning: "zinc", workshop: true, tube: 0xf0e2c0 },
-  bbq:        { use: "food", words: ["燒味"], blade: "#f3e6c4", ink: "#6a1a12", fascia: "#8d2218", inkF: "#f6e7c4", awning: "zinc", hanging: true, stools: true, tube: 0xffcc90 },
-  tofu:       { use: "food", words: ["豆腐"], blade: "#f4f1ea", ink: "#2a3a30", fascia: "#d9d4c6", inkF: "#243028", awning: "zinc", workshop: true, tube: 0xe7f0e4 },
-  candy:      { use: "food", words: ["糖果"], blade: "#f7e27a", ink: "#6a1830", fascia: "#c44a58", inkF: "#fff6d8", awning: "canvas", tube: 0xffe4c0 },
-  plastic:    { use: "factory", words: ["塑膠"], blade: "#d5d8d4", ink: "#1c241c", fascia: "#3a4038", inkF: "#e6e2d4", awning: "zinc", workshop: true, tube: 0xd5e0d0 },
-  textile:    { use: "factory", words: ["織布"], blade: "#e6e0d4", ink: "#2a241c", fascia: "#4a4038", inkF: "#f0e6d4", awning: "zinc", workshop: true, tube: 0xe0e6ea },
-  joss:       { use: "shop", words: ["香燭"], blade: "#f0d56a", ink: "#6a1418", fascia: "#a32028", inkF: "#f6e7a8", tube: 0xffe0a0 },
-  water:      { use: "service", words: ["水房"], blade: "#d5dde2", ink: "#1a3040", fascia: "#3d4a55", inkF: "#e6eef2", tube: 0xd5e0ea },
-  door:       { use: "home", words: [], stack: 0 }
-};
+SHOP_FONT = tradesCfg.font;
+SHOP_KIND = tradesCfg.kinds;
 // One span for each trade. The close is the first hour the gate is down.
 // When the close is not later than the open, the gate stays up through the night.
 // Clinics keep office hours. Rice, hardware and the workshops follow the
@@ -3519,184 +3513,19 @@ SHOP_KIND = {
 // the night. The dog-meat stall covers supper until the morning works are
 // open. Mahjong and pai kau run from afternoon until those fires are up.
 // The handoff is an hour, so an order can be taken at every hour.
-SHOP_HOURS = {
-  dentist:    [10, 20],
-  doctor:     [9, 21],
-  pharmacy:   [9, 23],
-  bonesetter: [10, 21],
-  herbal:     [8, 2],
-  grocery:    [7, 22],
-  rice:       [8, 19],
-  cafe:       [6, 5],
-  barber:     [10, 20],
-  electrical: [10, 20],
-  hardware:   [8, 19],
-  mahjong:    [13, 5],
-  paikau:     [14, 5],
-  dogmeat:    [17, 6],
-  fishball:   [4, 18],
-  noodle:     [4, 19],
-  bbq:        [9, 22],
-  tofu:       [4, 15],
-  candy:      [9, 18],
-  plastic:    [8, 20],
-  textile:    [8, 20],
-  joss:       [7, 21],
-  water:      [4, 21]
-};
+SHOP_HOURS = tradesCfg.hours;
 SHOP_HOUR_KIND = [""];
 SHOP_HOUR_ID = { "": 0 };
 Object.keys(SHOP_HOURS).forEach(kind => {
   SHOP_HOUR_ID[kind] = SHOP_HOUR_KIND.length;
   SHOP_HOUR_KIND.push(kind);
 });
-SHOP_MIX = {
-  west:   [["dentist", 0.56], ["doctor", 0.16], ["pharmacy", 0.08], ["bonesetter", 0.07], ["herbal", 0.05], ["grocery", 0.05], ["barber", 0.03]],
-  kwong:  [["fishball", 0.24], ["noodle", 0.20], ["bbq", 0.16], ["tofu", 0.08], ["candy", 0.06], ["plastic", 0.14], ["hardware", 0.06], ["textile", 0.06]],
-  tsun:   [["grocery", 0.14], ["cafe", 0.14], ["mahjong", 0.12], ["pharmacy", 0.08], ["bbq", 0.08], ["barber", 0.08], ["rice", 0.06], ["dogmeat", 0.06], ["paikau", 0.05], ["electrical", 0.07], ["herbal", 0.06], ["bonesetter", 0.06]],
-  chun:   [["grocery", 0.18], ["plastic", 0.12], ["fishball", 0.10], ["textile", 0.10], ["cafe", 0.10], ["rice", 0.08], ["barber", 0.08], ["pharmacy", 0.08], ["electrical", 0.06], ["herbal", 0.05], ["door", 0.05]],
-  shing:  [["grocery", 0.14], ["hardware", 0.14], ["dentist", 0.10], ["barber", 0.10], ["cafe", 0.08], ["plastic", 0.08], ["textile", 0.08], ["rice", 0.08], ["electrical", 0.08], ["pharmacy", 0.06], ["door", 0.06]],
-  well:   [["grocery", 0.26], ["rice", 0.14], ["herbal", 0.12], ["water", 0.20], ["cafe", 0.08], ["door", 0.20]],
-  // Outer roads, c. 1987 photographs. Not a shop-by-shop survey.
-  // North is Tung Tau Tsuen Road: Girard’s facade and Suddaby, both 1987, dentists at street level.
-  // East is Tung Tsing Road, a thinner run of the same trades.
-  // South is Carpenter Road, a shopping street outside the wall, not Lung Tsun Road.
-  tau:    [["dentist", 0.48], ["doctor", 0.22], ["pharmacy", 0.12], ["bonesetter", 0.08], ["herbal", 0.05], ["grocery", 0.05]],
-  tsing:  [["dentist", 0.22], ["doctor", 0.14], ["grocery", 0.18], ["pharmacy", 0.12], ["cafe", 0.10], ["barber", 0.08], ["hardware", 0.08], ["rice", 0.08]],
-  carpenter: [["grocery", 0.22], ["cafe", 0.14], ["pharmacy", 0.12], ["hardware", 0.12], ["rice", 0.10], ["barber", 0.10], ["herbal", 0.08], ["electrical", 0.06], ["bonesetter", 0.06]],
-  saitau:    [["dentist", 0.24], ["doctor", 0.12], ["grocery", 0.18], ["cafe", 0.12], ["hardware", 0.10], ["barber", 0.08], ["herbal", 0.08], ["plastic", 0.08]],
-  loyan:  [["door", 0.60], ["grocery", 0.14], ["herbal", 0.10], ["doctor", 0.08], ["bonesetter", 0.08]],
-  temple: [["joss", 0.32], ["grocery", 0.16], ["herbal", 0.12], ["cafe", 0.08], ["door", 0.32]],
-  szkung: [["door", 0.72], ["joss", 0.16], ["grocery", 0.12]],
-  lane:   [["door", 0.64], ["plastic", 0.14], ["textile", 0.08], ["water", 0.08], ["grocery", 0.06]]
-};
-SHOP_COPY = {
-  dentist: {
-    zh: "地下牙醫舖。無牌診所沿住有光嘅地方，將啲招牌疊高幾層。相入面最密係東頭村道北面外牆；城寨入面就以西城路最多，龍城路都有。模型唔會將舖名亂安落冇測繪嘅舖位度。一九七〇年《香港年鑑》記黃景志牙醫喺東頭村道二十五號，嗰度係外街門牌。",
-    en: "Ground-floor dentist. Unlicensed clinics stacked signs where there was light. The densest run in the photographs is the north front on Tung Tau Tsuen Road; inside, West City Road has the most, and Lung Shing Road has them too. The model does not pin a recorded name to an unsurveyed bay. The 1970 Hong Kong yearbook places the dentist Wong King-chi at 25 Tung Tau Tsuen Road, an address on the outer street.",
-    ja: "地下は歯科。無免許の診療所が、光のある場所に招牌を重ねた。写真で最も密なのは東頭村道に面した北の外壁。城内では西城路が最も多く、龍城路にもある。測っていない位置に店名は置かない。一九七〇年の『香港年鑑』は、黄景志の歯科を東頭村道二十五号に置く。外の通りの番地である。"
-  },
-  doctor: {
-    zh: "地下醫務所。牌照多數係內地嘅，或者根本冇牌，舖頭多數開喺有光嘅街度。",
-    en: "Ground-floor doctor. A licence, when there was one, was from the mainland, and many had none. These rooms took the lit streets.",
-    ja: "地下は医院。免許は大陸のものか無免許で、光の入る街に面した。"
-  },
-  pharmacy: {
-    zh: "地下藥房。成幅牆都係細櫃桶，櫃面擺滿藥樽。龍津道有街坊由一九五〇年代一直開到清拆前。",
-    en: "Ground-floor dispensary. A wall of small drawers, bottles on the counter. On Lung Tsun Road a recorded shop of this kind ran from the 1950s until clearance.",
-    ja: "地下は薬房。小さな引き出しの壁と、カウンターの瓶。龍津道では一九五〇年代から清拆まで続いた店が記録にある。"
-  },
-  bonesetter: {
-    zh: "地下跌打館。整親或者做開粗重工夫嘅人都會嚟呢度。架上面係跌打酒同白布卷。",
-    en: "Ground-floor bonesetter. People came with work injuries, and with the strain of heavy labour. Bottles and rolls of cloth sit on the shelves.",
-    ja: "地下は跌打。仕事の怪我と、力仕事で痛めた体を見てもらう店。棚には瓶と布の巻。"
-  },
-  herbal: {
-    zh: "地下涼茶舖。個大金屬茶壺擺喺暗角位。模型唔會將舖名寫落冇測繪嘅位置度。",
-    en: "Ground-floor herbal-tea shop. Large metal urns sit in the dark. No shop name is pinned to an unsurveyed bay.",
-    ja: "地下は涼茶の店。大きな金属の壺を暗い店内に置く。測っていない位置に店名は置かない。"
-  },
-  grocery: {
-    zh: "地下士多。雜貨舖嚟，收工之後好多時就係屋企客廳。相入面仲見到有隻貓瞓喺櫃面。",
-    en: "Ground-floor grocer. Often the living room after work. One photographed counter had a cat on it.",
-    ja: "地下は雑貨。仕事のあと居間を兼ねた。写真にはカウンターの猫も残る。"
-  },
-  rice: {
-    zh: "地下米舖。麻包米疊高晒喺舖入面，街邊再放多幾包。",
-    en: "Ground-floor rice shop. Sacks are stacked inside, and a few more sit at the street.",
-    ja: "地下は米屋。麻袋を店内に積み、通りにも数袋出す。"
-  },
-  cafe: {
-    zh: "地下冰室。窗入面啲牌寫住飲品名，唔係邊間舖名。條街夠闊嗰陣，摺檯同膠凳先會擺出門口少少。",
-    en: "Ground-floor cafe. The board lists drinks, not a shop name. A folding table and plastic stools come outside only where the street is wide enough.",
-    ja: "地下は氷室。窓の板は飲み物の名で、店の名ではない。通りが広いときだけ、折り卓とプラスチックの椅子が入口の外に出る。"
-  },
-  barber: {
-    zh: "地下飛髮舖。大街多數係士多同飛髮舖，行入深巷先係工場。門邊有支紅白藍旋轉燈柱。",
-    en: "Ground-floor barber. The thoroughfares held grocers and barbers. The deeper paths held workshops. A red, white and blue pole stands at the jamb.",
-    ja: "地下は理髪。大通りは雑貨と理髪、奥の路は工場。入口の脇に赤白青のサインポール。"
-  },
-  electrical: {
-    zh: "地下電器舖。風扇、收音機同光管盒都擺喺夠光嗰邊。",
-    en: "Ground-floor electrical shop. Fans, a radio and boxes of tubes sit in the light.",
-    ja: "地下は電器店。扇風機、ラジオ、蛍光灯の箱を光の側に置く。"
-  },
-  hardware: {
-    zh: "地下五金舖。門口掛晒架生、繩卷同水桶。一九八三年街坊福利會嘅調查入面，龍城路就有呢行。",
-    en: "Ground-floor hardware shop. Tools, a coil of rope and a bucket hang in the opening. The 1983 welfare-association survey records this trade on Lung Shing Road.",
-    ja: "地下は金物。開口に道具、縄の輪、桶を掛ける。一九八三年の街坊福利会の調査に、龍城路のこの業種がある。"
-  },
-  mahjong: {
-    zh: "地下麻雀館。去到一九八〇年代尾仲聽得到洗牌聲，門口多數遮住唔全開。",
-    en: "Ground-floor mahjong parlour. Tiles were still part of the sound in the late 1980s, and the door was often covered.",
-    ja: "地下は麻雀荘。一九八〇年代末も牌の音はあり、入口は隠すことが多かった。"
-  },
-  paikau: {
-    zh: "地下牌九檔。魯金記過呢類賭檔早年集中喺龍津道，門口掛塊布簾。去到一九八〇年代尾已經少咗好多。",
-    en: "Ground-floor pai kau. Lu Jin places these stalls on Lung Tsun Road in the earlier years, with a cloth at the door. By the late 1980s few were left.",
-    ja: "地下は牌九。魯金は初期の龍津道にこの賭檔を置き、入口に布を掛けたと記す。一九八〇年代末には少ない。"
-  },
-  dogmeat: {
-    zh: "地下狗肉檔。魯金提過龍津道嘅孖記同釗記。模型冇舖位測繪，唔會寫呢兩間嘅名，亦唔會畫檔入面嘅做法。",
-    en: "Ground-floor dog-meat stall. Lu Jin names 孖記 and 釗記 on Lung Tsun Road. This bay is not a surveyed address, so the model does not letter those shop names, and it does not show the work inside.",
-    ja: "地下は狗肉の店。魯金は龍津道の孖記と釗記を記す。測量した位置ではないので、その店名は書かず、中の作業は描かない。"
-  },
-  fishball: {
-    zh: "地下魚蛋或者魚漿工場。個門口就係通風位，整好就送出城寨外賣。光明街同龍津路都有呢行。",
-    en: "Ground-floor fish-ball or fish-paste works. The doorway was the ventilation, and the product left the city. Both Kwong Ming Street and Lung Chun Avenue had this trade.",
-    ja: "地下は魚団子か魚漿の工場。戸口が換気口で、製品は城の外へ出た。光明街と龍津路の両方にある。"
-  },
-  noodle: {
-    zh: "地下麵廠。冇窗㗎，成張檯都係麵粉，夜晚就喺返同一間房度瞓。記錄入面許東才嘅麵廠就係開向光明街。",
-    en: "Ground-floor noodle works. No window, flour on the work surface, and the same room used for sleep at night. The recorded shop of Hui Tung Choy opened onto Kwong Ming Street.",
-    ja: "地下は製麺所。窓はなく、粉が作業面を覆い、夜は同じ部屋に寝る。記録にある許東才の工場は光明街に開いていた。"
-  },
-  bbq: {
-    zh: "地下燒味工場。有金屬爐同吊起晒嘅燒味。深巷入面呢層嘅燈光係暖色嘅。",
-    en: "Ground-floor roast-meat works. A metal furnace and meat on hooks. On the deep alleys this floor is lit warm.",
-    ja: "地下は焼味の工場。金属の炉と、吊るした焼味。奥の路地のこの階は暖かい光。"
-  },
-  tofu: {
-    zh: "地下豆腐檔。同魚蛋、糖果工場一樣，都係喺唔見天日嗰層。",
-    en: "Ground-floor tofu shop, on the sunless floor with the fish balls and the sweets.",
-    ja: "地下は豆腐。日の差さない階で、魚団子や飴と並ぶ。"
-  },
-  candy: {
-    zh: "地下糖果工場。擺滿玻璃樽同糖盤，同魚蛋、豆腐一樣都喺唔見天日嗰層。",
-    en: "Ground-floor sweet workshop. Jars and trays, on the sunless floor with the fish balls and the tofu.",
-    ja: "地下は飴の作業場。瓶と盆。日の差さない階で、魚団子や豆腐と並ぶ。"
-  },
-  plastic: {
-    zh: "地下塑膠工場。膠盆疊晒喺工作檯隔籬。龍津後街呢類山寨家庭工場，多數藏喺深巷多過做街舖。",
-    en: "Ground-floor plastics workshop. Basins are stacked beside the bench. A family workshop of the kind recorded on 龍津後街, more alley than shopfront.",
-    ja: "地下はプラスチック工場。たらいを作業台の脇に積む。龍津後街に記録されたような家庭工場で、店先というより路地の作業場。"
-  },
-  textile: {
-    zh: "地下織布工場。啲布匹疊晒喺暗位。龍津路後期仲剩低呢類一個人開嘅細布廠。",
-    en: "Ground-floor weaving. Bolts of cloth are stacked in the dark. Lung Chun Avenue still had one-person cloth workshops late on.",
-    ja: "地下は織布。反物を暗い店内に積む。龍津路には、遅い時期まで一人の織元が残っていた。"
-  },
-  joss: {
-    zh: "地下香燭衣紙舖。賣香、紅燭同金銀衣紙，喺天后廟街一帶，唔係第二間廟嚟。",
-    en: "Ground-floor joss and paper offerings: incense, red candles and gold paper, along 天后廟街. Not a second temple.",
-    ja: "地下は線香と紙製品。線香、赤い蝋燭、金紙。天后廟街のあたり。別の廟ではない。"
-  },
-  water: {
-    zh: "地下水房。封咗大井之後，啲水都要喺樓下裝好儲起，再擔上去。入面係水龍頭、水糟同水桶，唔係八條喉嘅實際位置。",
-    en: "Ground-floor water room. After the well was sealed, water was still drawn and stored downstairs, then carried up. The room shows a tap, a trough and buckets, not the positions of the eight pipes.",
-    ja: "地下は水場。大井が封じられたあと、水は階下で受け、ため、楼上へ運んだ。部屋にあるのは蛇口と水槽と桶で、水管八本の位置ではない。"
-  },
-  door: {
-    zh: "地下係屋企門口，唔係舖頭。一道鐵閘加一盞燈膽。老人街同埋一米左右嘅橫巷，地下多數係住戶入口，唔寫門牌。",
-    en: "A door, not a shop. A collapsible gate and a bulb. On Lo Yan Street and in the metre-wide lanes the ground floor is mostly where a household goes in. No house number.",
-    ja: "地下は店ではなく扉。伸縮門と電球。老人街や幅一メートルほどの横巷では、地面は住居の入口であることが多い。番地は書かない。"
-  },
-  stair: {
-    zh: "舖頭隔籬條窄樓梯。石屎級由門口直接上樓，鐵閘摺埋一邊，頭頂吊住一盞燈膽。門框貼住紅紙寫「出入」同「平安」，唔寫門牌。",
-    en: "The narrow stair beside the shop. Concrete steps rise in the opening, the collapsible gate is folded to one jamb, and a bulb hangs above. Red paper on the frame reads 出入 and 平安. No house number.",
-    ja: "店の脇の狭い階段。コンクリートの段が入口から上がり、伸縮門は片側に畳んであり、上に電球が一つ。枠の赤い紙は出入と平安。番地は書かない。"
-  }
-};
+// Outer roads, c. 1987 photographs. Not a shop-by-shop survey.
+// North is Tung Tau Tsuen Road: Girard’s facade and Suddaby, both 1987, dentists at street level.
+// East is Tung Tsing Road, a thinner run of the same trades.
+// South is Carpenter Road, a shopping street outside the wall, not Lung Tsun Road.
+SHOP_MIX = tradesCfg.mix;
+SHOP_COPY = copyCfg.shopCopy;
 shopGlow = [];
 shopCache = {};
 shopFinish = buildShopFinish();
@@ -3729,7 +3558,7 @@ shopGeo = {
 shopQueue = [];
 // Alley concrete tops out at 0.285. The raised Tung Tau Tsuen Road north walkway
 // sits flush with the kerb top at NORTH_WALK_Y (0.18 m); other outer margins are earth at 0.
-NORTH_WALK_Y = 0.18;
+NORTH_WALK_Y = tradesCfg.northWalkY;
 // Built lots, indexed by the metre cell they cover. The compound plates and the
 // temple are not parcels; a ray still has to stop on them.
 massBuckets = null;
@@ -3740,13 +3569,13 @@ addShopMesh.trade = 0;
 // are what you see past them. Drawers, urns, sacks, basins, bolts, a furnace.
 shopCheeks = [];
 shopCheekGrid = Object.create(null);
-CHEEK_CELL = 4;
-SHOP_ROOM_MAX = 2.05;
+CHEEK_CELL = tradesCfg.cheekCell;
+SHOP_ROOM_MAX = tradesCfg.shopRoomMax;
 laneMouths = [];
 // Open ground walls are inset 0.48 m. The shop used to be built on the lot
 // line, so the whole bay sat in the alley in front of the concrete. Seat
 // every board, gate, step and prop of that bay back by the same amount.
-SHOP_SEAT = 0.40;
+SHOP_SEAT = tradesCfg.shopSeat;
 // Open shopfronts, not doors and not a shuttered bay. Filled once the
 // figures exist, so a keeper can stand in the mouth of the shop.
 shopPosts = [];
@@ -3758,8 +3587,8 @@ shopFronts = [];
 // by every bay that starts on that edge, so party walls along a row line up.
 massAnchors = [];
 anchorGrid = {};
-ANCHOR_CELL = 8;
-ANCHOR_REACH = 1.65;
+ANCHOR_CELL = tradesCfg.anchorCell;
+ANCHOR_REACH = tradesCfg.anchorReach;
       }
     ];
 

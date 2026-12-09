@@ -17,9 +17,16 @@ export class DeliveryRunManager {
     const THREE = this.context.THREE;
     const scene = this.context.renderEngine.scene;
     const controls = this.context.renderEngine.controls;
+    if (!this.context.config || !this.context.config.gameplay || !this.context.config.gameplay.delivery) {
+      throw new Error("DeliveryRunManager requires CityContext.config.gameplay.delivery (data/gameplay/delivery.json)");
+    }
+    const deliveryCfg = this.context.config.gameplay.delivery;
+    const parcelCfg = deliveryCfg.parcelProps;
+    const runCol = deliveryCfg.colors;
+    const speedCfg = deliveryCfg.speed;
     let groundPropPool, RUN_CARGO, RUN_ITEM, RUN_KIND_ITEM, RUN_COPY, SHIFT_SECS, START_PURSE, FARE_BASE;
     let run, RUN_SHOP_NAMES, RUN_TIERS, DAY_START, runBurstPool, runFxDomPool, RECEIVER_VIEW_MAX, RECEIVER_DROP_DIST;
-    let runArrowPool, RECEIVER_NEAR, runHoloPool, HOLO_SHOW_DIST, HOLO_PARK_DIST, runArrowDomPool;
+    let runArrowPool, RECEIVER_NEAR, runHoloPool, HOLO_SHOW_DIST, HOLO_PARK_DIST, runArrowDomPool, OUTER_STREETS;
 
 
 // A carried parcel is a prop on the body, not only a line on the board.
@@ -36,105 +43,32 @@ function runBucketProp(color) {
   const g = new THREE.Group();
   runPropBit(g, __bus.figGeo.bucket, color, 0, -0.12, 0, 1.45, 1.35, 1.45, 0.52);
   runPropBit(g, __bus.figGeo.rim, color, 0, -0.02, 0, 0.88, 1, 0.96, 0.48);
-  const grip = runPropBit(g, __bus.figGeo.handle, 0x3a342c, 0, 0.0, 0, 1.25, 0.7, 1.25, 0.6);
+  const grip = runPropBit(g, __bus.figGeo.handle, parcelCfg.bucket.handleColor, 0, 0.0, 0, 1.25, 0.7, 1.25, 0.6);
   grip.rotation.x = Math.PI / 2;
-  g.userData.foot = 0.22;
+  g.userData.foot = parcelCfg.bucket.foot;
   return g;
 }
 
 function runMakeProp(item) {
+  if (item === "bucket" || item === "water") return runBucketProp(parcelCfg.bucket.waterLeftColor);
   const g = new THREE.Group();
   const bit = runPropBit.bind(null, g);
-  if (item === "bucket" || item === "water") return runBucketProp(item === "water" ? 0xb4b8b4 : 0xb4b8b4);
-  if (item === "rice") {
-    bit(__bus.figGeo.sack, 0xe0d2ae, 0, -0.12, 0, 1.55, 1.65, 1.25);
-    bit(__bus.figGeo.rope, 0x6a4030, 0, -0.04, 0, 1.5, 0.14, 1.5);
-    g.userData.foot = 0.26;
-  } else if (item === "bottle") {
-    bit(__bus.figGeo.veg, 0xe2c49a, 0, -0.07, 0, 0.07, 0.14, 0.07, 0.42);
-    bit(__bus.figGeo.veg, 0xe2c49a, 0, -0.01, 0, 0.034, 0.04, 0.034, 0.42);
-    bit(__bus.figGeo.veg, 0xf4f0e8, 0, 0.01, 0, 0.04, 0.018, 0.04, 0.5);
-    g.userData.foot = 0.14;
-  } else if (item === "herbal") {
-    bit(__bus.figGeo.veg, 0x2f5a3c, 0, -0.06, 0, 0.055, 0.12, 0.055, 0.4);
-    bit(__bus.figGeo.veg, 0x1c3024, 0, 0.005, 0, 0.03, 0.02, 0.03, 0.45);
-    g.userData.foot = 0.12;
-  } else if (item === "bonesetter") {
-    bit(__bus.figGeo.veg, 0xd08840, 0, -0.06, 0, 0.05, 0.12, 0.05, 0.4);
-    bit(__bus.figGeo.veg, 0xf2efe6, 0, 0.008, 0, 0.034, 0.016, 0.034, 0.5);
-    g.userData.foot = 0.12;
-  } else if (item === "barber") {
-    bit(__bus.figGeo.veg, 0x6aa0c0, 0, -0.07, 0, 0.05, 0.14, 0.05, 0.38);
-    bit(__bus.figGeo.veg, 0x243038, 0, 0.008, 0, 0.032, 0.016, 0.032, 0.5);
-    g.userData.foot = 0.14;
-  } else if (item === "grocery") {
-    bit(__bus.figGeo.sack, 0xd2b48c, 0, -0.08, 0, 1.25, 1.15, 1.15);
-    bit(__bus.figGeo.veg, 0x3f6a38, -0.02, -0.02, 0.02, 0.045, 0.04, 0.04);
-    bit(__bus.figGeo.veg, 0xc46a30, 0.03, -0.015, -0.01, 0.038, 0.032, 0.038);
-    const handle = bit(__bus.figGeo.handle, 0x2a2420, 0, 0.01, 0, 1.1, 1, 1);
-    handle.rotation.z = Math.PI / 2;
-    g.userData.foot = 0.17;
-  } else if (item === "hot") {
-    bit(__bus.figGeo.sack, 0xc44a32, 0, -0.08, 0, 1.2, 1.2, 1.05);
-    bit(__bus.figGeo.flap, 0xf2efe6, 0, -0.02, 0.04, 1.1, 1, 1);
-    g.userData.foot = 0.18;
-  } else if (item === "candy") {
-    bit(__bus.figGeo.veg, 0xd24a58, 0, -0.035, 0, 0.08, 0.07, 0.035);
-    bit(__bus.figGeo.flap, 0xf2efe6, 0, -0.01, 0.02, 0.7, 1, 1);
-    g.userData.foot = 0.07;
-  } else if (item === "pharmacy" || item === "dentist" || item === "doctor") {
-    bit(__bus.figGeo.veg, 0xf4f1ea, 0, -0.03, 0, 0.1, 0.06, 0.028);
-    if (item !== "dentist") bit(__bus.figGeo.veg, 0xc43838, 0.02, -0.03, 0.012, 0.022, 0.022, 0.01);
-    g.userData.foot = 0.06;
-  } else if (item === "bbq" || item === "dogmeat") {
-    bit(__bus.figGeo.veg, item === "bbq" ? 0x8a4030 : 0x6a5044, 0, -0.045, 0, 0.14, 0.09, 0.11);
-    bit(__bus.figGeo.rope, 0xc4b49a, 0, -0.02, 0.04, 1.2, 0.08, 1);
-    g.userData.foot = 0.09;
-  } else if (item === "fishball") {
-    bit(__bus.figGeo.basket, 0xe6d2a8, 0, -0.06, 0, 1.15, 1.1, 1.15);
-    bit(__bus.figGeo.rim, 0xd8c49a, 0, -0.01, 0, 1.05, 1, 1.05);
-    bit(__bus.figGeo.veg, 0xf2efe6, 0, -0.02, 0, 0.05, 0.04, 0.05);
-    g.userData.foot = 0.12;
-  } else if (item === "noodle") {
-    bit(__bus.figGeo.veg, 0xe2c878, 0, -0.02, 0, 0.2, 0.018, 0.14);
-    bit(__bus.figGeo.veg, 0xf0e2a8, 0, -0.04, 0, 0.18, 0.016, 0.12);
-    bit(__bus.figGeo.veg, 0xc8a85a, 0, -0.058, 0, 0.16, 0.016, 0.11);
-    g.userData.foot = 0.07;
-  } else if (item === "tofu") {
-    bit(__bus.figGeo.veg, 0xc8b89a, 0, -0.025, 0, 0.18, 0.03, 0.14);
-    bit(__bus.figGeo.veg, 0xf7f4ee, -0.03, -0.005, 0, 0.06, 0.045, 0.06);
-    bit(__bus.figGeo.veg, 0xf7f4ee, 0.04, -0.005, 0, 0.06, 0.045, 0.06);
-    g.userData.foot = 0.05;
-  } else if (item === "electrical") {
-    bit(__bus.figGeo.veg, 0xe4e0d4, 0, -0.04, 0, 0.07, 0.07, 0.34);
-    bit(__bus.figGeo.veg, 0x3a3c38, 0, -0.04, 0.15, 0.04, 0.04, 0.04);
-    g.userData.foot = 0.08;
-  } else if (item === "hardware") {
-    for (let i = 0; i < 8; i++) {
-      const a = i / 8 * Math.PI * 2;
-      const coil = bit(__bus.figGeo.rope, 0x6a5840, Math.cos(a) * 0.055, -0.03, Math.sin(a) * 0.055, 1, 0.16, 1);
+  const spec = parcelCfg.items[item] || parcelCfg.items.default;
+  if (spec.coilRing) {
+    const cr = spec.coilRing;
+    for (let i = 0; i < cr.count; i++) {
+      const a = i / cr.count * Math.PI * 2;
+      const coil = bit(__bus.figGeo[cr.geo], cr.color, Math.cos(a) * cr.radius, cr.y, Math.sin(a) * cr.radius, cr.scale[0], cr.scale[1], cr.scale[2]);
       coil.rotation.y = -a;
     }
-    g.userData.foot = 0.07;
-  } else if (item === "plastic") {
-    bit(__bus.figGeo.basket, 0xc43838, 0, -0.05, 0, 1.45, 0.9, 1.35);
-    bit(__bus.figGeo.rim, 0xe8e2d4, 0, -0.005, 0, 1.35, 1.1, 1.25);
-    g.userData.foot = 0.1;
-  } else if (item === "textile") {
-    bit(__bus.figGeo.veg, 0x3a5a88, 0, -0.05, 0, 0.1, 0.1, 0.28);
-    bit(__bus.figGeo.veg, 0xd8d2c4, 0, -0.05, 0.04, 0.045, 0.045, 0.3);
-    g.userData.foot = 0.1;
-  } else if (item === "joss") {
-    for (let i = -1; i <= 1; i++) {
-      const stick = bit(__bus.figGeo.pole, 0xd2b46a, i * 0.014, -0.1, 0, 0.4, 0.4, 0.2);
-      stick.rotation.x = Math.PI / 2;
-    }
-    bit(__bus.figGeo.rope, 0x8a3030, 0, -0.06, 0, 1.6, 0.07, 1);
-    g.userData.foot = 0.21;
-  } else {
-    bit(__bus.figGeo.sack, 0xd2b48c, 0, -0.08, 0, 1.15, 1.15, 1.05);
-    g.userData.foot = 0.17;
   }
+  const parts = spec.parts;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    const m = bit(__bus.figGeo[p.geo], p.color, p.pos[0], p.pos[1], p.pos[2], p.scale[0], p.scale[1], p.scale[2], p.rough);
+    if (p.rotAxis) m.rotation[p.rotAxis] = (p.rotHalfPi || 0) * (Math.PI / 2);
+  }
+  g.userData.foot = spec.foot;
   return g;
 }
 
@@ -154,13 +88,13 @@ function runGroundProp(item) {
     g = runMakeProp(item);
   } else {
     g = new THREE.Group();
-    const a = runBucketProp(0xb4b8b4);
-    const b = runBucketProp(0x8a3030);
+    const a = runBucketProp(parcelCfg.bucket.waterLeftColor);
+    const b = runBucketProp(parcelCfg.bucket.waterRightColor);
     a.position.x = -0.12;
     b.position.x = 0.12;
     g.add(a);
     g.add(b);
-    g.userData.foot = 0.18;
+    g.userData.foot = parcelCfg.bucket.groundWaterFoot;
   }
   g.userData._groundPropKey = key;
   return g;
@@ -216,8 +150,8 @@ function runSyncCargo(rig) {
   if (water.length) {
     pose.kind = "buckets";
     // Hung from the hips, upright, wide of the legs, so both show from behind.
-    const left = runBucketProp(0xb4b8b4);
-    const right = runBucketProp(0x8a3030);
+    const left = runBucketProp(parcelCfg.bucket.waterLeftColor);
+    const right = runBucketProp(parcelCfg.bucket.waterRightColor);
     left.position.set(-0.36, 0.16, 0.04);
     right.position.set(0.36, 0.16, 0.04);
     rig.hip.add(left);
@@ -482,18 +416,23 @@ function runItemName(key) {
   return item[__bus.lang] || item.zh;
 }
 
+function outerStreetLabel(side) {
+  const map = OUTER_STREETS && (OUTER_STREETS[__bus.lang] || OUTER_STREETS.zh);
+  return (map && map[side]) || side;
+}
+
 function runStreet(name) {
-  if (!name) return __bus.lang === "en" ? "Interior" : __bus.lang === "ja" ? "内部" : "寨入面";
+  if (!name) return outerStreetLabel("interior");
   const key = typeof __bus.streetNote !== "undefined" ? __bus.streetNote[name] : null;
   if (key && typeof __bus.placeName === "function") return __bus.placeName(key);
   return name;
 }
 
 function runCurrentStreet() {
-  if (__bus.walkZ < 1.5) return __bus.lang === "en" ? "Tung Tau Tsuen Rd" : __bus.lang === "ja" ? "東頭村道" : "東頭村道";
-  if (__bus.walkZ > SITE_D - 1.5) return __bus.lang === "en" ? "Carpenter Rd" : __bus.lang === "ja" ? "賈炳達道" : "賈炳達道";
-  if (__bus.walkX > SITE_W - 1.5) return __bus.lang === "en" ? "Tung Tsing Rd" : __bus.lang === "ja" ? "東正道" : "東正道";
-  if (__bus.walkX < 1.5) return __bus.lang === "en" ? "Sai Tau Tsuen" : __bus.lang === "ja" ? "西頭村" : "西頭村";
+  if (__bus.walkZ < 1.5) return outerStreetLabel("north");
+  if (__bus.walkZ > SITE_D - 1.5) return outerStreetLabel("south");
+  if (__bus.walkX > SITE_W - 1.5) return outerStreetLabel("east");
+  if (__bus.walkX < 1.5) return outerStreetLabel("west");
   const z = __bus.zoneAt(__bus.walkX, __bus.walkZ);
   return __bus.placeName(z);
 }
@@ -551,20 +490,15 @@ function runClockText(sec) {
 
 function runSpeed(quicker, push) {
   if (run.sheet) return 0;
-  if (!run.day) return ((quicker ? 4.6 : 2.55) * push);
-  const slots = Math.min(3, runSlots());
-  const row = [
-    { ride: 4.2, walk: 2.55 },
-    { ride: 3.5, walk: 2.2 },
-    { ride: 2.8, walk: 1.7 },
-    { ride: 2.2, walk: 1.35 }
-  ][slots];
+  if (!run.day) return ((quicker ? speedCfg.freeWalk.sprint : speedCfg.freeWalk.walk) * push);
+  const slots = Math.min(speedCfg.loadSlots.length - 1, runSlots());
+  const row = speedCfg.loadSlots[slots];
   const roof = !!__bus.roofStay;
   const wide = !roof && runLaneWide();
   let v = roof || !wide ? row.walk : row.ride;
-  const wet = __bus.wxNow.rain >= 0.45;
-  if (!roof && wide && slots < 2 && !wet && quicker) v *= 1.15;
-  if (wet && !runUnderAwning()) v *= roof ? 0.80 : (wide ? 0.90 : 0.94);
+  const wet = __bus.wxNow.rain >= speedCfg.rainThresh;
+  if (!roof && wide && slots < 2 && !wet && quicker) v *= speedCfg.sprintDryMult;
+  if (wet && !runUnderAwning()) v *= roof ? speedCfg.wetRoofMult : (wide ? speedCfg.wetWideMult : speedCfg.wetNarrowMult);
   return v * push;
 }
 
@@ -580,7 +514,7 @@ function runClearSide(dx, dz) {
 
 function runLaneWide() {
   const rx = Math.cos(__bus.walkYaw), rz = -Math.sin(__bus.walkYaw);
-  return runClearSide(rx, rz) + runClearSide(-rx, -rz) >= 1.5;
+  return runClearSide(rx, rz) + runClearSide(-rx, -rz) >= speedCfg.wideLaneMinWidth;
 }
 
 function runNoteMove(travel, dt) {
@@ -604,7 +538,7 @@ function runNoteMove(travel, dt) {
 function runBellSlow(ud, speed) {
   if (!run.day || !__bus.walkMode || !ud || ud.heat || ud.x == null) return speed;
   const dist = Math.hypot(__bus.walkX - ud.x, __bus.walkZ - ud.z);
-  const reach = 1.15;
+  const reach = speedCfg.bellReach;
   if (dist < reach && dist > 0.25) return speed * Math.max(0.35, dist / reach);
   return speed;
 }
@@ -1630,9 +1564,9 @@ function runPayoff(now, timeDelta, cashDelta, job) {
   const y = job && job.roof ? (job.y || __bus.GROUND_Y) : __bus.GROUND_Y;
   const x = job && job.x != null ? job.x : __bus.walkX;
   const z = job && job.z != null ? job.z : __bus.walkZ;
-  if (timeDelta) runBurst(x, y, z, 0x3dff88, now, 1);
-  if (cashDelta > 0) runBurst(x, y, z, 0xffc56a, now, 1.4);
-  if (cashDelta < 0) runBurst(x, y, z, 0xff3a2a, now, 1);
+  if (timeDelta) runBurst(x, y, z, runCol.green, now, 1);
+  if (cashDelta > 0) runBurst(x, y, z, runCol.yellow, now, 1.4);
+  if (cashDelta < 0) runBurst(x, y, z, runCol.red, now, 1);
 }
 
 function runStepBursts(now) {
@@ -2063,15 +1997,15 @@ function runReceiverOf(job) {
 
 // Same hexes as the slip border and the order-slider fill.
 function runLevelHex(cls) {
-  if (cls === "red") return 0xff3a2a;
-  if (cls === "yellow") return 0xffc56a;
-  return 0x3dff88;
+  if (cls === "red") return runCol.red;
+  if (cls === "yellow") return runCol.yellow;
+  return runCol.green;
 }
 
 function runHueHex(hue) {
-  if (hue === "hot") return 0xff3a2a;
-  if (hue === "warm") return 0xffc56a;
-  return 0x3dff88;
+  if (hue === "hot") return runCol.red;
+  if (hue === "warm") return runCol.yellow;
+  return runCol.green;
 }
 
 function runGlowMat(hex) {
@@ -3591,148 +3525,46 @@ function beginDelivery() {
 groundPropPool = Object.create(null);
 // One studio load for each order in hand. The carrying pose is built for
 // one to five of these, so the stack and the arms change together.
-RUN_CARGO = {
-  grocery: "market_crate", rice: "market_crate", plastic: "market_crate", hardware: "market_crate",
-  bottle: "dimsum_stack", hot: "dimsum_stack", candy: "dimsum_stack", bbq: "dimsum_stack",
-  dogmeat: "dimsum_stack", fishball: "dimsum_stack", noodle: "dimsum_stack", tofu: "dimsum_stack",
-  herbal: "herb_carton", pharmacy: "herb_carton", bonesetter: "herb_carton", dentist: "herb_carton",
-  doctor: "herb_carton", barber: "herb_carton", joss: "herb_carton",
-  textile: "fabric_bales", electrical: "crt_tv", water: "kerosene_tins"
-};
+if (!this.context.config || !this.context.config.entities || !this.context.config.entities.props) {
+  throw new Error("DeliveryRunManager requires CityContext.config.entities.props (data/entities/props.json)");
+}
+RUN_CARGO = this.context.config.entities.props.runCargo;
 // Runner. A parcel is taken at a counter and handed to a person who is waiting
 // at a door or on that building's roof. A finished fare pays its fee and adds
 // the seconds still on that fare to the shift. A failed fare takes the goods'
 // cost off the purse at once.
-RUN_ITEM = {
-  grocery: { slots: 1, cost: 7, drop: "keep", rain: false, zh: "雜貨", en: "groceries", ja: "雑貨" },
-  rice: { slots: 2, cost: 14, drop: "keep", rain: true, zh: "一包米", en: "a sack of rice", ja: "米袋" },
-  bottle: { slots: 1, cost: 8, drop: "keep", rain: false, zh: "奶茶", en: "milk tea", ja: "ミルクティー" },
-  hot: { slots: 1, cost: 8, drop: "keep", rain: true, zh: "熱飯盒", en: "a hot bag", ja: "温かい包み" },
-  herbal: { slots: 1, cost: 6, drop: "spill", rain: false, zh: "涼茶", en: "herbal tea", ja: "涼茶" },
-  candy: { slots: 1, cost: 5, drop: "keep", rain: false, zh: "糖果", en: "sweets", ja: "飴" },
-  bbq: { slots: 1, cost: 14, drop: "keep", rain: true, zh: "燒味", en: "roast meat", ja: "焼味" },
-  dogmeat: { slots: 1, cost: 16, drop: "keep", rain: true, zh: "一盒", en: "a tied box", ja: "包み" },
-  fishball: { slots: 2, cost: 18, drop: "keep", rain: false, zh: "魚蛋", en: "fish balls", ja: "魚団子" },
-  noodle: { slots: 2, cost: 16, drop: "keep", rain: true, zh: "麵", en: "noodle sheets", ja: "麺" },
-  tofu: { slots: 2, cost: 16, drop: "spill", rain: false, zh: "豆腐", en: "tofu", ja: "豆腐" },
-  pharmacy: { slots: 1, cost: 10, drop: "keep", rain: true, zh: "藥包", en: "a paper packet", ja: "薬包" },
-  bonesetter: { slots: 1, cost: 8, drop: "keep", rain: false, zh: "跌打酒", en: "a wrapped bottle", ja: "薬瓶" },
-  dentist: { slots: 1, cost: 12, drop: "keep", rain: true, zh: "紙包", en: "a wrapped packet", ja: "紙包" },
-  doctor: { slots: 1, cost: 12, drop: "keep", rain: true, zh: "紙包", en: "a wrapped packet", ja: "紙包" },
-  barber: { slots: 1, cost: 6, drop: "keep", rain: false, zh: "樽仔", en: "a bottle", ja: "瓶" },
-  electrical: { slots: 2, cost: 20, drop: "break", rain: false, zh: "光管", en: "a box of tubes", ja: "蛍光灯" },
-  hardware: { slots: 1, cost: 9, drop: "keep", rain: false, zh: "一卷繩", en: "a coil of rope", ja: "縄" },
-  plastic: { slots: 2, cost: 14, drop: "keep", rain: false, zh: "膠盆", en: "a basin", ja: "たらい" },
-  textile: { slots: 2, cost: 16, drop: "keep", rain: true, zh: "一匹布", en: "a bolt of cloth", ja: "反物" },
-  joss: { slots: 1, cost: 6, drop: "keep", rain: true, zh: "衣紙", en: "incense and paper", ja: "線香" },
-  water: { slots: 2, cost: 8, drop: "spill", rain: false, zh: "兩桶水", en: "two buckets", ja: "桶二つ" }
-};
-RUN_KIND_ITEM = {
-  grocery: ["grocery"], rice: ["rice"], cafe: ["bottle", "bottle", "hot"],
-  herbal: ["herbal"], candy: ["candy"], bbq: ["bbq"], dogmeat: ["dogmeat"],
-  fishball: ["fishball"], noodle: ["noodle"], tofu: ["tofu"],
-  pharmacy: ["pharmacy"], bonesetter: ["bonesetter"], dentist: ["dentist"],
-  doctor: ["doctor"], barber: ["barber"], electrical: ["electrical"],
-  hardware: ["hardware"], plastic: ["plastic"], textile: ["textile"],
-  joss: ["joss"], water: ["water"]
-};
-RUN_COPY = {
-  zh: {
-    hint: "標記顏色睇路程 · 一單一個鐘 · 交到人手即刻收錢 · 開工時間唔會停",
-    purse: "荷包", take: "攞貨", give: "交貨", lift: "執返起",
-    shut: "仲未開舖", ended: "收工喇", full: "手上仲有貨",
-    sheet: "呢班工", over: "夠鐘收工", survived: "開工時間", orders: "完成訂單", earn: "呢班實賺",
-    done: "交咗貨", none: "一張單都冇", day: "日", days: "日", hour: "個鐘", hours: "個鐘",
-    on: "收到錢", late: "遲咗", fail: "送唔切",
-    plusTime: "加鐘", plusCash: "有錢收", minusCash: "要扣錢", bumped: "撞到人",
-    bonus: "一齊送到", net: "呢班", close: "再嚟過", menu: "主畫面",
-    green: "近單", yellow: "過舖", red: "上天台",
-    first: "頭一單", ground: "喺地下", roof: "天台", door: "門口",
-    stair: "隔籬樓梯", beside: "隔籬門口", from: "攞", keeper: "老細", dest: "訂單目的地"
-  },
-  en: {
-    hint: "The marker color is the length of the fare · one parcel, one clock · the money lands when you hand it over · the shift clock keeps running",
-    purse: "Purse", take: "Take", give: "Hand over", lift: "Pick up",
-    shut: "Counters are shut", ended: "This shift is over", full: "Hands are full",
-    sheet: "This shift", over: "Shift Over", survived: "Shift time", orders: "Completed", earn: "Net earnings",
-    done: "Completed", none: "No orders", day: "day", days: "days", hour: "hour", hours: "hours",
-    on: "Paid", late: "Late", fail: "Failed",
-    plusTime: "Additional time", plusCash: "Additional amount", minusCash: "Amount down", bumped: "Bumped",
-    bonus: "Together", net: "Shift", close: "Restart", menu: "Title",
-    green: "Short", yellow: "Counter", red: "Roof",
-    first: "First job", ground: "On the ground", roof: "Roof", door: "door",
-    stair: " stair", beside: " door", from: " from", keeper: " shopkeeper", dest: "Order destination"
-  },
-  ja: {
-    hint: "印の色が距離 · 荷物は一つ、時計は一つ · 渡した瞬間に入る · シフトの時計は止まらない",
-    purse: "財布", take: "受け取る", give: "渡す", lift: "拾う",
-    shut: "店は閉まっている", ended: "この回は終わり", full: "手がふさがっている",
-    sheet: "この回", over: "シフト終了", survived: "稼働時間", orders: "完了件数", earn: "純収入",
-    done: "配達完了", none: "配達なし", day: "日", days: "日", hour: "時間", hours: "時間",
-    on: "入金", late: "遅れ", fail: "未配達",
-    plusTime: "追加時間", plusCash: "追加金額", minusCash: "金額減少", bumped: "ぶつかった",
-    bonus: "まとめて", net: "この回", close: "やり直す", menu: "タイトル",
-    green: "近い", yellow: "店", red: "屋上",
-    first: "最初の一件", ground: "地面", roof: "屋上", door: "扉",
-    stair: "脇の階段", beside: "脇の扉", from: "で受け取る", keeper: "の店主", dest: "注文目的地"
-  }
-};
-SHIFT_SECS = 120;
-START_PURSE = 0;
-FARE_BASE = { green: 12, yellow: 22, red: 36 };
+RUN_ITEM = deliveryCfg.runItem;
+RUN_KIND_ITEM = deliveryCfg.runKindItem;
+RUN_COPY = this.context.config.getRunCopy();
+OUTER_STREETS = this.context.config.getOuterStreets();
+SHIFT_SECS = deliveryCfg.shiftSecs;
+START_PURSE = deliveryCfg.startPurse;
+FARE_BASE = deliveryCfg.fareBase;
 run = {
-  purse: START_PURSE, day: false, ended: false, sheet: false, intro: 3,
+  purse: START_PURSE, day: false, ended: false, sheet: false, intro: deliveryCfg.introSecs,
   jobs: [], slips: [], runs: [], openRun: null, shops: null,
   seq: 1, speed: 0, wasFast: false, fastAt: -10, dropCool: 0,
   boxMat: null, layAt: 0,
   shift: SHIFT_SECS, earned: 0, log: [], timeFlash: 0, cashFlash: 0, cashDown: false,
   notices: [], bursts: [], noteSeq: 1
 };
-RUN_SHOP_NAMES = {
-  dentist: { en: "Dentist", ja: "歯科" },
-  doctor: { en: "Clinic", ja: "医院" },
-  pharmacy: { en: "Dispensary", ja: "薬房" },
-  bonesetter: { en: "Bonesetter", ja: "跌打" },
-  herbal: { en: "Herbal Tea", ja: "涼茶店" },
-  grocery: { en: "Grocer", ja: "雑貨店" },
-  rice: { en: "Rice Shop", ja: "米屋" },
-  cafe: { en: "Cafe", ja: "氷室" },
-  barber: { en: "Barber", ja: "理髪店" },
-  electrical: { en: "Electrical", ja: "電器店" },
-  hardware: { en: "Hardware", ja: "金物店" },
-  mahjong: { en: "Mahjong", ja: "麻雀荘" },
-  paikau: { en: "Pai Kau", ja: "牌九" },
-  dogmeat: { en: "Stall", ja: "屋台" },
-  fishball: { en: "Fish Ball Works", ja: "魚団子工場" },
-  noodle: { en: "Noodle Works", ja: "製麺所" },
-  bbq: { en: "Roast Meat", ja: "焼味店" },
-  tofu: { en: "Tofu Shop", ja: "豆腐屋" },
-  candy: { en: "Sweets", ja: "菓子屋" },
-  plastic: { en: "Plastics", ja: "プラスチック工場" },
-  textile: { en: "Weaving", ja: "織物工場" },
-  joss: { en: "Joss Shop", ja: "線香店" },
-  water: { en: "Water Room", ja: "水場" }
-};
-RUN_TIERS = {
-  green:  { minD: 16, maxD: 58,  targetD: 34, baseMin: 12, baseMax: 18 },
-  yellow: { minD: 38, maxD: 118, targetD: 72, baseMin: 22, baseMax: 34 },
-  red:    { minD: 45, maxD: 165, targetD: 96, baseMin: 36, baseMax: 56 }
-};
+RUN_SHOP_NAMES = this.context.config.getRunShopNames();
+RUN_TIERS = deliveryCfg.runTiers;
 // A hair past eight, so the hour label does not fall back to seven.
-DAY_START = (8 + 1e-4) / 24;
+DAY_START = deliveryCfg.dayStartHour / 24;
 runBurstPool = [];
 runFxDomPool = { time: null, cash: null };
 // After the handoff the receiver stays at the door on the standing idle.
 // They leave the scene once the player is NPC_AWAY from that spot, like every other NPC.
-RECEIVER_VIEW_MAX = 48;
-RECEIVER_DROP_DIST = 54;
+RECEIVER_VIEW_MAX = deliveryCfg.receiver.viewMax;
+RECEIVER_DROP_DIST = deliveryCfg.receiver.dropDist;
 runArrowPool = [];
 // Nearby is a short stretch of lane, not the whole block. Standing receivers
 // turn on their feet. A seated shopkeeper stays in the chair and looks over.
-RECEIVER_NEAR = 9;
+RECEIVER_NEAR = deliveryCfg.receiver.near;
 runHoloPool = [];
-HOLO_SHOW_DIST = 40;
-HOLO_PARK_DIST = 46;
+HOLO_SHOW_DIST = deliveryCfg.holo.showDist;
+HOLO_PARK_DIST = deliveryCfg.holo.parkDist;
       },
       // Stage 1
       () => {

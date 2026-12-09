@@ -19,6 +19,11 @@ export class TextureFactory {
     const rnd = () => this.context.prng.next();
     const renderer = this.context.renderEngine.renderer;
     const scene = this.context.renderEngine.scene;
+    const texCfg = this.context.config && this.context.config.world.textures;
+    const zonesCfg = this.context.config && this.context.config.world.zonesLots;
+    if (!texCfg || !zonesCfg) {
+      throw new Error("TextureFactory requires CityContext.config.world.{textures,zonesLots}");
+    }
     let facades, streamTexList, walkTexCursor;
 
 
@@ -111,12 +116,13 @@ function meshMips(canvas) {
 // Outdoor ground, from the 1987 alley photographs: cracked pours, damp patches,
 // grit and repair slabs. Not a sealed floor. Marks wrap so a repeat has no seam.
 function wornFloorTexture(mode) {
-  const S = 256;
+  const wf = texCfg.wornFloor;
+  const S = wf.size;
   const c = document.createElement("canvas");
   c.width = S; c.height = S;
   const g = c.getContext("2d");
-  const rng = mulberry32(mode === "alley" ? 0x51a7c3 : mode === "earth" ? 0x2c91e4 : 0x8e441b);
-  const base = mode === "alley" ? [46, 42, 36] : [50, 44, 36];
+  const rng = mulberry32(mode === "alley" ? wf.seeds.alley : mode === "earth" ? wf.seeds.earth : wf.seeds.default);
+  const base = mode === "alley" ? wf.bases.alley : wf.bases.default;
   g.fillStyle = `rgb(${base[0]},${base[1]},${base[2]})`;
   g.fillRect(0, 0, S, S);
   function softSpot(x, y, rad, r, gc, b, a) {
@@ -200,16 +206,13 @@ function wornFloorTexture(mode) {
 }
 
 function makeWallMaskTex() {
-  const w = 256, h = 128;
+  const w = texCfg.wallMask.width, h = texCfg.wallMask.height;
   const c = document.createElement("canvas");
   c.width = w; c.height = h;
   const g = c.getContext("2d");
   g.fillStyle = "#ffffff";
   g.fillRect(0, 0, w, h);
-  const poly = [
-    [0, 0], [192, 0], [197, 8], [202, 20], [208, 34], [210, 48],
-    [210, 108], [200, 115], [188, 120], [14, 120], [0, 110]
-  ];
+  const poly = zonesCfg.cityEdge;
   g.fillStyle = "#000000";
   g.beginPath();
   for (let i = 0; i < poly.length; i++) {
@@ -273,7 +276,7 @@ function widthGridTexture() {
 
 
 function facadeTexture(seed, rgb) {
-  const S = 128;
+  const S = texCfg.facadeSize;
   const c = document.createElement("canvas");
   c.width = S; c.height = S;
   const g = c.getContext("2d");
@@ -330,7 +333,7 @@ function wallColor() {
   // One sample, so the rest of the city keeps its sequence. The coat is
   // the same gray, only more or less buried in soot.
   const u = rnd();
-  const k = 0.74 + u * 0.18;
+  const k = texCfg.wallCoat.minGray + u * texCfg.wallCoat.spanGray;
   return new THREE.Color(k, k, k);
 }
 
@@ -361,8 +364,9 @@ function plainWear(w, h, paint) {
 
 function pipeStainMap() {
   if (pipeStainMap.tex) return pipeStainMap.tex;
-  return pipeStainMap.tex = plainWear(32, 128, (g, w, h) => {
-    g.fillStyle = "#5a564c";
+  const spec = texCfg.wearMaps.pipe;
+  return pipeStainMap.tex = plainWear(spec.width, spec.height, (g, w, h) => {
+    g.fillStyle = spec.base;
     g.fillRect(0, 0, w, h);
     g.fillStyle = "rgba(70,58,42,0.4)";
     for (let i = 0; i < 6; i++) g.fillRect(2 + i * 5, 0, 2, h);
@@ -380,8 +384,9 @@ function bambooWearMap() {
   if (bambooWearMap.tex) return bambooWearMap.tex;
   // Albedo of the sunlit poles in the reference: honey, a darker node,
   // a pale ridge, and only a thin grey streak. The old map was a stained brown.
-  return bambooWearMap.tex = plainWear(32, 128, (g, w, h) => {
-    g.fillStyle = "#ffb86a";
+  const spec = texCfg.wearMaps.bamboo;
+  return bambooWearMap.tex = plainWear(spec.width, spec.height, (g, w, h) => {
+    g.fillStyle = spec.base;
     g.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 2) {
       const k = (y * 13) % 5;
@@ -394,9 +399,9 @@ function bambooWearMap() {
       g.fillStyle = x % 16 === 0 ? "rgba(255,196,120,0.3)" : "rgba(150,70,16,0.12)";
       g.fillRect(x, 0, 1, h);
     }
-    g.fillStyle = "#c47a3a";
+    g.fillStyle = spec.nodeDark;
     g.fillRect(0, 0, w, 3);
-    g.fillStyle = "#ffe0a4";
+    g.fillStyle = spec.nodeLight;
     g.fillRect(0, 3, w, 2);
     g.fillStyle = "rgba(186,174,156,0.28)";
     g.fillRect(8, 28, 3, 14);
@@ -407,8 +412,9 @@ function bambooWearMap() {
 
 function clothWearMap() {
   if (clothWearMap.tex) return clothWearMap.tex;
-  return clothWearMap.tex = plainWear(64, 96, (g, w, h) => {
-    g.fillStyle = "#7e786c";
+  const spec = texCfg.wearMaps.cloth;
+  return clothWearMap.tex = plainWear(spec.width, spec.height, (g, w, h) => {
+    g.fillStyle = spec.base;
     g.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 3) {
       g.fillStyle = y % 6 === 0 ? "rgba(40,32,24,0.16)" : "rgba(255,250,240,0.08)";
@@ -424,8 +430,9 @@ function clothWearMap() {
 
 function stoneNoiseMap() {
   if (stoneNoiseMap.tex) return stoneNoiseMap.tex;
-  const tex = plainWear(64, 64, (g, w, h) => {
-    g.fillStyle = "#5e5a54";
+  const spec = texCfg.wearMaps.stone;
+  const tex = plainWear(spec.width, spec.height, (g, w, h) => {
+    g.fillStyle = spec.base;
     g.fillRect(0, 0, w, h);
     for (let i = 0; i < 100; i++) {
       const n = 48 + (i * 13) % 48;
@@ -438,8 +445,9 @@ function stoneNoiseMap() {
 
 function woodGrainMap() {
   if (woodGrainMap.tex) return woodGrainMap.tex;
-  return woodGrainMap.tex = plainWear(64, 128, (g, w, h) => {
-    g.fillStyle = "#4e382c";
+  const spec = texCfg.wearMaps.wood;
+  return woodGrainMap.tex = plainWear(spec.width, spec.height, (g, w, h) => {
+    g.fillStyle = spec.base;
     g.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 3) {
       g.fillStyle = "rgba(24,14,8," + (0.16 + ((y * 17) % 5) * 0.06) + ")";
@@ -466,7 +474,8 @@ function soilTint(x, z, salt) {
 function roofKitTexOf(mode) {
   if (!roofKitTexOf.cache) roofKitTexOf.cache = {};
   if (roofKitTexOf.cache[mode]) return roofKitTexOf.cache[mode];
-  const S = 128;
+  const S = texCfg.roofKit.size;
+  const rb = texCfg.roofKit.bases;
   const c = document.createElement("canvas");
   c.width = S;
   c.height = S;
@@ -497,7 +506,7 @@ function roofKitTexOf(mode) {
   }
   if (mode === "rust") {
     // One tile is one panel, 0.64 m. The weeps sit a hand apart.
-    g.fillStyle = "#6a4030";
+    g.fillStyle = rb.rust;
     g.fillRect(0, 0, S, S);
     speck(18, "rgba(42,22,14,0.45)", 3, 2);
     speck(8, "rgba(138,78,40,0.4)", 4, 3);
@@ -511,7 +520,7 @@ function roofKitTexOf(mode) {
     });
   } else if (mode === "concrete") {
     // A tile is 0.4 m of stair concrete. A speck is a few millimetres.
-    g.fillStyle = "#5a564e";
+    g.fillStyle = rb.concrete;
     g.fillRect(0, 0, S, S);
     speck(40, "rgba(36,32,26,0.55)", 2, 2);
     speck(24, "rgba(92,88,78,0.35)", 2, 1);
@@ -523,20 +532,20 @@ function roofKitTexOf(mode) {
     g.lineTo(58, 92);
     g.stroke();
   } else if (mode === "shed") {
-    waves("#5c5852", "#2a2824", "#6e6a62", "#8e8a80");
+    waves(rb.shedMid, rb.shedValley, rb.shedShoulder, rb.shedCrest);
     g.fillStyle = "rgba(122,58,28,0.55)";
     g.fillRect(18, 20, 3, 70);
     g.fillRect(96, 40, 2, 48);
     speck(6, "rgba(48,62,34,0.35)", 3, 2);
   } else if (mode === "pot") {
     // The tile is the pot, 0.2 m. Clay grain, and the lip is drawn in the shader.
-    g.fillStyle = "#6a3828";
+    g.fillStyle = rb.pot;
     g.fillRect(0, 0, S, S);
     speck(36, "rgba(42,22,14,0.55)", 2, 2);
     speck(16, "rgba(120,72,52,0.35)", 2, 1);
   } else if (mode === "leaf") {
     // A tile is 0.11 m. Each clump is a couple of centimetres.
-    g.fillStyle = "#3a4630";
+    g.fillStyle = rb.leaf;
     g.fillRect(0, 0, S, S);
     function clump(list, col) {
       g.fillStyle = col;
@@ -550,7 +559,7 @@ function roofKitTexOf(mode) {
     clump([[34, 40, 16, 12, -0.3], [96, 44, 14, 10, 0.6], [24, 112, 18, 12, 0.2]], "rgba(86,104,48,0.7)");
   } else if (mode === "cloth") {
     // A tile is 8 cm of cloth. The weave is a few millimetres.
-    g.fillStyle = "#7a7268";
+    g.fillStyle = rb.cloth;
     g.fillRect(0, 0, S, S);
     g.strokeStyle = "rgba(48,42,36,0.28)";
     g.lineWidth = 1;
@@ -566,7 +575,7 @@ function roofKitTexOf(mode) {
     g.fillRect(40, 28, 14, 10);
   } else if (mode === "pipe") {
     // A tile is 6 cm of zinc pipe. A pit is under a millimetre.
-    g.fillStyle = "#7a756c";
+    g.fillStyle = rb.pipe;
     g.fillRect(0, 0, S, S);
     speck(30, "rgba(36,32,28,0.45)", 2, 1);
     speck(12, "rgba(150,140,120,0.25)", 1, 2);
@@ -574,13 +583,13 @@ function roofKitTexOf(mode) {
     g.fillRect(0, 62, S, 1);
   } else if (mode === "rod") {
     // A tile is the mast, 32 mm. Pitting stays a fraction of that.
-    g.fillStyle = "#a49e94";
+    g.fillStyle = rb.rod;
     g.fillRect(0, 0, S, S);
     speck(28, "rgba(48,40,32,0.55)", 2, 2);
     speck(10, "rgba(160,100,64,0.4)", 2, 3);
   } else if (mode === "angle") {
     // A tile is 6 cm of angle iron.
-    g.fillStyle = "#a89888";
+    g.fillStyle = rb.angle;
     g.fillRect(0, 0, S, S);
     speck(22, "rgba(90,48,28,0.5)", 2, 2);
     speck(14, "rgba(40,32,26,0.4)", 2, 1);
@@ -588,7 +597,7 @@ function roofKitTexOf(mode) {
     g.fillRect(0, 0, 2, S);
   } else {
     // Galvanised panel, 0.64 m. One seam, one weld, two weeps.
-    g.fillStyle = "#6a6e68";
+    g.fillStyle = rb.galv;
     g.fillRect(0, 0, S, S);
     speck(16, "rgba(36,34,30,0.35)", 2, 2);
     g.fillStyle = "rgba(28,30,28,0.7)";
@@ -838,11 +847,9 @@ function stepWalkTexPrewarm(budget) {
     this._stages = [
       // Stage 0
       () => {
-facades = [
-  [112, 110, 106], [98, 97, 94], [122, 120, 116], [86, 85, 82],
-  [108, 109, 108], [118, 115, 110], [94, 93, 92], [126, 124, 120],
-  [102, 100, 97], [90, 91, 92], [114, 112, 109], [104, 103, 100]
-].map((rgb, i) => facadeTexture(17 + i * 29, rgb));
+facades = texCfg.facadeRgbTuples.map((rgb, i) =>
+  facadeTexture(texCfg.facadeSeedBase + i * texCfg.facadeSeedStep, rgb)
+);
       },
       // Stage 1
       () => {

@@ -1,0 +1,887 @@
+{
+  "font": "\"PingFang HK\", \"Songti TC\", \"PMingLiU\", \"Noto Serif CJK JP\", serif",
+  "northWalkY": 0.18,
+  "cheekCell": 4,
+  "shopRoomMax": 2.05,
+  "shopSeat": 0.4,
+  "anchorCell": 8,
+  "anchorReach": 1.65,
+  "baySizing": {
+    "target": 2.95,
+    "widest": 3.75,
+    "narrowest": 1.75,
+    "doorBay": 1.38,
+    "splitGap": 0.08
+  },
+  "finishColors": {
+    "timber": "#6a5040",
+    "metal": "#4a4038",
+    "plaster": "#b4aea4",
+    "concrete": "#b0aaa2",
+    "mosaic": "#c8c0b0",
+    "shopTile": "#c4b8a4",
+    "pane": "#d8d2c2",
+    "sack": "#a89068",
+    "crateWood": "#8a6848",
+    "cratePlastic": "#243444",
+    "chair": "#6e6c64",
+    "shelf": "#6a4030"
+  },
+  "awnings": {
+    "zincBase": "#4e4c46",
+    "canvasStripes": [
+      [
+        "#2a4036",
+        "#948e82"
+      ],
+      [
+        "#6a3028",
+        "#a89880"
+      ],
+      [
+        "#1c3842",
+        "#8e989e"
+      ]
+    ],
+    "barberPole": [
+      "#9d1c1c",
+      "#f4f1ea",
+      "#1a3a6b"
+    ]
+  },
+  "kinds": {
+    "dentist": {
+      "use": "clinic",
+      "words": [
+        "牙科",
+        "牙醫",
+        "鑲牙",
+        "脫牙"
+      ],
+      "blade": "#f3efe4",
+      "ink": "#9d1c1c",
+      "fascia": "#f4f0e6",
+      "inkF": "#8d1a1a",
+      "glass": true,
+      "stack": 5,
+      "tube": "#e7f1f4"
+    },
+    "doctor": {
+      "use": "clinic",
+      "words": [
+        "醫務",
+        "西醫"
+      ],
+      "blade": "#f4f7f5",
+      "ink": "#9d1c1c",
+      "fascia": "#f7f7f4",
+      "inkF": "#9d1c1c",
+      "glass": true,
+      "stack": 3,
+      "tube": "#e7f1f4"
+    },
+    "pharmacy": {
+      "use": "clinic",
+      "words": [
+        "藥房"
+      ],
+      "blade": "#f3efe4",
+      "ink": "#6a1c14",
+      "fascia": "#6a2a24",
+      "inkF": "#f3e6c8",
+      "tube": "#f0e6c8"
+    },
+    "bonesetter": {
+      "use": "clinic",
+      "words": [
+        "跌打"
+      ],
+      "blade": "#f0e2c8",
+      "ink": "#6a1c14",
+      "fascia": "#8d2a22",
+      "inkF": "#f3e6c8",
+      "tube": "#f0e2c0"
+    },
+    "herbal": {
+      "use": "clinic",
+      "words": [
+        "涼茶"
+      ],
+      "blade": "#1e3a32",
+      "ink": "#e6d48a",
+      "fascia": "#1c3830",
+      "inkF": "#e7d48a",
+      "tube": "#f2e6b0"
+    },
+    "grocery": {
+      "use": "shop",
+      "words": [
+        "士多"
+      ],
+      "blade": "#f2efe6",
+      "ink": "#1c1a17",
+      "fascia": "#a33a30",
+      "inkF": "#f6f1e4",
+      "awning": "canvas",
+      "crates": true,
+      "tube": "#e4eef2"
+    },
+    "rice": {
+      "use": "shop",
+      "words": [
+        "米舖"
+      ],
+      "blade": "#e6dcc4",
+      "ink": "#2a2418",
+      "fascia": "#b09058",
+      "inkF": "#2a2114",
+      "awning": "canvas",
+      "sacks": true,
+      "tube": "#f0e6c8"
+    },
+    "cafe": {
+      "use": "shop",
+      "words": [
+        "冰室"
+      ],
+      "blade": "#f4f1ea",
+      "ink": "#1a3a6b",
+      "fascia": "#1e4a3a",
+      "inkF": "#f3efe2",
+      "awning": "canvas",
+      "stools": true,
+      "tube": "#ffe2b8"
+    },
+    "barber": {
+      "use": "shop",
+      "words": [
+        "理髮"
+      ],
+      "blade": "#f7f4ee",
+      "ink": "#142033",
+      "fascia": "#2a3340",
+      "inkF": "#f4efe6",
+      "awning": "canvas",
+      "tube": "#f2efe6"
+    },
+    "electrical": {
+      "use": "shop",
+      "words": [
+        "電器"
+      ],
+      "blade": "#eef3f6",
+      "ink": "#16324a",
+      "fascia": "#24506a",
+      "inkF": "#f2f6f8",
+      "tube": "#e4eef2"
+    },
+    "hardware": {
+      "use": "factory",
+      "words": [
+        "五金"
+      ],
+      "blade": "#d7d2c8",
+      "ink": "#1c1a17",
+      "fascia": "#3e4650",
+      "inkF": "#f0e6c8",
+      "awning": "zinc",
+      "tube": "#e4e6e2"
+    },
+    "mahjong": {
+      "use": "shop",
+      "words": [
+        "麻雀"
+      ],
+      "blade": "#1a6b3c",
+      "ink": "#f4f1ea",
+      "fascia": "#145c34",
+      "inkF": "#f3efe2",
+      "dim": true,
+      "tube": "#a8c4ae"
+    },
+    "paikau": {
+      "use": "shop",
+      "words": [
+        "牌九"
+      ],
+      "blade": "#6a1820",
+      "ink": "#f0d78a",
+      "fascia": "#4a1218",
+      "inkF": "#f0d78a",
+      "dim": true,
+      "tube": "#d2bea0"
+    },
+    "dogmeat": {
+      "use": "food",
+      "words": [
+        "狗肉"
+      ],
+      "blade": "#f2efe6",
+      "ink": "#6a1c14",
+      "fascia": "#8a3030",
+      "inkF": "#f6efe4",
+      "awning": "canvas",
+      "stools": true,
+      "tube": "#ffd2aa"
+    },
+    "fishball": {
+      "use": "food",
+      "words": [
+        "魚蛋",
+        "魚漿"
+      ],
+      "blade": "#e7e2d4",
+      "ink": "#1c3a44",
+      "fascia": "#2a4038",
+      "inkF": "#e7f0ea",
+      "awning": "zinc",
+      "workshop": true,
+      "tube": "#d7e4b8"
+    },
+    "noodle": {
+      "use": "food",
+      "words": [
+        "麵廠"
+      ],
+      "blade": "#f0eadc",
+      "ink": "#3a3428",
+      "fascia": "#c4b49a",
+      "inkF": "#2a241c",
+      "awning": "zinc",
+      "workshop": true,
+      "tube": "#f0e2c0"
+    },
+    "bbq": {
+      "use": "food",
+      "words": [
+        "燒味"
+      ],
+      "blade": "#f3e6c4",
+      "ink": "#6a1a12",
+      "fascia": "#8d2218",
+      "inkF": "#f6e7c4",
+      "awning": "zinc",
+      "hanging": true,
+      "stools": true,
+      "tube": "#ffcc90"
+    },
+    "tofu": {
+      "use": "food",
+      "words": [
+        "豆腐"
+      ],
+      "blade": "#f4f1ea",
+      "ink": "#2a3a30",
+      "fascia": "#d9d4c6",
+      "inkF": "#243028",
+      "awning": "zinc",
+      "workshop": true,
+      "tube": "#e7f0e4"
+    },
+    "candy": {
+      "use": "food",
+      "words": [
+        "糖果"
+      ],
+      "blade": "#f7e27a",
+      "ink": "#6a1830",
+      "fascia": "#c44a58",
+      "inkF": "#fff6d8",
+      "awning": "canvas",
+      "tube": "#ffe4c0"
+    },
+    "plastic": {
+      "use": "factory",
+      "words": [
+        "塑膠"
+      ],
+      "blade": "#d5d8d4",
+      "ink": "#1c241c",
+      "fascia": "#3a4038",
+      "inkF": "#e6e2d4",
+      "awning": "zinc",
+      "workshop": true,
+      "tube": "#d5e0d0"
+    },
+    "textile": {
+      "use": "factory",
+      "words": [
+        "織布"
+      ],
+      "blade": "#e6e0d4",
+      "ink": "#2a241c",
+      "fascia": "#4a4038",
+      "inkF": "#f0e6d4",
+      "awning": "zinc",
+      "workshop": true,
+      "tube": "#e0e6ea"
+    },
+    "joss": {
+      "use": "shop",
+      "words": [
+        "香燭"
+      ],
+      "blade": "#f0d56a",
+      "ink": "#6a1418",
+      "fascia": "#a32028",
+      "inkF": "#f6e7a8",
+      "tube": "#ffe0a0"
+    },
+    "water": {
+      "use": "service",
+      "words": [
+        "水房"
+      ],
+      "blade": "#d5dde2",
+      "ink": "#1a3040",
+      "fascia": "#3d4a55",
+      "inkF": "#e6eef2",
+      "tube": "#d5e0ea"
+    },
+    "door": {
+      "use": "home",
+      "words": [],
+      "stack": 0
+    }
+  },
+  "hours": {
+    "dentist": [
+      10,
+      20
+    ],
+    "doctor": [
+      9,
+      21
+    ],
+    "pharmacy": [
+      9,
+      23
+    ],
+    "bonesetter": [
+      10,
+      21
+    ],
+    "herbal": [
+      8,
+      2
+    ],
+    "grocery": [
+      7,
+      22
+    ],
+    "rice": [
+      8,
+      19
+    ],
+    "cafe": [
+      6,
+      5
+    ],
+    "barber": [
+      10,
+      20
+    ],
+    "electrical": [
+      10,
+      20
+    ],
+    "hardware": [
+      8,
+      19
+    ],
+    "mahjong": [
+      13,
+      5
+    ],
+    "paikau": [
+      14,
+      5
+    ],
+    "dogmeat": [
+      17,
+      6
+    ],
+    "fishball": [
+      4,
+      18
+    ],
+    "noodle": [
+      4,
+      19
+    ],
+    "bbq": [
+      9,
+      22
+    ],
+    "tofu": [
+      4,
+      15
+    ],
+    "candy": [
+      9,
+      18
+    ],
+    "plastic": [
+      8,
+      20
+    ],
+    "textile": [
+      8,
+      20
+    ],
+    "joss": [
+      7,
+      21
+    ],
+    "water": [
+      4,
+      21
+    ]
+  },
+  "mix": {
+    "west": [
+      [
+        "dentist",
+        0.56
+      ],
+      [
+        "doctor",
+        0.16
+      ],
+      [
+        "pharmacy",
+        0.08
+      ],
+      [
+        "bonesetter",
+        0.07
+      ],
+      [
+        "herbal",
+        0.05
+      ],
+      [
+        "grocery",
+        0.05
+      ],
+      [
+        "barber",
+        0.03
+      ]
+    ],
+    "kwong": [
+      [
+        "fishball",
+        0.24
+      ],
+      [
+        "noodle",
+        0.2
+      ],
+      [
+        "bbq",
+        0.16
+      ],
+      [
+        "tofu",
+        0.08
+      ],
+      [
+        "candy",
+        0.06
+      ],
+      [
+        "plastic",
+        0.14
+      ],
+      [
+        "hardware",
+        0.06
+      ],
+      [
+        "textile",
+        0.06
+      ]
+    ],
+    "tsun": [
+      [
+        "grocery",
+        0.14
+      ],
+      [
+        "cafe",
+        0.14
+      ],
+      [
+        "mahjong",
+        0.12
+      ],
+      [
+        "pharmacy",
+        0.08
+      ],
+      [
+        "bbq",
+        0.08
+      ],
+      [
+        "barber",
+        0.08
+      ],
+      [
+        "rice",
+        0.06
+      ],
+      [
+        "dogmeat",
+        0.06
+      ],
+      [
+        "paikau",
+        0.05
+      ],
+      [
+        "electrical",
+        0.07
+      ],
+      [
+        "herbal",
+        0.06
+      ],
+      [
+        "bonesetter",
+        0.06
+      ]
+    ],
+    "chun": [
+      [
+        "grocery",
+        0.18
+      ],
+      [
+        "plastic",
+        0.12
+      ],
+      [
+        "fishball",
+        0.1
+      ],
+      [
+        "textile",
+        0.1
+      ],
+      [
+        "cafe",
+        0.1
+      ],
+      [
+        "rice",
+        0.08
+      ],
+      [
+        "barber",
+        0.08
+      ],
+      [
+        "pharmacy",
+        0.08
+      ],
+      [
+        "electrical",
+        0.06
+      ],
+      [
+        "herbal",
+        0.05
+      ],
+      [
+        "door",
+        0.05
+      ]
+    ],
+    "shing": [
+      [
+        "grocery",
+        0.14
+      ],
+      [
+        "hardware",
+        0.14
+      ],
+      [
+        "dentist",
+        0.1
+      ],
+      [
+        "barber",
+        0.1
+      ],
+      [
+        "cafe",
+        0.08
+      ],
+      [
+        "plastic",
+        0.08
+      ],
+      [
+        "textile",
+        0.08
+      ],
+      [
+        "rice",
+        0.08
+      ],
+      [
+        "electrical",
+        0.08
+      ],
+      [
+        "pharmacy",
+        0.06
+      ],
+      [
+        "door",
+        0.06
+      ]
+    ],
+    "well": [
+      [
+        "grocery",
+        0.26
+      ],
+      [
+        "rice",
+        0.14
+      ],
+      [
+        "herbal",
+        0.12
+      ],
+      [
+        "water",
+        0.2
+      ],
+      [
+        "cafe",
+        0.08
+      ],
+      [
+        "door",
+        0.2
+      ]
+    ],
+    "tau": [
+      [
+        "dentist",
+        0.48
+      ],
+      [
+        "doctor",
+        0.22
+      ],
+      [
+        "pharmacy",
+        0.12
+      ],
+      [
+        "bonesetter",
+        0.08
+      ],
+      [
+        "herbal",
+        0.05
+      ],
+      [
+        "grocery",
+        0.05
+      ]
+    ],
+    "tsing": [
+      [
+        "dentist",
+        0.22
+      ],
+      [
+        "doctor",
+        0.14
+      ],
+      [
+        "grocery",
+        0.18
+      ],
+      [
+        "pharmacy",
+        0.12
+      ],
+      [
+        "cafe",
+        0.1
+      ],
+      [
+        "barber",
+        0.08
+      ],
+      [
+        "hardware",
+        0.08
+      ],
+      [
+        "rice",
+        0.08
+      ]
+    ],
+    "carpenter": [
+      [
+        "grocery",
+        0.22
+      ],
+      [
+        "cafe",
+        0.14
+      ],
+      [
+        "pharmacy",
+        0.12
+      ],
+      [
+        "hardware",
+        0.12
+      ],
+      [
+        "rice",
+        0.1
+      ],
+      [
+        "barber",
+        0.1
+      ],
+      [
+        "herbal",
+        0.08
+      ],
+      [
+        "electrical",
+        0.06
+      ],
+      [
+        "bonesetter",
+        0.06
+      ]
+    ],
+    "saitau": [
+      [
+        "dentist",
+        0.24
+      ],
+      [
+        "doctor",
+        0.12
+      ],
+      [
+        "grocery",
+        0.18
+      ],
+      [
+        "cafe",
+        0.12
+      ],
+      [
+        "hardware",
+        0.1
+      ],
+      [
+        "barber",
+        0.08
+      ],
+      [
+        "herbal",
+        0.08
+      ],
+      [
+        "plastic",
+        0.08
+      ]
+    ],
+    "loyan": [
+      [
+        "door",
+        0.6
+      ],
+      [
+        "grocery",
+        0.14
+      ],
+      [
+        "herbal",
+        0.1
+      ],
+      [
+        "doctor",
+        0.08
+      ],
+      [
+        "bonesetter",
+        0.08
+      ]
+    ],
+    "temple": [
+      [
+        "joss",
+        0.32
+      ],
+      [
+        "grocery",
+        0.16
+      ],
+      [
+        "herbal",
+        0.12
+      ],
+      [
+        "cafe",
+        0.08
+      ],
+      [
+        "door",
+        0.32
+      ]
+    ],
+    "szkung": [
+      [
+        "door",
+        0.72
+      ],
+      [
+        "joss",
+        0.16
+      ],
+      [
+        "grocery",
+        0.12
+      ]
+    ],
+    "lane": [
+      [
+        "door",
+        0.64
+      ],
+      [
+        "plastic",
+        0.14
+      ],
+      [
+        "textile",
+        0.08
+      ],
+      [
+        "water",
+        0.08
+      ],
+      [
+        "grocery",
+        0.06
+      ]
+    ]
+  }
+}

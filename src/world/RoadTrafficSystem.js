@@ -18,6 +18,10 @@ export class RoadTrafficSystem {
     const mulberry32 = PRNG.mulberry32;
     const scene = this.context.renderEngine.scene;
     const camera = this.context.renderEngine.camera;
+    const trafficCfg = this.context.config && this.context.config.world.traffic;
+    if (!trafficCfg) {
+      throw new Error("RoadTrafficSystem requires CityContext.config.world.traffic");
+    }
     let ROAD_BEAMS, roadCast, ROAD_CAST_DECL, ROAD_CAST, ROAD_LAMPS, ROAD_STREET, roads, traffic;
 
 
@@ -74,7 +78,7 @@ function bakeFleet() {
 // Wet asphalt throws the real lamps away at a grazing angle, and the mirror
 // then covers whatever was painted underneath it. These uniforms lay a pool
 // on the carriageway after that mirror: one slot for each motor vehicle.
-ROAD_BEAMS = 16;
+ROAD_BEAMS = trafficCfg.roadBeams;
 roadCast = {
   streetPos: { value: Array.from({ length: 16 }, () => new THREE.Vector3(0, -1, 0)) },
   beamPos: { value: Array.from({ length: ROAD_BEAMS }, () => new THREE.Vector3(0, -1, 0)) },
@@ -187,13 +191,15 @@ traffic = [];
     tex.anisotropy = 4;
     return tex;
   }
-  const asphaltMap = worn(0x51c0ad, [42, 44, 46], 1400);
+  const cw = trafficCfg.carriageway;
+  const p = trafficCfg.paints;
+  const asphaltMap = worn(cw.asphaltSeed, cw.asphaltBase, cw.asphaltSpecks);
   asphaltMap.repeat.set(0.25, 0.25);
   const asphalt = new THREE.MeshStandardMaterial({ map: asphaltMap, color: 0xffffff, roughness: 0.94, metalness: 0.02 });
-  const kerbMap = worn(0x51c0b2, [68, 64, 56], 700);
+  const kerbMap = worn(cw.kerbSeed, cw.kerbBase, cw.kerbSpecks);
   kerbMap.repeat.set(1.15, 1.15);
-  const kerbMat = new THREE.MeshStandardMaterial({ map: kerbMap, color: 0x6e6860, roughness: 0.96 });
-  const paint = new THREE.MeshStandardMaterial({ color: 0x5a564e, roughness: 0.92 });
+  const kerbMat = new THREE.MeshStandardMaterial({ map: kerbMap, color: cw.kerbTint, roughness: 0.96 });
+  const paint = new THREE.MeshStandardMaterial({ color: cw.lanePaint, roughness: 0.92 });
   // The ground feathers out between 8 m and 52 m past the lot. The roads run to that edge and fade with it.
   function fadeWithGround(mat, wetSurface) {
     mat.transparent = true;
@@ -273,9 +279,9 @@ traffic = [];
       };
     }
   }
-  const walkwayMap = worn(0x3e9a4d, [78, 74, 68], 900);
+  const walkwayMap = worn(cw.walkwaySeed, cw.walkwayBase, cw.walkwaySpecks);
   walkwayMap.repeat.set(0.32, 0.32);
-  const walkwayMat = new THREE.MeshStandardMaterial({ map: walkwayMap, color: 0x868076, roughness: 0.94, metalness: 0.01 });
+  const walkwayMat = new THREE.MeshStandardMaterial({ map: walkwayMap, color: cw.walkwayTint, roughness: 0.94, metalness: 0.01 });
   fadeWithGround(asphalt, true);
   fadeWithGround(kerbMat, true);
   fadeWithGround(walkwayMat, true);
@@ -305,7 +311,7 @@ traffic = [];
     roads.add(mesh);
     return mesh;
   }
-  const x0 = -52, x1 = SITE_W + 52, xc = (x0 + x1) / 2, xw = x1 - x0;
+  const x0 = -cw.overhangX, x1 = SITE_W + cw.overhangX, xc = (x0 + x1) / 2, xw = x1 - x0;
   // Raised paved north sidewalk (z = +0.10 to -2.86, top y = 0.18) flush with the near kerb stone.
   slab(xw, 0.18, 2.96, xc, 0.09, -1.38, walkwayMat);
   slab(xw, 0.16, 0.38, xc, 0.10, -3.05, kerbMat);
@@ -315,11 +321,11 @@ traffic = [];
   slab(xw, 0.16, 0.38, xc, 0.10, -15.99, kerbMat);
   slab(xw, 0.18, 2.80, xc, 0.09, -17.58, walkwayMat);
   function dashes(z, xStart) {
-    for (let x = xStart; x < x1 - 6; x += 9) {
+    for (let x = xStart; x < x1 - 6; x += cw.dashStep) {
       slab(3.4, 0.02, 0.16, x, 0.1, z, paint);
     }
   }
-  dashes(-9.6, x0 + 6);
+  dashes(cw.dashZ, x0 + 6);
   // Bodies and glass share the opaque pass. A window is a solid pane, so the
   // cabin behind it is never drawn.
   function fadeSolid(mat) {
@@ -374,37 +380,37 @@ traffic = [];
     mat.depthWrite = false;
     return mat;
   }
-  const busRed = solid(0xc81018, 0.48, 0.04);
-  const cream = solid(0xf3ead8, 0.72, 0);
-  const miniCream = solid(0xf4e4c4, 0.42, 0.06);
-  const kmbCream = solid(0xf3e6c4, 0.5, 0.03);
+  const busRed = solid(p.busRed, 0.48, 0.04);
+  const cream = solid(p.cream, 0.72, 0);
+  const miniCream = solid(p.miniCream, 0.42, 0.06);
+  const kmbCream = solid(p.kmbCream, 0.5, 0.03);
   // Kowloon Motor Bus, through the 1980s: cream above, red below, red roof.
   // The later orange fleet colour is a 1990s change.
-  const kmbOrange = solid(0xc4161c, 0.5, 0.04);
+  const kmbOrange = solid(p.kmbOrange, 0.5, 0.04);
   // 1980s Hong Kong urban taxis: crimson red body with metallic silver roof.
-  const taxiRed = solid(0xd6141a, 0.3, 0.1);
-  const taxiRoof = solid(0xd4d8de, 0.26, 0.56);
-  const silver = solid(0xd5d8dc, 0.32, 0.55);
-  const ivory = solid(0xe6dece, 0.5, 0.04);
-  const carBlue = solid(0x6d92a8, 0.48, 0.05);
-  const carMaroon = solid(0x6e3032, 0.48, 0.05);
-  const carWhite = solid(0xf3f0e8, 0.46, 0.04);
-  const vanCream = solid(0xe4d8c2, 0.58, 0.03);
-  const vanWhite = solid(0xe7e4dc, 0.5, 0.04);
-  const lorryBlue = solid(0x243c50, 0.58, 0.05);
-  const lorryGreen = solid(0x3a4c3c, 0.58, 0.04);
-  const bedWood = solid(0x6e604c, 0.84, 0);
-  const canvasMat = solid(0x4e584c, 0.86, 0);
-  const crateMat = solid(0x8a5e34, 0.78, 0);
-  const crateDark = solid(0x5c4030, 0.8, 0);
-  const bumperMat = solid(0x3a3c3e, 0.38, 0.62);
-  const steel = solid(0xc4c8cc, 0.3, 0.7);
-  const rubber = solid(0x161616, 0.92, 0);
-  const skinMat = solid(0xc9956c, 0.6, 0, "figure");
-  const plateW = solid(0xf4f1e6, 0.55, 0.05);
-  const plateY = solid(0xe4c24a, 0.5, 0.06);
-  const grilleMat = solid(0x141618, 0.45, 0.4);
-  const blindMat = solid(0x1a1c16, 0.4, 0.1);
+  const taxiRed = solid(p.taxiRed, 0.3, 0.1);
+  const taxiRoof = solid(p.taxiRoof, 0.26, 0.56);
+  const silver = solid(p.silver, 0.32, 0.55);
+  const ivory = solid(p.ivory, 0.5, 0.04);
+  const carBlue = solid(p.carBlue, 0.48, 0.05);
+  const carMaroon = solid(p.carMaroon, 0.48, 0.05);
+  const carWhite = solid(p.carWhite, 0.46, 0.04);
+  const vanCream = solid(p.vanCream, 0.58, 0.03);
+  const vanWhite = solid(p.vanWhite, 0.5, 0.04);
+  const lorryBlue = solid(p.lorryBlue, 0.58, 0.05);
+  const lorryGreen = solid(p.lorryGreen, 0.58, 0.04);
+  const bedWood = solid(p.bedWood, 0.84, 0);
+  const canvasMat = solid(p.canvas, 0.86, 0);
+  const crateMat = solid(p.crate, 0.78, 0);
+  const crateDark = solid(p.crateDark, 0.8, 0);
+  const bumperMat = solid(p.bumper, 0.38, 0.62);
+  const steel = solid(p.steel, 0.3, 0.7);
+  const rubber = solid(p.rubber, 0.92, 0);
+  const skinMat = solid(p.skin, 0.6, 0, "figure");
+  const plateW = solid(p.plateWhite, 0.55, 0.05);
+  const plateY = solid(p.plateYellow, 0.5, 0.06);
+  const grilleMat = solid(p.grille, 0.45, 0.4);
+  const blindMat = solid(p.blind, 0.4, 0.1);
   // One opaque pane for every window. The canvas is smoked glass with a
   // horizon band. The grade adds a thin sky fresnel, and rain picks up the
   // same wet mirror the carriageway uses.
@@ -452,7 +458,7 @@ traffic = [];
   };
   glass.customProgramCacheKey = function () { return "roadFadeSolid|quiet|glass|pane"; };
   const sideGlass = glass;
-  const pane = solid(0x1c2c34, 0.45, 0.06);
+  const pane = solid(p.pane, 0.45, 0.06);
   const headMat = glow(0xfff4dc, 0xffe4ae, 0.45);
   const tailOff = glow(0x7a1614, 0xff241c, 0.22);
   const tailOn = glow(0xff3a30, 0xff1a14, 2.4);
@@ -470,8 +476,8 @@ traffic = [];
   traffic.signOn = signOn;
   traffic.signOff = signOff;
   traffic.marker = markerMat;
-  const chrome = solid(0xd8dee6, 0.18, 0.86);
-  const blackTrim = solid(0x16181a, 0.58, 0.14);
+  const chrome = solid(p.chrome, 0.18, 0.86);
+  const blackTrim = solid(p.blackTrim, 0.58, 0.14);
   const box = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
   // Indexed, so a body can wear a different texture on each face.
   const boxFaces = new THREE.BoxGeometry(1, 1, 1);
@@ -1017,10 +1023,11 @@ traffic = [];
   // =========================================================================
   // 1980s HONG KONG VEHICLES (Rebuilt: Taxi, Saloon, Red Minibus, KMB Bus, Van, Lorry)
   // =========================================================================
-  const crateBlue = solid(0x22568a, 0.65, 0.05);
-  const crateRed = solid(0xa82424, 0.65, 0.05);
-  const roofRackMat = solid(0x8a9298, 0.42, 0.68);
+  const crateBlue = solid(p.crateBlue, 0.65, 0.05);
+  const crateRed = solid(p.crateRed, 0.65, 0.05);
+  const roofRackMat = solid(p.roofRack, 0.42, 0.68);
   const hkFlagRed = glow(0xff2820, 0xff1e14, 1.45);
+  const veh = trafficCfg.vehicles;
 
   function addRakedPane(r, w, h, x, y, z, mat, tiltZ) {
     r.put(0.035, h, w, x, y, z, mat, { z: tiltZ });
@@ -1247,7 +1254,7 @@ traffic = [];
     r.ride.signMesh = sign;
     r.ride.forHire = !!opt.forHire;
     r.ride.hireT = 14 + Math.random() * 18;
-    r.ride.cruise = 9.1;
+    r.ride.cruise = veh.taxi.cruise;
     if (!sedan.taxiBoards) {
       function taxiBoard(draw, w, h, opts) {
         const c = document.createElement("canvas");
@@ -1283,7 +1290,7 @@ traffic = [];
         g.textAlign = "center";
         g.textBaseline = "middle";
         g.font = "700 42px sans-serif";
-        g.fillText("TAXI", w * 0.5, h * 0.52);
+        g.fillText(veh.taxi.roofLabel, w * 0.5, h * 0.52);
       };
       sedan.taxiBoards = {
         door: taxiBoard((g, w, h) => {
@@ -1293,9 +1300,9 @@ traffic = [];
           g.textAlign = "center";
           g.textBaseline = "middle";
           g.font = "700 62px 'PingFang HK', 'Heiti TC', 'Microsoft JhengHei', sans-serif";
-          g.fillText("的士", w / 2, h * 0.34);
+          g.fillText(veh.taxi.doorZh, w / 2, h * 0.34);
           g.font = "700 38px sans-serif";
-          g.fillText("TAXI", w / 2, h * 0.74);
+          g.fillText(veh.taxi.doorEn, w / 2, h * 0.74);
         }, 256, 160),
         seats: taxiBoard((g, w, h) => {
           g.fillStyle = "#faf6ec";
@@ -1307,7 +1314,7 @@ traffic = [];
           g.textAlign = "center";
           g.textBaseline = "middle";
           g.font = "700 34px sans-serif";
-          g.fillText("5 SEATS", w / 2, h / 2 + 1);
+          g.fillText(veh.taxi.seatsLabel, w / 2, h / 2 + 1);
         }, 192, 64),
         signOn: taxiBoard(paintRoofSign, 256, 64, { rough: 0.28, emissive: 0xffe4a8, emI: 1.85, lit: true }),
         signOff: taxiBoard(paintRoofSign, 256, 64, { rough: 0.44 })
@@ -1447,7 +1454,8 @@ traffic = [];
   }
   function sedan(paint, opt) {
     const taxi = opt && opt.taxi;
-    const r = rig(taxi ? 4.95 : 4.45, 0.33);
+    const spec = taxi ? veh.taxi : veh.car;
+    const r = rig(spec.len, spec.axle);
     if (taxi) return buildTaxi(r, opt);
     const roofMat = opt && opt.vinyl ? blackTrim : paint;
     const body = cssColor(paint);
@@ -1497,7 +1505,7 @@ traffic = [];
     }
     r.bar(0.72, 0.9, 0.7, 0.66, 1.4, 0.71, 0.006, chrome);
     r.blob(1.65);
-    r.ride.cruise = 8.4;
+    r.ride.cruise = veh.car.cruise;
     r.finish();
     return r;
   }
@@ -1600,7 +1608,7 @@ traffic = [];
     soil(g, w, h);
   }
   function minibus() {
-    const r = rig(7.05, 0.4);
+    const r = rig(veh.minibus.len, veh.minibus.axle);
     const body = cssColor(miniCream);
     const red = cssColor(busRed);
     const sideL = bodySkin("mini80:sideL", (g, w, h) => miniSide(g, w, h, body, red, true), 0.42, [512, 256]);
@@ -1625,7 +1633,7 @@ traffic = [];
           g.font = "700 32px 'Arial Narrow', 'Nimbus Sans Narrow', sans-serif";
           g.textAlign = "center";
           g.textBaseline = "middle";
-          g.fillText("PUBLIC LIGHT BUS  公共小型巴士", w / 2, h / 2 + 1);
+          g.fillText(veh.minibus.header, w / 2, h / 2 + 1);
         }, 512, 64),
         route: minibusBoard((g, w, h) => {
           g.fillStyle = "#f7f3e8";
@@ -1637,7 +1645,7 @@ traffic = [];
           g.font = "700 80px sans-serif";
           g.textAlign = "center";
           g.textBaseline = "middle";
-          g.fillText("14", w / 2, h / 2 + 4);
+          g.fillText(veh.minibus.route, w / 2, h / 2 + 4);
         }, 128, 128, { rough: 0.48 }),
         dest: minibusBoard((g, w, h) => {
           // Iconic 80s HK Red Minibus white acrylic board with red & blue lettering
@@ -1650,13 +1658,13 @@ traffic = [];
           g.textBaseline = "middle";
           g.fillStyle = "#c81018";
           g.font = "700 58px 'PingFang HK', 'Heiti TC', 'Microsoft JhengHei', sans-serif";
-          g.fillText("旺角", w * 0.25, h * 0.52);
+          g.fillText(veh.minibus.origZh, w * 0.25, h * 0.52);
           g.fillStyle = "#14428a";
           g.font = "700 44px sans-serif";
           g.fillText("⇄", w * 0.5, h * 0.5);
           g.fillStyle = "#14428a";
           g.font = "700 54px 'PingFang HK', 'Heiti TC', 'Microsoft JhengHei', sans-serif";
-          g.fillText("九龍城", w * 0.76, h * 0.52);
+          g.fillText(veh.minibus.destZh, w * 0.76, h * 0.52);
         }, 384, 96, { rough: 0.34, emissive: 0xffe8c0, emI: 0.9, lit: true }),
         badge: minibusBoard((g, w, h) => {
           g.fillStyle = "#c81018";
@@ -1665,14 +1673,14 @@ traffic = [];
           g.font = "700 34px sans-serif";
           g.textAlign = "center";
           g.textBaseline = "middle";
-          g.fillText("TOYOTA", w / 2, h / 2 + 1);
+          g.fillText(veh.minibus.make, w / 2, h / 2 + 1);
         }, 256, 64, { rough: 0.38, metal: 0.2 })
       };
     }
     const boards = minibus.boards;
     function board(w, h, x, y, z, mat, yaw, flip) {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-      mesh.position.set(x, y - 0.4, z);
+      mesh.position.set(x, y - veh.minibus.axle, z);
       mesh.rotation.y = yaw || 0;
       if (flip) mesh.scale.x = -1;
       mesh.renderOrder = 4;
@@ -1707,7 +1715,7 @@ traffic = [];
     r.wheel(2.02, -1.02, 0.4, 0.22, false, true);
     r.dual(-2.12, 0.92, 0.4, 0.18);
     r.dual(-2.12, -0.92, 0.4, 0.18);
-    r.ride.cruise = 8.3;
+    r.ride.cruise = veh.minibus.cruise;
     r.blob(2.02);
     r.finish();
     return r;
@@ -1788,7 +1796,7 @@ traffic = [];
     soil(g, w, h);
   }
   function van(paint) {
-    const r = rig(4.95, 0.34);
+    const r = rig(veh.van.len, veh.van.axle);
     const body = cssColor(paint);
     const key = "van80:" + body;
     const sideL = bodySkin(key + ":sideL", (g, w, h) => vanSide(g, w, h, body, true), 0.46, [512, 256]);
@@ -1836,7 +1844,7 @@ traffic = [];
     r.wheel(1.42, -0.89, 0.34, 0.2, false, true);
     r.wheel(-1.48, 0.89, 0.34, 0.2, false, true);
     r.wheel(-1.48, -0.89, 0.34, 0.2, false, true);
-    r.ride.cruise = 7.6;
+    r.ride.cruise = veh.van.cruise;
     r.blob(1.9);
     r.finish();
     return r;
@@ -1894,7 +1902,7 @@ traffic = [];
     soil(g, w, h);
   }
   function lorry(paint, covered) {
-    const r = rig(6.6, 0.42);
+    const r = rig(veh.lorry.len, veh.lorry.axle);
     const body = cssColor(paint);
     const key = "lorry80:" + body + (covered ? ":c" : ":o");
     const cabL = bodySkin(key + ":cabL", (g, w, h) => lorryCabSide(g, w, h, body, true), 0.46, [256, 192]);
@@ -1978,7 +1986,7 @@ traffic = [];
     r.wheel(1.74, -1.02, 0.42, 0.22, false, true);
     r.dual(-1.52, 0.92, 0.42, 0.19);
     r.dual(-1.52, -0.92, 0.42, 0.19);
-    r.ride.cruise = 6.7;
+    r.ride.cruise = veh.lorry.cruise;
     r.blob(2.1);
     r.finish();
     return r;
@@ -2111,7 +2119,7 @@ traffic = [];
     soil(g, w, h);
   }
   function bus() {
-    const r = rig(10.8, 0.48);
+    const r = rig(veh.bus.len, veh.bus.axle);
     const lowL = bodySkin("kmb80:lowL", (g, w, h) => busLower(g, w, h, true), 0.44, [512, 256]);
     const lowR = bodySkin("kmb80:lowR", (g, w, h) => busLower(g, w, h, false), 0.44, [512, 256]);
     const upSide = bodySkin("kmb80:up", (g, w, h) => busUpper(g, w, h), 0.44, [512, 192]);
@@ -2154,12 +2162,12 @@ traffic = [];
           g.textAlign = "center";
           g.textBaseline = "middle";
           g.font = "700 68px 'PingFang HK', 'Heiti TC', 'Microsoft JhengHei', sans-serif";
-          g.fillText("尖沙咀碼頭", w * 0.345, h * 0.36);
+          g.fillText(veh.bus.destZh, w * 0.345, h * 0.36);
           g.font = "700 32px sans-serif";
-          g.fillText("STAR FERRY", w * 0.345, h * 0.74);
+          g.fillText(veh.bus.destEn, w * 0.345, h * 0.74);
           g.fillStyle = "#ffe47a";
           g.font = "700 104px sans-serif";
-          g.fillText("5C", w * 0.845, h * 0.53);
+          g.fillText(veh.bus.route, w * 0.845, h * 0.53);
         }, 900, 180, { rough: 0.38, emissive: 0xffe6c0, emI: 0.68, lit: true }),
         fleet: busBoard((g, w, h) => {
           g.fillStyle = "#f3e6c4";
@@ -2168,7 +2176,7 @@ traffic = [];
           g.font = "700 46px sans-serif";
           g.textAlign = "center";
           g.textBaseline = "middle";
-          g.fillText("G312", w / 2, h / 2 + 1);
+          g.fillText(veh.bus.fleetCode, w / 2, h / 2 + 1);
         }, 180, 72),
         sideL: busBoard((g, w, h) => busSideMark(g, w, h, false), 768, 192),
         sideR: busBoard((g, w, h) => busSideMark(g, w, h, true), 768, 192)
@@ -2177,7 +2185,7 @@ traffic = [];
     const boards = bus.boards;
     function board(w, h, x, y, z, mat, yaw) {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-      mesh.position.set(x, y - 0.48, z);
+      mesh.position.set(x, y - veh.bus.axle, z);
       mesh.rotation.y = yaw || 0;
       mesh.renderOrder = 4;
       r.ride.shell.add(mesh);
@@ -2202,8 +2210,8 @@ traffic = [];
     r.wheel(3.05, -1.22, 0.48, 0.24, false, true);
     r.dual(-3.2, 1.08, 0.48, 0.2);
     r.dual(-3.2, -1.08, 0.48, 0.2);
-    r.ride.cruise = 6.5;
-    r.ride.amp = 0.02;
+    r.ride.cruise = veh.bus.cruise;
+    r.ride.amp = veh.bus.amp;
     r.blob(2.5);
     r.finish();
     return r;
@@ -2218,7 +2226,7 @@ traffic = [];
     g.font = "700 66px sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText("5C", routeX, h * 0.42);
+    g.fillText(veh.bus.route, routeX, h * 0.42);
     // Classic KMB winged crest
     g.fillStyle = "#f3e6c4";
     g.fillRect(markX - 104, h * 0.38 - 10, 208, 20);
@@ -2231,18 +2239,18 @@ traffic = [];
     g.fill();
     g.fillStyle = "#fffaf2";
     g.font = "700 28px sans-serif";
-    g.fillText("KMB", markX, h * 0.4);
+    g.fillText(veh.bus.operator, markX, h * 0.4);
     g.fillStyle = "#faf5ea";
     g.font = "700 28px 'PingFang HK', 'Heiti TC', 'Microsoft JhengHei', sans-serif";
-    g.fillText("九龍巴士  日日進步", markX + wing * 6, h * 0.8);
+    g.fillText(veh.bus.slogan, markX + wing * 6, h * 0.8);
   }
 
   function bike() {
     // Black roadster of the 1980s streets. Upright bars, full mudguards, a sprung
     // saddle, a wire basket and a carton on the rack. The rider is a lane figure,
     // seated once the people exist. Heights are metres above the tyre contact.
-    const Rw = 0.33;
-    const r = rig(2.2, Rw);
+    const Rw = veh.bike.wheelRadius;
+    const r = rig(veh.bike.len, Rw);
     const p = r.put;
     const b = r.bar;
     const shell = r.ride.shell;
@@ -2301,9 +2309,9 @@ traffic = [];
     p(0.3, 0.24, 0.26, rear - 0.02, rackY + 0.13, 0, crateMat);
     p(0.28, 0.012, 0.018, rear - 0.02, rackY + 0.25, 0, blackTrim);
     const bag = bodySkin("bike:rwb", (g, w, h) => {
-      const bands = ["#b4232a", "#f3efe4", "#1d3f86", "#f3efe4"];
+      const bands = veh.bike.bagBands;
       for (let i = 0; i < 8; i++) {
-        g.fillStyle = bands[i % 4];
+        g.fillStyle = bands[i % bands.length];
         g.fillRect(0, (h * i) / 8, w, h / 8 + 1);
       }
     }, 0.78, [64, 64]);
@@ -2329,11 +2337,11 @@ traffic = [];
     r.ride.tails.push(tail);
     r.wheel(front, 0, Rw, 0.038, true, false);
     r.wheel(rear, 0, Rw, 0.038, true, false);
-    r.ride.cruise = 4.6;
-    r.ride.amp = 0.08;
-    r.ride.weave = 1.4;
-    r.ride.lean = 1.1;
-    r.ride.yaw = 0.04;
+    r.ride.cruise = veh.bike.cruise;
+    r.ride.amp = veh.bike.amp;
+    r.ride.weave = veh.bike.weave;
+    r.ride.lean = veh.bike.lean;
+    r.ride.yaw = veh.bike.yaw;
     r.ride.free = true;
     r.ride.nose = front - 0.04;
     r.ride.tailSpan = (front - 0.04) - (rear - 0.2);
@@ -2366,12 +2374,9 @@ traffic = [];
   }
   // Left-hand traffic on Tung Tau Tsuen Road. Westbound is the lane against
   // the wall. Eastbound is the outer lane. Nothing drives the south edge.
-  const fleet = [
-    { z: -6.8, dir: -1, bikeZ: -4.9, row: ["minibus", "taxi", "car", "minibus"] },
-    { z: -12.3, dir: 1, bikeZ: -14.35, row: ["bus", "taxi", "van", "lorry"] }
-  ];
+  const fleet = trafficCfg.lanes;
   const carPaints = [carWhite, ivory, carBlue, carMaroon];
-  const PLATES = ["DH 2841", "BY 6592", "DE 5506", "ER 1740", "AW 8823", "CJ 4417", "FK 2095", "GM 7730", "HJ 3164", "KS 5508"];
+  const PLATES = trafficCfg.plates;
   let taxiN = 0, carN = 0, vanN = 0, lorryN = 0, plateN = 0;
   function nextPlate() { return PLATES[plateN++ % PLATES.length]; }
   function makeVehicle(type) {
@@ -2388,8 +2393,8 @@ traffic = [];
     return lorry(n % 2 ? lorryGreen : lorryBlue, n % 2 === 1);
   }
   const vehiclePool = Object.create(null);
-  const VEHICLE_SHOW_DIST = 88;
-  const VEHICLE_HIDE_DIST = 98;
+  const VEHICLE_SHOW_DIST = trafficCfg.vehicleShowDist;
+  const VEHICLE_HIDE_DIST = trafficCfg.vehicleHideDist;
   function releaseVehicle(root) {
     if (!root || root.userData._inVehiclePool) return;
     if (root.parent) root.parent.remove(root);
