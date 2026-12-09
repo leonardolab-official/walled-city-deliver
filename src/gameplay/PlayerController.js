@@ -1118,12 +1118,50 @@ for (const [vk, vv] of Object.entries(camCfg.views)) {
 airHeld = true;
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => go(b.dataset.view));
 addEventListener("keydown", e => {
-  if (walkMode && !__bus.run.sheet && !__bus.runPaused() && walkKey(e.code)) {
+  const settingsLayer = document.getElementById("settings-layer");
+  const onboardLayer = document.getElementById("onboard-layer");
+  const runSheetLayer = document.getElementById("run-sheet-layer");
+  const openModal = (settingsLayer && !settingsLayer.hidden && settingsLayer)
+    || (onboardLayer && !onboardLayer.hidden && onboardLayer)
+    || (runSheetLayer && !runSheetLayer.hidden && runSheetLayer)
+    || null;
+  if (e.key === "Tab" && openModal && typeof openModal.querySelectorAll === "function") {
+    const focusables = Array.from(openModal.querySelectorAll('button:not([disabled]):not([hidden]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+      .filter(el => el.offsetParent !== null || el === document.activeElement);
+    if (focusables.length) {
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !openModal.contains(document.activeElement))) {
+        last.focus();
+        e.preventDefault();
+      } else if (!e.shiftKey && (document.activeElement === last || !openModal.contains(document.activeElement))) {
+        first.focus();
+        e.preventDefault();
+      }
+    }
+    return;
+  }
+  if (!openModal && walkMode && !__bus.run.sheet && !__bus.runPaused() && walkKey(e.code)) {
     walkHeld.add(e.code);
     e.preventDefault();
   }
   if (e.repeat) return;
-  if (e.key === "Escape") { __bus.setSettings(false); __bus.setLegend(false); __bus.closeCard(); return; }
+  if (e.key === "Escape") {
+    if (runSheetLayer && !runSheetLayer.hidden) {
+      const menuBtn = document.getElementById("run-sheet-menu") || document.getElementById("run-sheet-close");
+      if (menuBtn && typeof menuBtn.click === "function") menuBtn.click();
+      return;
+    }
+    if (onboardLayer && !onboardLayer.hidden && typeof __bus.setOnboard === "function") {
+      __bus.setOnboard(false);
+      return;
+    }
+    __bus.setSettings(false);
+    __bus.setLegend(false);
+    __bus.closeCard();
+    return;
+  }
+  if (openModal) return;
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
   if (e.key === "1" && !deliveryOn) go("air");
   if (e.code === "KeyF") { __bus.runUse(); e.preventDefault(); }

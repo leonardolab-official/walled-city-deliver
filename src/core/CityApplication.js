@@ -48,6 +48,9 @@ export class CityApplication {
     this.context = null;
     this._unbindContext = null;
     this._loopInitialized = false;
+    this._disposed = false;
+    this._rafId = 0;
+    this._frameTimerId = 0;
     this._stages = [];
     this._api = null;
   }
@@ -143,6 +146,7 @@ export class CityApplication {
   initFrameCoordinator() {
     if (this._loopInitialized || !this.context) return this;
     this._loopInitialized = true;
+    const app = this;
     const { renderEngine } = this.context;
     const __bus = this.context.bus;
     const THREE = this.context.THREE;
@@ -252,11 +256,12 @@ function syncPace() {
 }
 
 function tick() {
+  if (app._disposed) return;
   if (glContextLost) {
     const lostNow = performance.now() * 0.001;
     __bus.stepRainSound(lostNow);
     if (__bus.releaseCanvasSources.done) return;
-    requestAnimationFrame(tick);
+    app._rafId = requestAnimationFrame(tick);
     const lostDt = tick.atmoPrev == null ? 0 : Math.max(0, lostNow - tick.atmoPrev);
     tick.atmoPrev = lostNow;
     if (lostDt > 0) __bus.shiftAtmosphereClocks(lostDt);
@@ -542,12 +547,16 @@ function tick() {
   __bus.poseStudioCast(now, dt);
   renderFrame();
   } finally {
-    const frameElapsed = performance.now() * 0.001 - now;
-    if (pace.tier === 0 && frameElapsed > 0.03) {
-      const yieldMs = Math.max(48, Math.min(220, Math.round(frameElapsed * 1100)));
-      setTimeout(() => requestAnimationFrame(tick), yieldMs);
-    } else {
-      requestAnimationFrame(tick);
+    if (!app._disposed) {
+      const frameElapsed = performance.now() * 0.001 - now;
+      if (pace.tier === 0 && frameElapsed > 0.03) {
+        const yieldMs = Math.max(48, Math.min(220, Math.round(frameElapsed * 1100)));
+        app._frameTimerId = setTimeout(() => {
+          if (!app._disposed) app._rafId = requestAnimationFrame(tick);
+        }, yieldMs);
+      } else {
+        app._rafId = requestAnimationFrame(tick);
+      }
     }
   }
 }
@@ -827,9 +836,30 @@ syncPace();
   }
 
   dispose() {
+    this._disposed = true;
+    const cancelRaf = (this.win && this.win.cancelAnimationFrame)
+      ? this.win.cancelAnimationFrame.bind(this.win)
+      : (typeof cancelAnimationFrame === "function" ? cancelAnimationFrame : null);
+    if (this._rafId && cancelRaf) {
+      cancelRaf(this._rafId);
+      this._rafId = 0;
+    }
+    if (this._frameTimerId) {
+      clearTimeout(this._frameTimerId);
+      this._frameTimerId = 0;
+    }
     if (this._unbindContext) {
       this._unbindContext();
       this._unbindContext = null;
+    }
+    if (this.boot && typeof this.boot.clearWatchdog === "function") {
+      this.boot.clearWatchdog();
+    }
+    if (this.context && this.context.audio && typeof this.context.audio.dispose === "function") {
+      this.context.audio.dispose();
+    }
+    if (this.context && this.context.renderEngine && typeof this.context.renderEngine.dispose === "function") {
+      this.context.renderEngine.dispose();
     }
     if (this.crtGlass) {
       this.crtGlass.dispose();

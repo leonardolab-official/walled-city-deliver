@@ -396,6 +396,7 @@ function runPlaceRider(dt, moving, travel, ux, uz) {
 }
 
 function runText(key) {
+  if (!RUN_COPY) return key;
   const pack = RUN_COPY[__bus.lang] || RUN_COPY.zh;
   return pack[key] || RUN_COPY.zh[key] || key;
 }

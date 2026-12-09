@@ -102,4 +102,14 @@ export class RenderEngine {
     this.camera.position.y = CAM_FLOOR;
     this.controls.target.y += lift;
   }
+
+  dispose() {
+    this.contextListeners.clear();
+    if (this.controls && typeof this.controls.dispose === "function") {
+      try { this.controls.dispose(); } catch (e) {}
+    }
+    if (this.renderer && typeof this.renderer.dispose === "function") {
+      try { this.renderer.dispose(); } catch (e) {}
+    }
+  }
 }
