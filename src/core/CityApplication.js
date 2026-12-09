@@ -8,6 +8,18 @@ import { DynamicResolutionScaler } from "./DynamicResolutionScaler.js";
 import { ShaderPatcher } from "./ShaderPatcher.js";
 import { RenderEngine } from "./RenderEngine.js";
 import { CityContext } from "./CityContext.js";
+import { TextureFactory } from "../world/TextureFactory.js";
+import { LightingSystem } from "../world/LightingSystem.js";
+import { ShopBuilder } from "../world/ShopBuilder.js";
+import { TenementBuilder } from "../world/TenementBuilder.js";
+import { RoadTrafficSystem } from "../world/RoadTrafficSystem.js";
+import { AtmosphereSystem } from "../world/AtmosphereSystem.js";
+import { CharacterRigFactory } from "../entities/CharacterRigFactory.js";
+import { CrowdManager } from "../entities/CrowdManager.js";
+import { AlleyEventsManager } from "../entities/AlleyEventsManager.js";
+import { StaticBatchPacker } from "../streaming/StaticBatchPacker.js";
+import { FrustumCuller } from "../streaming/FrustumCuller.js";
+import { InstancedStreamManager } from "../streaming/InstancedStreamManager.js";
 import { CityRuntime } from "../world/CityRuntime.js";
 
 export class CityApplication {
@@ -71,6 +83,23 @@ export class CityApplication {
     return this.context;
   }
 
+  initSubsystems(context = this.context) {
+    if (!context) return null;
+    new TextureFactory(context);
+    new LightingSystem(context);
+    new ShopBuilder(context);
+    new TenementBuilder(context);
+    new RoadTrafficSystem(context);
+    new AtmosphereSystem(context);
+    new CharacterRigFactory(context);
+    new CrowdManager(context);
+    new AlleyEventsManager(context);
+    new StaticBatchPacker(context);
+    new FrustumCuller(context);
+    new InstancedStreamManager(context);
+    return context;
+  }
+
   raise() {
     const THREE = this.win ? this.win.THREE : (typeof globalThis !== "undefined" ? globalThis.THREE : undefined);
     if (!THREE || !THREE.OrbitControls) {
@@ -78,6 +107,7 @@ export class CityApplication {
       return;
     }
     const ctx = this.initCore(THREE);
+    this.initSubsystems(ctx);
     this.runtime = new CityRuntime(ctx);
     this.runtime.mount();
   }
