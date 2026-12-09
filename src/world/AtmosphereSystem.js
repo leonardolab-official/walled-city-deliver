@@ -1502,38 +1502,10 @@ TOD_BANDS = [
   { h: 20, key: "night" },
   { h: 23.5, key: "deepNight" }
 ];
-WHEN_LABELS = {
-  zh: {
-    earlyMorning: "天光",
-    morning: "朝早",
-    noon: "中午",
-    afternoon: "下晝",
-    dusk: "黃昏",
-    evening: "挨晚",
-    night: "夜晚",
-    deepNight: "半夜"
-  },
-  en: {
-    earlyMorning: "Early Morning",
-    morning: "Morning",
-    noon: "Noon",
-    afternoon: "Afternoon",
-    dusk: "Dusk",
-    evening: "Evening",
-    night: "Night",
-    deepNight: "Late Night"
-  },
-  ja: {
-    earlyMorning: "早朝",
-    morning: "朝",
-    noon: "昼",
-    afternoon: "午後",
-    dusk: "黄昏",
-    evening: "夕方",
-    night: "夜",
-    deepNight: "深夜"
-  }
-};
+if (!this.context.config) {
+  throw new Error("AtmosphereSystem requires CityContext.config (data/i18n/*.json)");
+}
+WHEN_LABELS = this.context.config.getWhenLabels();
 sunAim = new THREE.Vector3();
 sunLit = new THREE.Vector3();
 sunHorizonFade = 1;

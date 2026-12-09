@@ -19,7 +19,7 @@ export class DeliveryRunManager {
     const controls = this.context.renderEngine.controls;
     let groundPropPool, RUN_CARGO, RUN_ITEM, RUN_KIND_ITEM, RUN_COPY, SHIFT_SECS, START_PURSE, FARE_BASE;
     let run, RUN_SHOP_NAMES, RUN_TIERS, DAY_START, runBurstPool, runFxDomPool, RECEIVER_VIEW_MAX, RECEIVER_DROP_DIST;
-    let runArrowPool, RECEIVER_NEAR, runHoloPool, HOLO_SHOW_DIST, HOLO_PARK_DIST, runArrowDomPool;
+    let runArrowPool, RECEIVER_NEAR, runHoloPool, HOLO_SHOW_DIST, HOLO_PARK_DIST, runArrowDomPool, OUTER_STREETS;
 
 
 // A carried parcel is a prop on the body, not only a line on the board.
@@ -482,18 +482,23 @@ function runItemName(key) {
   return item[__bus.lang] || item.zh;
 }
 
+function outerStreetLabel(side) {
+  const map = OUTER_STREETS && (OUTER_STREETS[__bus.lang] || OUTER_STREETS.zh);
+  return (map && map[side]) || side;
+}
+
 function runStreet(name) {
-  if (!name) return __bus.lang === "en" ? "Interior" : __bus.lang === "ja" ? "内部" : "寨入面";
+  if (!name) return outerStreetLabel("interior");
   const key = typeof __bus.streetNote !== "undefined" ? __bus.streetNote[name] : null;
   if (key && typeof __bus.placeName === "function") return __bus.placeName(key);
   return name;
 }
 
 function runCurrentStreet() {
-  if (__bus.walkZ < 1.5) return __bus.lang === "en" ? "Tung Tau Tsuen Rd" : __bus.lang === "ja" ? "東頭村道" : "東頭村道";
-  if (__bus.walkZ > SITE_D - 1.5) return __bus.lang === "en" ? "Carpenter Rd" : __bus.lang === "ja" ? "賈炳達道" : "賈炳達道";
-  if (__bus.walkX > SITE_W - 1.5) return __bus.lang === "en" ? "Tung Tsing Rd" : __bus.lang === "ja" ? "東正道" : "東正道";
-  if (__bus.walkX < 1.5) return __bus.lang === "en" ? "Sai Tau Tsuen" : __bus.lang === "ja" ? "西頭村" : "西頭村";
+  if (__bus.walkZ < 1.5) return outerStreetLabel("north");
+  if (__bus.walkZ > SITE_D - 1.5) return outerStreetLabel("south");
+  if (__bus.walkX > SITE_W - 1.5) return outerStreetLabel("east");
+  if (__bus.walkX < 1.5) return outerStreetLabel("west");
   const z = __bus.zoneAt(__bus.walkX, __bus.walkZ);
   return __bus.placeName(z);
 }
@@ -3636,47 +3641,11 @@ RUN_KIND_ITEM = {
   hardware: ["hardware"], plastic: ["plastic"], textile: ["textile"],
   joss: ["joss"], water: ["water"]
 };
-RUN_COPY = {
-  zh: {
-    hint: "標記顏色睇路程 · 一單一個鐘 · 交到人手即刻收錢 · 開工時間唔會停",
-    purse: "荷包", take: "攞貨", give: "交貨", lift: "執返起",
-    shut: "仲未開舖", ended: "收工喇", full: "手上仲有貨",
-    sheet: "呢班工", over: "夠鐘收工", survived: "開工時間", orders: "完成訂單", earn: "呢班實賺",
-    done: "交咗貨", none: "一張單都冇", day: "日", days: "日", hour: "個鐘", hours: "個鐘",
-    on: "收到錢", late: "遲咗", fail: "送唔切",
-    plusTime: "加鐘", plusCash: "有錢收", minusCash: "要扣錢", bumped: "撞到人",
-    bonus: "一齊送到", net: "呢班", close: "再嚟過", menu: "主畫面",
-    green: "近單", yellow: "過舖", red: "上天台",
-    first: "頭一單", ground: "喺地下", roof: "天台", door: "門口",
-    stair: "隔籬樓梯", beside: "隔籬門口", from: "攞", keeper: "老細", dest: "訂單目的地"
-  },
-  en: {
-    hint: "The marker color is the length of the fare · one parcel, one clock · the money lands when you hand it over · the shift clock keeps running",
-    purse: "Purse", take: "Take", give: "Hand over", lift: "Pick up",
-    shut: "Counters are shut", ended: "This shift is over", full: "Hands are full",
-    sheet: "This shift", over: "Shift Over", survived: "Shift time", orders: "Completed", earn: "Net earnings",
-    done: "Completed", none: "No orders", day: "day", days: "days", hour: "hour", hours: "hours",
-    on: "Paid", late: "Late", fail: "Failed",
-    plusTime: "Additional time", plusCash: "Additional amount", minusCash: "Amount down", bumped: "Bumped",
-    bonus: "Together", net: "Shift", close: "Restart", menu: "Title",
-    green: "Short", yellow: "Counter", red: "Roof",
-    first: "First job", ground: "On the ground", roof: "Roof", door: "door",
-    stair: " stair", beside: " door", from: " from", keeper: " shopkeeper", dest: "Order destination"
-  },
-  ja: {
-    hint: "印の色が距離 · 荷物は一つ、時計は一つ · 渡した瞬間に入る · シフトの時計は止まらない",
-    purse: "財布", take: "受け取る", give: "渡す", lift: "拾う",
-    shut: "店は閉まっている", ended: "この回は終わり", full: "手がふさがっている",
-    sheet: "この回", over: "シフト終了", survived: "稼働時間", orders: "完了件数", earn: "純収入",
-    done: "配達完了", none: "配達なし", day: "日", days: "日", hour: "時間", hours: "時間",
-    on: "入金", late: "遅れ", fail: "未配達",
-    plusTime: "追加時間", plusCash: "追加金額", minusCash: "金額減少", bumped: "ぶつかった",
-    bonus: "まとめて", net: "この回", close: "やり直す", menu: "タイトル",
-    green: "近い", yellow: "店", red: "屋上",
-    first: "最初の一件", ground: "地面", roof: "屋上", door: "扉",
-    stair: "脇の階段", beside: "脇の扉", from: "で受け取る", keeper: "の店主", dest: "注文目的地"
-  }
-};
+if (!this.context.config) {
+  throw new Error("DeliveryRunManager requires CityContext.config (data/i18n/*.json)");
+}
+RUN_COPY = this.context.config.getRunCopy();
+OUTER_STREETS = this.context.config.getOuterStreets();
 SHIFT_SECS = 120;
 START_PURSE = 0;
 FARE_BASE = { green: 12, yellow: 22, red: 36 };
@@ -3688,31 +3657,7 @@ run = {
   shift: SHIFT_SECS, earned: 0, log: [], timeFlash: 0, cashFlash: 0, cashDown: false,
   notices: [], bursts: [], noteSeq: 1
 };
-RUN_SHOP_NAMES = {
-  dentist: { en: "Dentist", ja: "歯科" },
-  doctor: { en: "Clinic", ja: "医院" },
-  pharmacy: { en: "Dispensary", ja: "薬房" },
-  bonesetter: { en: "Bonesetter", ja: "跌打" },
-  herbal: { en: "Herbal Tea", ja: "涼茶店" },
-  grocery: { en: "Grocer", ja: "雑貨店" },
-  rice: { en: "Rice Shop", ja: "米屋" },
-  cafe: { en: "Cafe", ja: "氷室" },
-  barber: { en: "Barber", ja: "理髪店" },
-  electrical: { en: "Electrical", ja: "電器店" },
-  hardware: { en: "Hardware", ja: "金物店" },
-  mahjong: { en: "Mahjong", ja: "麻雀荘" },
-  paikau: { en: "Pai Kau", ja: "牌九" },
-  dogmeat: { en: "Stall", ja: "屋台" },
-  fishball: { en: "Fish Ball Works", ja: "魚団子工場" },
-  noodle: { en: "Noodle Works", ja: "製麺所" },
-  bbq: { en: "Roast Meat", ja: "焼味店" },
-  tofu: { en: "Tofu Shop", ja: "豆腐屋" },
-  candy: { en: "Sweets", ja: "菓子屋" },
-  plastic: { en: "Plastics", ja: "プラスチック工場" },
-  textile: { en: "Weaving", ja: "織物工場" },
-  joss: { en: "Joss Shop", ja: "線香店" },
-  water: { en: "Water Room", ja: "水場" }
-};
+RUN_SHOP_NAMES = this.context.config.getRunShopNames();
 RUN_TIERS = {
   green:  { minD: 16, maxD: 58,  targetD: 34, baseMin: 12, baseMax: 18 },
   yellow: { minD: 38, maxD: 118, targetD: 72, baseMin: 22, baseMax: 34 },

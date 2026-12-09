@@ -1,0 +1,76 @@
+// Asynchronous manifest-driven JSON configuration loader supporting parallel browser fetch() and injectable readers for tests.
+
+import { ConfigRegistry } from "./ConfigRegistry.js";
+
+export class ConfigLoader {
+  constructor({
+    manifestUrl = "./data/manifest.json",
+    fetchFn = null,
+    readJson = null
+  } = {}) {
+    this.manifestUrl = manifestUrl;
+    this.fetchFn = fetchFn || (typeof globalThis !== "undefined" && typeof globalThis.fetch === "function"
+      ? globalThis.fetch.bind(globalThis)
+      : null);
+    this.readJson = readJson;
+  }
+
+  static resolveEntryUrl(entryPath, manifestUrl = "./data/manifest.json") {
+    if (typeof entryPath !== "string" || !entryPath.trim()) {
+      throw new TypeError("Manifest file entry path must be a non-empty string");
+    }
+    if (/^(https?:|file:|\/)/i.test(entryPath)) {
+      return entryPath;
+    }
+    const cleanEntry = entryPath.replace(/^\.\//, "");
+    const manifestMarker = /(?:^|\/)data\/[^/]+$/;
+    if (manifestMarker.test(manifestUrl)) {
+      const rootPrefix = manifestUrl.replace(/data\/[^/]+$/, "");
+      return (rootPrefix || "./") + cleanEntry;
+    }
+    const slashIdx = manifestUrl.lastIndexOf("/");
+    const dir = slashIdx >= 0 ? manifestUrl.slice(0, slashIdx + 1) : "./";
+    return dir + cleanEntry;
+  }
+
+  async fetchJson(url) {
+    if (typeof this.readJson === "function") {
+      return await this.readJson(url);
+    }
+    if (typeof this.fetchFn !== "function") {
+      throw new Error(`No fetch implementation available to load "${url}"`);
+    }
+    const res = await this.fetchFn(url);
+    if (!res || !res.ok) {
+      const status = res ? res.status : "NO_RESPONSE";
+      throw new Error(`Failed to fetch config "${url}" (HTTP ${status})`);
+    }
+    return await res.json();
+  }
+
+  async loadAll() {
+    const manifest = await this.fetchJson(this.manifestUrl);
+    if (!manifest || typeof manifest !== "object" || typeof manifest.files !== "object" || !manifest.files) {
+      throw new TypeError(`Invalid config manifest at "${this.manifestUrl}"`);
+    }
+    if (typeof manifest.version !== "number" || manifest.version < 1) {
+      throw new TypeError(`Unsupported config manifest version at "${this.manifestUrl}"`);
+    }
+
+    const keys = Object.keys(manifest.files);
+    if (keys.length === 0) {
+      throw new Error(`Config manifest "${this.manifestUrl}" lists zero files`);
+    }
+
+    const pairs = await Promise.all(
+      keys.map(async (dotKey) => {
+        const resolvedUrl = ConfigLoader.resolveEntryUrl(manifest.files[dotKey], this.manifestUrl);
+        const json = await this.fetchJson(resolvedUrl);
+        return [dotKey, json];
+      })
+    );
+
+    const entries = Object.fromEntries(pairs);
+    return new ConfigRegistry({ manifest, entries });
+  }
+}

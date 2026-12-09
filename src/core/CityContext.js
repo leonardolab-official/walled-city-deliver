@@ -10,7 +10,8 @@ export class CityContext {
     renderEngine,
     drs,
     pace,
-    prng
+    prng,
+    config = null
   }) {
     this.THREE = THREE;
     this.boot = boot;
@@ -21,6 +22,7 @@ export class CityContext {
     this.drs = drs;
     this.pace = pace;
     this.prng = prng;
+    this.config = config;
 
     // Domain OOP subsystem registries
     this.world = {

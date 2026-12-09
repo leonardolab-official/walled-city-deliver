@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "files": {
+    "world.site": "./data/world/site.json",
+    "i18n.zh": "./data/i18n/zh.json",
+    "i18n.en": "./data/i18n/en.json",
+    "i18n.ja": "./data/i18n/ja.json"
+  }
+}

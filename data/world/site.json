@@ -1,0 +1,58 @@
+{
+  "siteW": 210,
+  "siteD": 120,
+  "floorH": 2.5,
+  "maxFloors": 14,
+  "roofH": 35,
+  "capY": 45,
+  "shear": 0,
+  "groundW": 400,
+  "groundD": 260,
+  "isoAirFov": 28,
+  "camFloor": 0.45,
+  "mapLodBias": -1.6,
+  "prngSeed": 199303,
+  "palette": {
+    "ink": "#0c0e12",
+    "paper": "#e6e1d6",
+    "teal": "#7d9aa3",
+    "brick": "#a66a54",
+    "fog": "#1a2330",
+    "terra": "#b07058",
+    "ochre": "#8a7d52"
+  },
+  "uses": {
+    "home": {
+      "color": "#e6e1d6",
+      "name": "Dwelling"
+    },
+    "factory": {
+      "color": "#8a7d52",
+      "name": "Workshop"
+    },
+    "food": {
+      "color": "#b07058",
+      "name": "Food works"
+    },
+    "clinic": {
+      "color": "#7d9aa3",
+      "name": "Clinic / dentist"
+    },
+    "school": {
+      "color": "#6e8f72",
+      "name": "School room"
+    },
+    "temple": {
+      "color": "#c4a46a",
+      "name": "Temple / hall"
+    },
+    "shop": {
+      "color": "#a66a54",
+      "name": "Shop / mahjong"
+    },
+    "service": {
+      "color": "#3d4a55",
+      "name": "Stair / water / store"
+    }
+  }
+}

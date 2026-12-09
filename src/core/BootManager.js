@@ -1,6 +1,7 @@
 // Localized boot veil state machine, 25s startup watchdog, and title transition controller.
+// Retains minimal pre-fetch fallback copy so fetch/network errors still render localized retry UI before data/i18n/*.json loads.
 
-export const BOOT_STRINGS = Object.freeze({
+const DEFAULT_BOOT_STRINGS = Object.freeze({
   zh: Object.freeze({
     title: "城寨快遞",
     sub: "Walled City Express",
@@ -30,10 +31,13 @@ export const BOOT_STRINGS = Object.freeze({
   })
 });
 
+export let BOOT_STRINGS = DEFAULT_BOOT_STRINGS;
+
 export class BootManager {
   constructor(doc = typeof document !== "undefined" ? document : null, win = typeof window !== "undefined" ? window : null) {
     this.doc = doc;
     this.win = win;
+    this.strings = BOOT_STRINGS;
     this.lang = BootManager.detectPreferredLang(win && win.navigator);
     this.bootEl = doc ? doc.getElementById("boot") : null;
     this.watchTimer = (win && win.__bootWatchTimer) ? win.__bootWatchTimer : 0;
@@ -47,30 +51,38 @@ export class BootManager {
     return "zh";
   }
 
+  setBootStrings(nextStrings) {
+    if (!nextStrings || typeof nextStrings !== "object") return;
+    BOOT_STRINGS = nextStrings;
+    this.strings = nextStrings;
+  }
+
   preferredLang() {
     return BootManager.detectPreferredLang(this.win && this.win.navigator);
   }
 
   setLanguage(nextLang) {
-    if (nextLang && BOOT_STRINGS[nextLang]) {
+    if (nextLang && this.strings[nextLang]) {
       this.lang = nextLang;
     }
   }
 
   text(key) {
-    const pack = BOOT_STRINGS[this.lang] || BOOT_STRINGS.zh;
-    return pack[key] || BOOT_STRINGS.zh[key] || "";
+    const dict = this.strings || DEFAULT_BOOT_STRINGS;
+    const pack = dict[this.lang] || dict.zh || DEFAULT_BOOT_STRINGS.zh;
+    return pack[key] || (dict.zh && dict.zh[key]) || DEFAULT_BOOT_STRINGS.zh[key] || "";
   }
 
   applyInitialDom() {
     if (!this.doc) return;
+    const dict = this.strings || DEFAULT_BOOT_STRINGS;
     const title = this.doc.getElementById("boot-title");
     const sub = this.doc.getElementById("boot-sub");
     const line = this.doc.getElementById("boot-line");
     const retry = this.doc.getElementById("boot-retry");
     const titleLang = this.lang === "ja" ? "ja" : "zh";
-    const placeTitle = (BOOT_STRINGS[titleLang] && BOOT_STRINGS[titleLang].title) || BOOT_STRINGS.zh.title;
-    const subText = this.text("sub") || BOOT_STRINGS.zh.sub;
+    const placeTitle = (dict[titleLang] && dict[titleLang].title) || (dict.zh && dict.zh.title) || DEFAULT_BOOT_STRINGS.zh.title;
+    const subText = this.text("sub") || DEFAULT_BOOT_STRINGS.zh.sub;
     if (title) title.textContent = placeTitle;
     if (sub) sub.textContent = subText;
     this.doc.title = placeTitle + " — " + subText;

@@ -1,6 +1,6 @@
 // Procedural Kowloon Walled City tenement blocks, Qing halls/temples, alley infrastructure, rooftop clutter, balcony cages, and lit windows.
 
-import { SITE_W, SITE_D, FLOOR_H, MAX_F, ROOF_H, CAP_Y, SHEAR_K, PRNG } from "../config/CityConstants.js";
+import { SITE_W, SITE_D, FLOOR_H, MAX_F, ROOF_H, CAP_Y, SHEAR_K, GROUND_W, GROUND_D, PRNG } from "../config/CityConstants.js";
 export class TenementBuilder {
   constructor(context) {
     this.context = context;
@@ -21,7 +21,7 @@ export class TenementBuilder {
     const renderer = this.context.renderEngine.renderer;
     const scene = this.context.renderEngine.scene;
     const texCompileOwn = this.context.shaderPatcher.texCompileOwn;
-    let GROUND_W, GROUND_D, earthMap, ground, capGroup, capSlab, capEdge, halfW;
+    let earthMap, ground, capGroup, capSlab, capEdge, halfW;
     let halfD, postMat, labelGroup, labelSprites, widthGroup, widthMat, beam, city;
     let pickables, massCount, entranceTaken, TEMPLE_X, TEMPLE_Z, TEMPLE_W, TEMPLE_D, court;
     let FOOT_LOTS, FOOT_STREETS, VOIDS, MAINS, ZONES, GAP, clutterStats, TV_YAW;
@@ -9231,7 +9231,6 @@ function squareMovers() {
       () => {
 // The floor under the city. Past the walls it feathers out, so the sheet
 // has no hard edge against the sky. The mesh is wider than that feather.
-GROUND_W = 400, GROUND_D = 260;
 earthMap = __bus.wornFloorTexture("earth");
 earthMap.repeat.set(GROUND_W / 11.8, GROUND_D / 12);
 earthMap.updateMatrix();

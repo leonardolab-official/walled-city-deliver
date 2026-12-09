@@ -1,6 +1,7 @@
 // Top-level Object-Oriented application orchestrator & frame loop coordinator for Walled City Express.
 
-import { SHEAR_K, PRNG } from "../config/CityConstants.js";
+import { SHEAR_K, PRNG, PRNG_SEED, applySiteConfig } from "../config/CityConstants.js";
+import { ConfigLoader } from "../config/ConfigLoader.js";
 import { BootManager } from "./BootManager.js";
 import { CrtGlassManager } from "./CrtGlassManager.js";
 import { DeviceProfile } from "./DeviceProfile.js";
@@ -34,12 +35,16 @@ export class CityApplication {
     doc = typeof document !== "undefined" ? document : null,
     win = typeof window !== "undefined" ? window : null,
     boot = null,
-    crtGlass = null
+    crtGlass = null,
+    config = null,
+    configLoader = null
   } = {}) {
     this.doc = doc;
     this.win = win;
     this.boot = boot || new BootManager(doc, win);
     this.crtGlass = crtGlass || new CrtGlassManager(doc, win);
+    this.config = config;
+    this.configLoader = configLoader || new ConfigLoader();
     this.context = null;
     this._unbindContext = null;
     this._loopInitialized = false;
@@ -47,7 +52,22 @@ export class CityApplication {
     this._api = null;
   }
 
-  initCore(THREE) {
+  applyConfig(config) {
+    if (!config) return;
+    this.config = config;
+    if (config.world && config.world.site) {
+      applySiteConfig(config.world.site);
+    }
+    if (typeof config.getBootStrings === "function") {
+      this.boot.setBootStrings(config.getBootStrings());
+    }
+  }
+
+  initCore(THREE, config = this.config) {
+    if (config) {
+      this.applyConfig(config);
+    }
+
     const shaderPatcher = new ShaderPatcher();
     shaderPatcher.installCanvasReadbackHint();
 
@@ -76,7 +96,7 @@ export class CityApplication {
 
     shaderPatcher.installThreeHooks(THREE, renderEngine.renderer);
 
-    const prng = new PRNG(199303);
+    const prng = new PRNG(PRNG_SEED);
 
     this.context = new CityContext({
       THREE,
@@ -87,7 +107,8 @@ export class CityApplication {
       renderEngine,
       drs,
       pace,
-      prng
+      prng,
+      config: this.config
     });
 
     return this.context;
@@ -705,23 +726,30 @@ tick();
     const raf = (this.win && this.win.requestAnimationFrame)
       ? this.win.requestAnimationFrame.bind(this.win)
       : (fn) => setTimeout(fn, 16);
+    const nextFrame = () => new Promise((resolve) => raf(resolve));
 
-    raf(() => {
-      const THREE = this.win && this.win.THREE;
-      if (!THREE || !THREE.OrbitControls) {
-        this.boot.fail();
-        return;
-      }
-      this.boot.setStage("raise");
-      raf(() => {
-        try {
-          this.raise();
-        } catch (err) {
-          console.error(err);
+    const configPromise = this.config
+      ? Promise.resolve(this.config)
+      : this.configLoader.loadAll();
+
+    return Promise.all([configPromise, nextFrame()])
+      .then(([cfg]) => {
+        const THREE = this.win && this.win.THREE;
+        if (!THREE || !THREE.OrbitControls) {
           this.boot.fail();
+          return;
         }
+        this.applyConfig(cfg);
+        this.boot.applyInitialDom();
+        this.boot.setStage("raise");
+        return nextFrame().then(() => {
+          this.raise();
+        });
+      })
+      .catch((err) => {
+        console.error(err);
+        this.boot.fail();
       });
-    });
   }
 
   dispose() {
