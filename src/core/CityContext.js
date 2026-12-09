@@ -1,4 +1,4 @@
-// Central dependency-injection container linking Core Engine services and domain OOP subsystems.
+// Central dependency-injection container linking Core Engine services and all 20 domain OOP subsystems.
 
 export class CityContext {
   constructor({
@@ -22,7 +22,7 @@ export class CityContext {
     this.pace = pace;
     this.prng = prng;
 
-    // Domain OOP subsystem registries populated in Phase 2 & Phase 3
+    // Domain OOP subsystem registries
     this.world = {
       textures: null,
       lighting: null,
@@ -41,9 +41,18 @@ export class CityContext {
       culler: null,
       streams: null
     };
+    this.gameplay = {
+      collision: null,
+      player: null,
+      pathfinder: null,
+      delivery: null
+    };
     this.audio = null;
-    this.gameplay = null;
-    this.ui = null;
+    this.ui = {
+      i18n: null,
+      minimap: null,
+      hud: null
+    };
 
     // Live cross-subsystem property & service bus backed by owning OOP instances
     this.bus = Object.create(null);
@@ -66,6 +75,16 @@ export class CityContext {
 
   registerStreaming(name, instance) {
     this.streaming[name] = instance;
+    return instance;
+  }
+
+  registerGameplay(name, instance) {
+    this.gameplay[name] = instance;
+    return instance;
+  }
+
+  registerUi(name, instance) {
+    this.ui[name] = instance;
     return instance;
   }
 
