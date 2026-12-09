@@ -1,0 +1,390 @@
+{
+  "crowd": {
+    "groundY": 0.27,
+    "citizenPoolMax": 64,
+    "citizenPoolPerId": 6,
+    "gangPhrase": 1.35,
+    "greetChance": 0.2,
+    "lookChance": 0.28,
+    "meetDist": 1.45,
+    "keeperMeetDist": 3.05,
+    "keeperSit": {
+      "hip": 0.494,
+      "thigh": -1.45,
+      "knee": 1.55
+    },
+    "disposeTexSlots": [
+      "map",
+      "emissiveMap",
+      "normalMap",
+      "roughnessMap",
+      "metalnessMap",
+      "alphaMap",
+      "aoMap",
+      "bumpMap"
+    ],
+    "figureLimb": 1.9,
+    "figureGrace": 0.35,
+    "npcAway": 16,
+    "npcViewReach": 38,
+    "npcHoldReach": 44,
+    "figureClear": -0.08,
+    "topFigCap": 6,
+    "flow": {
+      "anchor": 5.4,
+      "sim": 48,
+      "mesh": 28,
+      "drop": 56,
+      "ringNear": 7,
+      "ringFar": 40,
+      "gap": 4.6
+    },
+    "pavementView": {
+      "show": 42,
+      "hide": 46
+    },
+    "keeperLook": {
+      "dentist": "chan",
+      "doctor": "chan",
+      "pharmacy": "wong",
+      "bonesetter": "wong",
+      "herbal": "wong",
+      "grocery": "cheung",
+      "rice": "cheung",
+      "cafe": "may",
+      "barber": "fook",
+      "electrical": "ho",
+      "hardware": "ho",
+      "mahjong": "fei",
+      "paikau": "hung",
+      "dogmeat": "biao",
+      "fishball": "keung",
+      "noodle": "keung",
+      "bbq": "biao",
+      "tofu": "may",
+      "candy": "gan",
+      "plastic": "tat",
+      "textile": "fong",
+      "joss": "lin",
+      "water": "piu"
+    },
+    "keeperAlt": {
+      "doctor": [
+        "chan",
+        "leung"
+      ],
+      "bonesetter": [
+        "wong",
+        "ho"
+      ],
+      "rice": [
+        "cheung",
+        "kwan"
+      ],
+      "tofu": [
+        "may",
+        "lin"
+      ],
+      "hardware": [
+        "ho",
+        "tat"
+      ],
+      "noodle": [
+        "keung",
+        "kwan"
+      ],
+      "dogmeat": [
+        "biao",
+        "kwan"
+      ]
+    },
+    "keeperDefaultKey": "cheung",
+    "cycleRiderKeys": [
+      "fai",
+      "skeung"
+    ],
+    "lateNightDrunkKeys": [
+      "choi",
+      "leung"
+    ],
+    "perimeterWalks": {
+      "north": {
+        "axis": "x",
+        "c": -2.16,
+        "a": 6,
+        "b": 204,
+        "yAboveNorthWalk": 0.005,
+        "keep": 0.24,
+        "thick": 2.4
+      },
+      "south": {
+        "axis": "x",
+        "c": 121.55,
+        "a": 4,
+        "b": 200,
+        "y": 0.015,
+        "keep": 0.4,
+        "thick": 2.4
+      },
+      "east": {
+        "axis": "z",
+        "c": 211.5,
+        "a": 8,
+        "b": 110,
+        "y": 0.015,
+        "keep": 0.26,
+        "thick": 2.2
+      },
+      "initialWalkers": [
+        [
+          "north",
+          0
+        ],
+        [
+          "north",
+          1
+        ],
+        [
+          "north",
+          4
+        ],
+        [
+          "north",
+          6
+        ],
+        [
+          "north",
+          8
+        ],
+        [
+          "south",
+          2
+        ],
+        [
+          "south",
+          3
+        ],
+        [
+          "south",
+          5
+        ],
+        [
+          "south",
+          7
+        ],
+        [
+          "south",
+          9
+        ],
+        [
+          "east",
+          1
+        ],
+        [
+          "east",
+          6
+        ]
+      ],
+      "spreads": [
+        {
+          "side": "north",
+          "count": 8,
+          "salt": 1
+        },
+        {
+          "side": "south",
+          "count": 6,
+          "salt": 3
+        },
+        {
+          "side": "east",
+          "count": 3,
+          "salt": 2
+        }
+      ]
+    },
+    "yamenCrowd": {
+      "schoolLaneC": 80.78,
+      "southFront": {
+        "axis": "x",
+        "c": 86.65,
+        "a": 85,
+        "b": 118,
+        "keep": 0.1,
+        "pause": 6.2,
+        "thick": 2.6
+      },
+      "southPeople": [
+        {
+          "outfit": 6,
+          "dir": 1,
+          "along": 0.28,
+          "wait": 0,
+          "speed": 0.5
+        },
+        {
+          "outfit": 9,
+          "dir": -1,
+          "along": 0.62,
+          "wait": 14,
+          "speed": 0.42
+        },
+        {
+          "outfit": 5,
+          "dir": 1,
+          "along": 0.48,
+          "wait": 8,
+          "speed": 0.44
+        }
+      ],
+      "schoolPeople": [
+        {
+          "outfit": 2,
+          "dir": 1,
+          "along": 0.42,
+          "wait": 0,
+          "speed": 0.46
+        },
+        {
+          "outfit": 10,
+          "dir": -1,
+          "along": 0.7,
+          "wait": 12,
+          "speed": 0.4
+        }
+      ],
+      "seedBase": 320
+    }
+  },
+  "events": {
+    "heat": {
+      "cast": {
+        "even": {
+          "flee": "kwok",
+          "lead": "lung",
+          "wing": "wah"
+        },
+        "odd": {
+          "flee": "wai",
+          "lead": "wah",
+          "wing": "lung"
+        }
+      },
+      "beats": {
+        "run": [
+          {
+            "t": 0,
+            "act": "smoke"
+          },
+          {
+            "t": 1.35,
+            "act": "gaze"
+          },
+          {
+            "t": 2.15,
+            "act": "talk"
+          },
+          {
+            "t": 3.45,
+            "act": "point"
+          },
+          {
+            "t": 4.7,
+            "act": "smoke"
+          }
+        ],
+        "shove": [
+          {
+            "t": 0,
+            "act": "talk"
+          },
+          {
+            "t": 1.15,
+            "act": "point"
+          },
+          {
+            "t": 2.4,
+            "act": "talk"
+          },
+          {
+            "t": 3.45,
+            "act": "stoop"
+          },
+          {
+            "t": 4.6,
+            "act": "point"
+          }
+        ],
+        "follow": [
+          {
+            "t": 0,
+            "act": "point"
+          },
+          {
+            "t": 1.6,
+            "act": "talk"
+          },
+          {
+            "t": 3.1,
+            "act": "point"
+          },
+          {
+            "t": 4.45,
+            "act": "talk"
+          }
+        ]
+      }
+    },
+    "gang": {
+      "wearKeys": [
+        "fei",
+        "wah",
+        "wai",
+        "hung",
+        "lung",
+        "fei",
+        "wah",
+        "wai"
+      ],
+      "plazas": [
+        {
+          "x0": 124.25,
+          "x1": 128.75,
+          "z0": 27.45,
+          "z1": 29.5
+        },
+        {
+          "x0": 93.8,
+          "x1": 100.2,
+          "z0": 85.1,
+          "z1": 86.7
+        },
+        {
+          "x0": 135.8,
+          "x1": 141.2,
+          "z0": 92.8,
+          "z1": 95.8
+        }
+      ]
+    },
+    "sleepers": {
+      "evenKey": "choi",
+      "oddKey": "leung",
+      "wakeHour": 8.5,
+      "sleepHour": 23.5,
+      "maxSpots": 7,
+      "minSeparation": 8,
+      "laneWidthRange": [
+        0.95,
+        2.2
+      ]
+    },
+    "rooftopKids": {
+      "startHour": 13,
+      "endHour": 18,
+      "maxRain": 0.35,
+      "minKids": 2,
+      "extraKidsCount": 3
+    }
+  }
+}

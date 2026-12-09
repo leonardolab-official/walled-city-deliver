@@ -3596,14 +3596,10 @@ function beginDelivery() {
 groundPropPool = Object.create(null);
 // One studio load for each order in hand. The carrying pose is built for
 // one to five of these, so the stack and the arms change together.
-RUN_CARGO = {
-  grocery: "market_crate", rice: "market_crate", plastic: "market_crate", hardware: "market_crate",
-  bottle: "dimsum_stack", hot: "dimsum_stack", candy: "dimsum_stack", bbq: "dimsum_stack",
-  dogmeat: "dimsum_stack", fishball: "dimsum_stack", noodle: "dimsum_stack", tofu: "dimsum_stack",
-  herbal: "herb_carton", pharmacy: "herb_carton", bonesetter: "herb_carton", dentist: "herb_carton",
-  doctor: "herb_carton", barber: "herb_carton", joss: "herb_carton",
-  textile: "fabric_bales", electrical: "crt_tv", water: "kerosene_tins"
-};
+if (!this.context.config || !this.context.config.entities || !this.context.config.entities.props) {
+  throw new Error("DeliveryRunManager requires CityContext.config.entities.props (data/entities/props.json)");
+}
+RUN_CARGO = this.context.config.entities.props.runCargo;
 // Runner. A parcel is taken at a counter and handed to a person who is waiting
 // at a door or on that building's roof. A finished fare pays its fee and adds
 // the seconds still on that fare to the shift. A failed fare takes the goods'

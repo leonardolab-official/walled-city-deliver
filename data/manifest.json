@@ -9,6 +9,9 @@
     "world.traffic": "./data/world/traffic.json",
     "shops.trades": "./data/shops/trades.json",
     "shops.signageCopy": "./data/shops/signage-copy.json",
+    "entities.characters": "./data/entities/characters.json",
+    "entities.props": "./data/entities/props.json",
+    "entities.crowdEvents": "./data/entities/crowd-events.json",
     "i18n.zh": "./data/i18n/zh.json",
     "i18n.en": "./data/i18n/en.json",
     "i18n.ja": "./data/i18n/ja.json"

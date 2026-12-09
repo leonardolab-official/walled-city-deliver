@@ -17,6 +17,10 @@ export class CrowdManager {
     const THREE = this.context.THREE;
     const pace = this.context.pace;
     const camera = this.context.renderEngine.camera;
+    const crowdCfg = this.context.config && this.context.config.entities && this.context.config.entities.crowdEvents && this.context.config.entities.crowdEvents.crowd;
+    if (!crowdCfg) {
+      throw new Error("CrowdManager requires CityContext.config.entities.crowdEvents.crowd");
+    }
     let walkers, cityFolk, GROUND_Y, citizenPool, citizenPoolOrder, CITIZEN_POOL_MAX, CITIZEN_POOL_PER_ID, GANG_PHRASE;
     let GREET_CHANCE, LOOK_CHANCE, MEET_D2, KEEPER_MEET_D2, brollyAim, brollyTuck, streetPaths, KEEPER_LOOK;
     let KEEPER_ALT, keepers, keeperPosts, keeperByShopPost, keeperView, KEEPER_SIT_HIP, KEEPER_SIT_THIGH, KEEPER_SIT_KNEE;
@@ -1515,7 +1519,7 @@ function keeperTrade(kind, i) {
 
 function keeperWear(kind, i, stance) {
   const alts = KEEPER_ALT[kind];
-  const src = alts ? alts[i % alts.length] : (KEEPER_LOOK[kind] || __bus.STUDIO.cheung);
+  const src = alts ? alts[i % alts.length] : (KEEPER_LOOK[kind] || __bus.STUDIO[crowdCfg.keeperDefaultKey]);
   const wear = { gait: src.gait || "slow" };
   for (const k in src) wear[k] = src[k];
   if (stance === "sit" && (wear.hair === "bob" || wear.hair === "bun")) wear.skirt = false;
@@ -2071,8 +2075,9 @@ function stepStreetCrowd(now) {
   for (let n = 0; n < births && live < cap; n++) {
     const spot = crowdSpawnHidden();
     if (!spot) break;
+    const dk = crowdCfg.lateNightDrunkKeys;
     const wear = spot.drunk
-      ? __bus.wearCopy(Math.random() < 0.5 ? __bus.STUDIO.choi : __bus.STUDIO.leung, { gait: "slow", role: "drunk" })
+      ? __bus.wearCopy(__bus.STUDIO[dk[Math.random() < 0.5 ? 0 : 1]], { gait: "slow", role: "drunk" })
       : __bus.outfits[(stepStreetCrowd.seq = (stepStreetCrowd.seq || 0) + 1) % __bus.outfits.length];
     const before = cityFolk.length;
     const seq = stepStreetCrowd.seq || 1;
@@ -2573,22 +2578,22 @@ function seatPavement() {
 walkers = [];
 // Residents of the lanes. The record keeps walking when the figure is gone.
 cityFolk = [];
-GROUND_Y = 0.27;
+GROUND_Y = crowdCfg.groundY;
       },
       // Stage 1
       () => {
 citizenPool = Object.create(null);
 citizenPoolOrder = [];
-CITIZEN_POOL_MAX = 64;
-CITIZEN_POOL_PER_ID = 6;
+CITIZEN_POOL_MAX = crowdCfg.citizenPoolMax;
+CITIZEN_POOL_PER_ID = crowdCfg.citizenPoolPerId;
 // Late-night brawl. Continuous motion with weight transfer.
 // Strikes are quick, recovery is slower. The free arm counters.
-GANG_PHRASE = 1.35;
+GANG_PHRASE = crowdCfg.gangPhrase;
 // A meeting is one roll for the pair. One in five stops to greet. The rest walk past.
-GREET_CHANCE = 0.2;
-LOOK_CHANCE = 0.28;
-MEET_D2 = 1.45 * 1.45;
-KEEPER_MEET_D2 = 3.05 * 3.05;
+GREET_CHANCE = crowdCfg.greetChance;
+LOOK_CHANCE = crowdCfg.lookChance;
+MEET_D2 = crowdCfg.meetDist * crowdCfg.meetDist;
+KEEPER_MEET_D2 = crowdCfg.keeperMeetDist * crowdCfg.keeperMeetDist;
 brollyAim = {
   inv: new THREE.Matrix4(),
   up: new THREE.Vector3(0, 1, 0),
@@ -2617,40 +2622,14 @@ streetPaths = gatherStreetPaths();
 // and leave once they are past the bubble and out of view.
 // What the person behind the counter is wearing, and what their hands do
 // when nobody is at the door.
-KEEPER_LOOK = {
-  dentist:    __bus.STUDIO.chan,
-  doctor:     __bus.STUDIO.chan,
-  pharmacy:   __bus.STUDIO.wong,
-  bonesetter: __bus.STUDIO.wong,
-  herbal:     __bus.STUDIO.wong,
-  grocery:    __bus.STUDIO.cheung,
-  rice:       __bus.STUDIO.cheung,
-  cafe:       __bus.STUDIO.may,
-  barber:     __bus.STUDIO.fook,
-  electrical: __bus.STUDIO.ho,
-  hardware:   __bus.STUDIO.ho,
-  mahjong:    __bus.STUDIO.fei,
-  paikau:     __bus.STUDIO.hung,
-  dogmeat:    __bus.STUDIO.biao,
-  fishball:   __bus.STUDIO.keung,
-  noodle:     __bus.STUDIO.keung,
-  bbq:        __bus.STUDIO.biao,
-  tofu:       __bus.STUDIO.may,
-  candy:      __bus.STUDIO.gan,
-  plastic:    __bus.STUDIO.tat,
-  textile:    __bus.STUDIO.fong,
-  joss:       __bus.STUDIO.lin,
-  water:      __bus.STUDIO.piu
-};
-KEEPER_ALT = {
-  doctor:     [__bus.STUDIO.chan, __bus.STUDIO.leung],
-  bonesetter: [__bus.STUDIO.wong, __bus.STUDIO.ho],
-  rice:       [__bus.STUDIO.cheung, __bus.STUDIO.kwan],
-  tofu:       [__bus.STUDIO.may, __bus.STUDIO.lin],
-  hardware:   [__bus.STUDIO.ho, __bus.STUDIO.tat],
-  noodle:     [__bus.STUDIO.keung, __bus.STUDIO.kwan],
-  dogmeat:    [__bus.STUDIO.biao, __bus.STUDIO.kwan]
-};
+KEEPER_LOOK = {};
+Object.keys(crowdCfg.keeperLook).forEach(function (kind) {
+  KEEPER_LOOK[kind] = __bus.STUDIO[crowdCfg.keeperLook[kind]];
+});
+KEEPER_ALT = {};
+Object.keys(crowdCfg.keeperAlt).forEach(function (kind) {
+  KEEPER_ALT[kind] = crowdCfg.keeperAlt[kind].map(function (key) { return __bus.STUDIO[key]; });
+});
 keepers = [];
 keeperPosts = [];
 keeperByShopPost = new Map();
@@ -2660,41 +2639,41 @@ keeperView = {
   sphere: new THREE.Sphere(new THREE.Vector3(), 1)
 };
 prepareKeeperPosts();
-KEEPER_SIT_HIP = 0.494;
-KEEPER_SIT_THIGH = -1.45;
-KEEPER_SIT_KNEE = 1.55;
+KEEPER_SIT_HIP = crowdCfg.keeperSit.hip;
+KEEPER_SIT_THIGH = crowdCfg.keeperSit.thigh;
+KEEPER_SIT_KNEE = crowdCfg.keeperSit.knee;
 disposeOwnedSet = new Set();
-DISPOSE_TEX_SLOTS = ["map", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "alphaMap", "aoMap", "bumpMap"];
+DISPOSE_TEX_SLOTS = crowdCfg.disposeTexSlots;
 // The spawn sphere sits on the chest. A head or a hand still crosses the
 // frame while that sphere is outside, and dozing then leaves the bind pose
 // on screen until the chest itself leaves and comes back.
-FIGURE_LIMB = 1.9;
+FIGURE_LIMB = crowdCfg.figureLimb;
 // A body that only grazes the frame keeps its place for a third of a second,
 // so one missed test does not send them home while the camera is still on them.
-FIGURE_GRACE = 0.35;
+FIGURE_GRACE = crowdCfg.figureGrace;
 // Every NPC body is in the scene only while the player is this close.
 // Past it the mesh is dropped or hidden, and a resident comes back on return.
-NPC_AWAY = 16;
-NPC_VIEW_REACH = 38;
-NPC_HOLD_REACH = 44;
+NPC_AWAY = crowdCfg.npcAway;
+NPC_VIEW_REACH = crowdCfg.npcViewReach;
+NPC_HOLD_REACH = crowdCfg.npcHoldReach;
 // Bodies stream in two a frame off-camera, or burst up to 4-6 when visible in an open sightline.
-FIGURE_CLEAR = -0.08;
-TOP_FIG_CAP = 6;
+FIGURE_CLEAR = crowdCfg.figureClear;
+TOP_FIG_CAP = crowdCfg.topFigCap;
 // One walker per anchor in the bubble. Anchors sit a short walk apart, so a
 // junction holds more people than a dead end. After eight the bubble thins.
 // After eleven it thins again. Shopkeepers are not in this count.
-FLOW_ANCHOR = 5.4;
-FLOW_SIM = 48;
-FLOW_MESH = 28;
-FLOW_DROP = 56;
-FLOW_RING_NEAR = 7;
-FLOW_RING_FAR = 40;
-FLOW_GAP = 4.6;
+FLOW_ANCHOR = crowdCfg.flow.anchor;
+FLOW_SIM = crowdCfg.flow.sim;
+FLOW_MESH = crowdCfg.flow.mesh;
+FLOW_DROP = crowdCfg.flow.drop;
+FLOW_RING_NEAR = crowdCfg.flow.ringNear;
+FLOW_RING_FAR = crowdCfg.flow.ringFar;
+FLOW_GAP = crowdCfg.flow.gap;
 flowAnchors = null;
 shopsHourFlip = false;
 shopHourStamp = "";
-PAVEMENT_VIEW_SHOW = 42;
-PAVEMENT_VIEW_HIDE = 46;
+PAVEMENT_VIEW_SHOW = crowdCfg.pavementView.show;
+PAVEMENT_VIEW_HIDE = crowdCfg.pavementView.hide;
       },
       // Stage 4
       () => {
@@ -2731,7 +2710,7 @@ PAVEMENT_VIEW_HIDE = 46;
 })();
 // The two roadsters on Tung Tau Tsuen Road are ridden by Ah Fai and Siu Keung.
 (function seatCycleRiders() {
-  const looks = [__bus.STUDIO.fai, __bus.STUDIO.skeung];
+  const looks = crowdCfg.cycleRiderKeys.map(function (key) { return __bus.STUDIO[key]; });
   const fadeCache = new Map();
   function fadeOf(src) {
     let mat = fadeCache.get(src);
@@ -2795,11 +2774,14 @@ PAVEMENT_VIEW_HIDE = 46;
 seatPavement();
 (function crowdAtShops() {
   // Clear of the eight taps, which stand on z = -1.15. The kerb is at -2.86.
-  const north = { axis: "x", c: -2.16, a: 6, b: 204, y: __bus.NORTH_WALK_Y + 0.005, keep: 0.24, thick: 2.4, world: true };
-  const south = { axis: "x", c: 121.55, a: 4, b: 200, y: 0.015, keep: 0.4, thick: 2.4, world: true };
-  const east = { axis: "z", c: 211.5, a: 8, b: 110, y: 0.015, keep: 0.26, thick: 2.2, world: true };
-  [[north, 0], [north, 1], [north, 4], [north, 6], [north, 8], [south, 2], [south, 3], [south, 5], [south, 7], [south, 9], [east, 1], [east, 6]].forEach(([path, outfit], i) => {
-    addWalker(path, __bus.outfits[outfit], 40 + i);
+  const pw = crowdCfg.perimeterWalks;
+  const pathsBySide = {
+    north: { axis: pw.north.axis, c: pw.north.c, a: pw.north.a, b: pw.north.b, y: __bus.NORTH_WALK_Y + pw.north.yAboveNorthWalk, keep: pw.north.keep, thick: pw.north.thick, world: true },
+    south: { axis: pw.south.axis, c: pw.south.c, a: pw.south.a, b: pw.south.b, y: pw.south.y, keep: pw.south.keep, thick: pw.south.thick, world: true },
+    east: { axis: pw.east.axis, c: pw.east.c, a: pw.east.a, b: pw.east.b, y: pw.east.y, keep: pw.east.keep, thick: pw.east.thick, world: true }
+  };
+  pw.initialWalkers.forEach(([side, outfit], i) => {
+    addWalker(pathsBySide[side], __bus.outfits[outfit], 40 + i);
   });
   // The first knot stays at the west end. These cover the middle of the pavements,
   // including the stretch the walk opens on.
@@ -2813,9 +2795,7 @@ seatPavement();
       });
     }
   }
-  spread(north, 8, 1);
-  spread(south, 6, 3);
-  spread(east, 3, 2);
+  pw.spreads.forEach(sp => spread(pathsBySide[sp.side], sp.count, sp.salt));
   // A second set on the same kerbs, from eight until ten. Half a step off
   // the standing crowd, and only a mesh once the body is outside the lens.
   function daySpread(path, count, salt) {
@@ -2830,9 +2810,7 @@ seatPavement();
       });
     }
   }
-  daySpread(north, 8, 1);
-  daySpread(south, 6, 3);
-  daySpread(east, 3, 2);
+  pw.spreads.forEach(sp => daySpread(pathsBySide[sp.side], sp.count, sp.salt));
 })();
 // A few people on the filled plate. 義學大樓 and the old people's centre
 // share a party wall, so the old north-south track at x 98 was inside the
@@ -2841,32 +2819,26 @@ seatPavement();
 // front of the gate, south of the steps. The light wells stay inside the
 // centre's solid.
 (function crowdAtYamen() {
+  const yc = crowdCfg.yamenCrowd;
   const shift = SHEAR_K * __bus.YAMEN_AZ;
   function track(plan) {
     const path = {
       axis: plan.axis, c: plan.c, a: plan.a, b: plan.b,
-      keep: plan.keep, thick: 2.6, y: plan.y, pause: plan.pause, world: true
+      keep: plan.keep, thick: plan.thick || 2.6, y: plan.y, pause: plan.pause, world: true
     };
     if (path.axis === "x") { path.a += shift; path.b += shift; }
     else path.c += shift;
     return path;
   }
-  const schoolLane = streetPaths.find(p => p.axis === "z" && Math.abs(p.c - 80.78) < 0.3);
-  const southFront = track({ axis: "x", c: 86.65, a: 85, b: 118, keep: 0.10, pause: 6.2 });
-  const people = [
-    { path: southFront, outfit: 6, dir: 1, along: 0.28, wait: 0, speed: 0.5 },
-    { path: southFront, outfit: 9, dir: -1, along: 0.62, wait: 14, speed: 0.42 },
-    { path: southFront, outfit: 5, dir: 1, along: 0.48, wait: 8, speed: 0.44 }
-  ];
+  const schoolLane = streetPaths.find(p => p.axis === "z" && Math.abs(p.c - yc.schoolLaneC) < 0.3);
+  const southFront = track(yc.southFront);
+  const people = yc.southPeople.map(p => ({ ...p, path: southFront }));
   if (schoolLane) {
-    people.unshift(
-      { path: schoolLane, outfit: 2, dir: 1, along: 0.42, wait: 0, speed: 0.46 },
-      { path: schoolLane, outfit: 10, dir: -1, along: 0.7, wait: 12, speed: 0.4 }
-    );
+    people.unshift(...yc.schoolPeople.map(p => ({ ...p, path: schoolLane })));
   }
   people.forEach((p, n) => {
     const span = p.path.b - p.path.a;
-    addWalker(p.path, __bus.outfits[p.outfit], 320 + n, {
+    addWalker(p.path, __bus.outfits[p.outfit], yc.seedBase + n, {
       dir: p.dir, along: span * p.along, wait: p.wait, speed: p.speed, inside: true
     });
   });

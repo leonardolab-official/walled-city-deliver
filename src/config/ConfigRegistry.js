@@ -28,7 +28,10 @@ const NORMALIZERS = {
   "world.atmosphere": (raw) => ConfigRegistry.normalizeAtmosphere(raw),
   "world.traffic": (raw) => ConfigRegistry.normalizeTraffic(raw),
   "shops.trades": (raw) => ConfigRegistry.normalizeTrades(raw),
-  "shops.signageCopy": (raw) => ConfigRegistry.normalizeSignageCopy(raw)
+  "shops.signageCopy": (raw) => ConfigRegistry.normalizeSignageCopy(raw),
+  "entities.characters": (raw) => ConfigRegistry.normalizeCharacters(raw),
+  "entities.props": (raw) => ConfigRegistry.normalizeProps(raw),
+  "entities.crowdEvents": (raw) => ConfigRegistry.normalizeCrowdEvents(raw)
 };
 
 export class ConfigRegistry {
@@ -424,6 +427,148 @@ export class ConfigRegistry {
       ...raw,
       stairStrips
     });
+  }
+
+  static normalizeVoxelBlock(block) {
+    if (!Array.isArray(block) || block.length < 7) {
+      throw new TypeError("Voxel block must be an array of at least 7 elements [x, y, z, w, h, d, color, ...]");
+    }
+    const out = block.slice();
+    out[6] = ColorUtils.toHexInt(out[6]);
+    if (out.length > 7 && out[7] != null && out[7] !== 0) {
+      out[7] = ColorUtils.toHexInt(out[7]);
+    }
+    return out;
+  }
+
+  static normalizeCharacters(raw) {
+    if (!raw || typeof raw !== "object" || !Array.isArray(raw.characterSpecs) || !raw.studio || !raw.skeleton) {
+      throw new TypeError("entities.characters requires skeleton, characterSpecs, and studio sections");
+    }
+    const legacyMaterials = {
+      ...raw.legacyMaterials,
+      colors: ColorUtils.mapHexObject(raw.legacyMaterials.colors),
+      bags: raw.legacyMaterials.bags.map((c) => ColorUtils.toHexInt(c)),
+      rwbBagStripes: raw.legacyMaterials.rwbBagStripes.map((c) => ColorUtils.toCssHex(c)),
+      stripePrint: ColorUtils.mapCssObject(raw.legacyMaterials.stripePrint),
+      checkPrint: ColorUtils.mapCssObject(raw.legacyMaterials.checkPrint),
+      hair: ColorUtils.mapHexObject(raw.legacyMaterials.hair),
+      skins: raw.legacyMaterials.skins.map((c) => ColorUtils.toHexInt(c))
+    };
+
+    const sad = raw.studioAvatarDetails;
+    const studioAvatarDetails = {
+      ...sad,
+      towelColor: ColorUtils.toHexInt(sad.towelColor),
+      toolBeltColors: ColorUtils.mapHexObject(sad.toolBeltColors),
+      mouthColor: ColorUtils.toHexInt(sad.mouthColor),
+      sweatDrop: ColorUtils.mapHexObject(sad.sweatDrop),
+      tattooColor: ColorUtils.toHexInt(sad.tattooColor),
+      goldWatchColor: ColorUtils.toHexInt(sad.goldWatchColor),
+      jadeBangleColor: ColorUtils.toHexInt(sad.jadeBangleColor),
+      hairAccessoryColors: ColorUtils.mapHexObject(sad.hairAccessoryColors),
+      glassesColors: ColorUtils.mapHexObject(sad.glassesColors),
+      beardColors: ColorUtils.mapHexObject(sad.beardColors),
+      cigaretteColors: ColorUtils.mapHexObject(sad.cigaretteColors)
+    };
+
+    const characterSpecs = raw.characterSpecs.map((s) => ({
+      ...s,
+      skinColor: ColorUtils.toCssHex(s.skinColor),
+      hairColor: ColorUtils.toCssHex(s.hairColor),
+      shirtColor: ColorUtils.toCssHex(s.shirtColor),
+      underShirtColor: ColorUtils.toCssHex(s.underShirtColor),
+      pantsColor: ColorUtils.toCssHex(s.pantsColor),
+      shoeColor: ColorUtils.toCssHex(s.shoeColor),
+      build: { ...s.build }
+    }));
+
+    const studioColorKeys = ["pants", "shoes", "coat", "apronColor", "straps", "cloth"];
+    const studio = {};
+    for (const [key, entry] of Object.entries(raw.studio)) {
+      const copy = { ...entry };
+      if (typeof copy.top === "string" && copy.top.startsWith("#")) {
+        copy.top = ColorUtils.toHexInt(copy.top);
+      }
+      for (const ck of studioColorKeys) {
+        if (copy[ck] != null) {
+          copy[ck] = ColorUtils.toHexInt(copy[ck]);
+        }
+      }
+      studio[key] = copy;
+    }
+
+    return ConfigRegistry.deepFreeze({
+      ...raw,
+      legacyMaterials,
+      studioAvatarDetails,
+      characterSpecs,
+      studio
+    });
+  }
+
+  static normalizeProps(raw) {
+    if (!raw || typeof raw !== "object" || !raw.handProps || !raw.cargoCatalog || !raw.cargoProps) {
+      throw new TypeError("entities.props requires handProps, cargoCatalog, and cargoProps sections");
+    }
+    const handProps = {};
+    for (const [propKey, blocks] of Object.entries(raw.handProps)) {
+      handProps[propKey] = blocks.map((b) => ConfigRegistry.normalizeVoxelBlock(b));
+    }
+    const redStool = {
+      ...raw.redStool,
+      blocks: raw.redStool.blocks.map((b) => ConfigRegistry.normalizeVoxelBlock(b))
+    };
+    const umbrella = {
+      ...raw.umbrella,
+      palette: raw.umbrella.palette.map((c) => ColorUtils.toHexInt(c)),
+      shaftBlocks: raw.umbrella.shaftBlocks.map((b) => ConfigRegistry.normalizeVoxelBlock(b)),
+      rimBlocks: raw.umbrella.rimBlocks.map((b) => ConfigRegistry.normalizeVoxelBlock(b)),
+      ribBlocks: raw.umbrella.ribBlocks.map((b) => ConfigRegistry.normalizeVoxelBlock(b)),
+      drip: {
+        ...raw.umbrella.drip,
+        color: ColorUtils.toHexInt(raw.umbrella.drip.color),
+        emissive: ColorUtils.toHexInt(raw.umbrella.drip.emissive)
+      }
+    };
+    const cargoProps = {};
+    for (const [cargoKey, spec] of Object.entries(raw.cargoProps)) {
+      cargoProps[cargoKey] = {
+        ...spec,
+        blocks: spec.blocks.map((b) => ConfigRegistry.normalizeVoxelBlock(b))
+      };
+    }
+    const gb = raw.goodsBicycle;
+    const goodsBicycle = {
+      ...gb,
+      frameBlocks: gb.frameBlocks.map((b) => ConfigRegistry.normalizeVoxelBlock(b)),
+      wheel: {
+        ...gb.wheel,
+        tireColor: ColorUtils.toHexInt(gb.wheel.tireColor),
+        rimColor: ColorUtils.toHexInt(gb.wheel.rimColor),
+        hubBlocks: gb.wheel.hubBlocks.map((b) => ConfigRegistry.normalizeVoxelBlock(b))
+      },
+      crank: {
+        ...gb.crank,
+        blocks: gb.crank.blocks.map((b) => ConfigRegistry.normalizeVoxelBlock(b))
+      }
+    };
+
+    return ConfigRegistry.deepFreeze({
+      ...raw,
+      handProps,
+      redStool,
+      umbrella,
+      cargoProps,
+      goodsBicycle
+    });
+  }
+
+  static normalizeCrowdEvents(raw) {
+    if (!raw || typeof raw !== "object" || !raw.crowd || !raw.events) {
+      throw new TypeError("entities.crowdEvents requires crowd and events sections");
+    }
+    return ConfigRegistry.deepFreeze(structuredClone(raw));
   }
 
   _validateCore() {
