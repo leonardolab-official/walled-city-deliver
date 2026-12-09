@@ -1,0 +1,1210 @@
+{
+  "shiftSecs": 120,
+  "startPurse": 0,
+  "introSecs": 3,
+  "dayStartHour": 8.0001,
+  "fareBase": {
+    "green": 12,
+    "yellow": 22,
+    "red": 36
+  },
+  "runTiers": {
+    "green": {
+      "minD": 16,
+      "maxD": 58,
+      "targetD": 34,
+      "baseMin": 12,
+      "baseMax": 18
+    },
+    "yellow": {
+      "minD": 38,
+      "maxD": 118,
+      "targetD": 72,
+      "baseMin": 22,
+      "baseMax": 34
+    },
+    "red": {
+      "minD": 45,
+      "maxD": 165,
+      "targetD": 96,
+      "baseMin": 36,
+      "baseMax": 56
+    }
+  },
+  "runItem": {
+    "grocery": {
+      "slots": 1,
+      "cost": 7,
+      "drop": "keep",
+      "rain": false,
+      "zh": "雜貨",
+      "en": "groceries",
+      "ja": "雑貨"
+    },
+    "rice": {
+      "slots": 2,
+      "cost": 14,
+      "drop": "keep",
+      "rain": true,
+      "zh": "一包米",
+      "en": "a sack of rice",
+      "ja": "米袋"
+    },
+    "bottle": {
+      "slots": 1,
+      "cost": 8,
+      "drop": "keep",
+      "rain": false,
+      "zh": "奶茶",
+      "en": "milk tea",
+      "ja": "ミルクティー"
+    },
+    "hot": {
+      "slots": 1,
+      "cost": 8,
+      "drop": "keep",
+      "rain": true,
+      "zh": "熱飯盒",
+      "en": "a hot bag",
+      "ja": "温かい包み"
+    },
+    "herbal": {
+      "slots": 1,
+      "cost": 6,
+      "drop": "spill",
+      "rain": false,
+      "zh": "涼茶",
+      "en": "herbal tea",
+      "ja": "涼茶"
+    },
+    "candy": {
+      "slots": 1,
+      "cost": 5,
+      "drop": "keep",
+      "rain": false,
+      "zh": "糖果",
+      "en": "sweets",
+      "ja": "飴"
+    },
+    "bbq": {
+      "slots": 1,
+      "cost": 14,
+      "drop": "keep",
+      "rain": true,
+      "zh": "燒味",
+      "en": "roast meat",
+      "ja": "焼味"
+    },
+    "dogmeat": {
+      "slots": 1,
+      "cost": 16,
+      "drop": "keep",
+      "rain": true,
+      "zh": "一盒",
+      "en": "a tied box",
+      "ja": "包み"
+    },
+    "fishball": {
+      "slots": 2,
+      "cost": 18,
+      "drop": "keep",
+      "rain": false,
+      "zh": "魚蛋",
+      "en": "fish balls",
+      "ja": "魚団子"
+    },
+    "noodle": {
+      "slots": 2,
+      "cost": 16,
+      "drop": "keep",
+      "rain": true,
+      "zh": "麵",
+      "en": "noodle sheets",
+      "ja": "麺"
+    },
+    "tofu": {
+      "slots": 2,
+      "cost": 16,
+      "drop": "spill",
+      "rain": false,
+      "zh": "豆腐",
+      "en": "tofu",
+      "ja": "豆腐"
+    },
+    "pharmacy": {
+      "slots": 1,
+      "cost": 10,
+      "drop": "keep",
+      "rain": true,
+      "zh": "藥包",
+      "en": "a paper packet",
+      "ja": "薬包"
+    },
+    "bonesetter": {
+      "slots": 1,
+      "cost": 8,
+      "drop": "keep",
+      "rain": false,
+      "zh": "跌打酒",
+      "en": "a wrapped bottle",
+      "ja": "薬瓶"
+    },
+    "dentist": {
+      "slots": 1,
+      "cost": 12,
+      "drop": "keep",
+      "rain": true,
+      "zh": "紙包",
+      "en": "a wrapped packet",
+      "ja": "紙包"
+    },
+    "doctor": {
+      "slots": 1,
+      "cost": 12,
+      "drop": "keep",
+      "rain": true,
+      "zh": "紙包",
+      "en": "a wrapped packet",
+      "ja": "紙包"
+    },
+    "barber": {
+      "slots": 1,
+      "cost": 6,
+      "drop": "keep",
+      "rain": false,
+      "zh": "樽仔",
+      "en": "a bottle",
+      "ja": "瓶"
+    },
+    "electrical": {
+      "slots": 2,
+      "cost": 20,
+      "drop": "break",
+      "rain": false,
+      "zh": "光管",
+      "en": "a box of tubes",
+      "ja": "蛍光灯"
+    },
+    "hardware": {
+      "slots": 1,
+      "cost": 9,
+      "drop": "keep",
+      "rain": false,
+      "zh": "一卷繩",
+      "en": "a coil of rope",
+      "ja": "縄"
+    },
+    "plastic": {
+      "slots": 2,
+      "cost": 14,
+      "drop": "keep",
+      "rain": false,
+      "zh": "膠盆",
+      "en": "a basin",
+      "ja": "たらい"
+    },
+    "textile": {
+      "slots": 2,
+      "cost": 16,
+      "drop": "keep",
+      "rain": true,
+      "zh": "一匹布",
+      "en": "a bolt of cloth",
+      "ja": "反物"
+    },
+    "joss": {
+      "slots": 1,
+      "cost": 6,
+      "drop": "keep",
+      "rain": true,
+      "zh": "衣紙",
+      "en": "incense and paper",
+      "ja": "線香"
+    },
+    "water": {
+      "slots": 2,
+      "cost": 8,
+      "drop": "spill",
+      "rain": false,
+      "zh": "兩桶水",
+      "en": "two buckets",
+      "ja": "桶二つ"
+    }
+  },
+  "runKindItem": {
+    "grocery": [
+      "grocery"
+    ],
+    "rice": [
+      "rice"
+    ],
+    "cafe": [
+      "bottle",
+      "bottle",
+      "hot"
+    ],
+    "herbal": [
+      "herbal"
+    ],
+    "candy": [
+      "candy"
+    ],
+    "bbq": [
+      "bbq"
+    ],
+    "dogmeat": [
+      "dogmeat"
+    ],
+    "fishball": [
+      "fishball"
+    ],
+    "noodle": [
+      "noodle"
+    ],
+    "tofu": [
+      "tofu"
+    ],
+    "pharmacy": [
+      "pharmacy"
+    ],
+    "bonesetter": [
+      "bonesetter"
+    ],
+    "dentist": [
+      "dentist"
+    ],
+    "doctor": [
+      "doctor"
+    ],
+    "barber": [
+      "barber"
+    ],
+    "electrical": [
+      "electrical"
+    ],
+    "hardware": [
+      "hardware"
+    ],
+    "plastic": [
+      "plastic"
+    ],
+    "textile": [
+      "textile"
+    ],
+    "joss": [
+      "joss"
+    ],
+    "water": [
+      "water"
+    ]
+  },
+  "speed": {
+    "freeWalk": {
+      "walk": 2.55,
+      "sprint": 4.6
+    },
+    "loadSlots": [
+      {
+        "ride": 4.2,
+        "walk": 2.55
+      },
+      {
+        "ride": 3.5,
+        "walk": 2.2
+      },
+      {
+        "ride": 2.8,
+        "walk": 1.7
+      },
+      {
+        "ride": 2.2,
+        "walk": 1.35
+      }
+    ],
+    "sprintDryMult": 1.15,
+    "rainThresh": 0.45,
+    "wetRoofMult": 0.8,
+    "wetWideMult": 0.9,
+    "wetNarrowMult": 0.94,
+    "wideLaneMinWidth": 1.5,
+    "bellReach": 1.15
+  },
+  "receiver": {
+    "viewMax": 48,
+    "dropDist": 54,
+    "near": 9
+  },
+  "holo": {
+    "showDist": 40,
+    "parkDist": 46
+  },
+  "colors": {
+    "green": "#3dff88",
+    "yellow": "#ffc56a",
+    "red": "#ff3a2a"
+  },
+  "parcelProps": {
+    "bucket": {
+      "handleColor": "#3a342c",
+      "waterLeftColor": "#b4b8b4",
+      "waterRightColor": "#8a3030",
+      "foot": 0.22,
+      "groundWaterFoot": 0.18
+    },
+    "items": {
+      "rice": {
+        "foot": 0.26,
+        "parts": [
+          {
+            "geo": "sack",
+            "color": "#e0d2ae",
+            "pos": [
+              0,
+              -0.12,
+              0
+            ],
+            "scale": [
+              1.55,
+              1.65,
+              1.25
+            ]
+          },
+          {
+            "geo": "rope",
+            "color": "#6a4030",
+            "pos": [
+              0,
+              -0.04,
+              0
+            ],
+            "scale": [
+              1.5,
+              0.14,
+              1.5
+            ]
+          }
+        ]
+      },
+      "bottle": {
+        "foot": 0.14,
+        "parts": [
+          {
+            "geo": "veg",
+            "color": "#e2c49a",
+            "pos": [
+              0,
+              -0.07,
+              0
+            ],
+            "scale": [
+              0.07,
+              0.14,
+              0.07
+            ],
+            "rough": 0.42
+          },
+          {
+            "geo": "veg",
+            "color": "#e2c49a",
+            "pos": [
+              0,
+              -0.01,
+              0
+            ],
+            "scale": [
+              0.034,
+              0.04,
+              0.034
+            ],
+            "rough": 0.42
+          },
+          {
+            "geo": "veg",
+            "color": "#f4f0e8",
+            "pos": [
+              0,
+              0.01,
+              0
+            ],
+            "scale": [
+              0.04,
+              0.018,
+              0.04
+            ],
+            "rough": 0.5
+          }
+        ]
+      },
+      "herbal": {
+        "foot": 0.12,
+        "parts": [
+          {
+            "geo": "veg",
+            "color": "#2f5a3c",
+            "pos": [
+              0,
+              -0.06,
+              0
+            ],
+            "scale": [
+              0.055,
+              0.12,
+              0.055
+            ],
+            "rough": 0.4
+          },
+          {
+            "geo": "veg",
+            "color": "#1c3024",
+            "pos": [
+              0,
+              0.005,
+              0
+            ],
+            "scale": [
+              0.03,
+              0.02,
+              0.03
+            ],
+            "rough": 0.45
+          }
+        ]
+      },
+      "bonesetter": {
+        "foot": 0.12,
+        "parts": [
+          {
+            "geo": "veg",
+            "color": "#d08840",
+            "pos": [
+              0,
+              -0.06,
+              0
+            ],
+            "scale": [
+              0.05,
+              0.12,
+              0.05
+            ],
+            "rough": 0.4
+          },
+          {
+            "geo": "veg",
+            "color": "#f2efe6",
+            "pos": [
+              0,
+              0.008,
+              0
+            ],
+            "scale": [
+              0.034,
+              0.016,
+              0.034
+            ],
+            "rough": 0.5
+          }
+        ]
+      },
+      "barber": {
+        "foot": 0.14,
+        "parts": [
+          {
+            "geo": "veg",
+            "color": "#6aa0c0",
+            "pos": [
+              0,
+              -0.07,
+              0
+            ],
+            "scale": [
+              0.05,
+              0.14,
+              0.05
+            ],
+            "rough": 0.38
+          },
+          {
+            "geo": "veg",
+            "color": "#243038",
+            "pos": [
+              0,
+              0.008,
+              0
+            ],
+            "scale": [
+              0.032,
+              0.016,
+              0.032
+            ],
+            "rough": 0.5
+          }
+        ]
+      },
+      "grocery": {
+        "foot": 0.17,
+        "parts": [
+          {
+            "geo": "sack",
+            "color": "#d2b48c",
+            "pos": [
+              0,
+              -0.08,
+              0
+            ],
+            "scale": [
+              1.25,
+              1.15,
+              1.15
+            ]
+          },
+          {
+            "geo": "veg",
+            "color": "#3f6a38",
+            "pos": [
+              -0.02,
+              -0.02,
+              0.02
+            ],
+            "scale": [
+              0.045,
+              0.04,
+              0.04
+            ]
+          },
+          {
+            "geo": "veg",
+            "color": "#c46a30",
+            "pos": [
+              0.03,
+              -0.015,
+              -0.01
+            ],
+            "scale": [
+              0.038,
+              0.032,
+              0.038
+            ]
+          },
+          {
+            "geo": "handle",
+            "color": "#2a2420",
+            "pos": [
+              0,
+              0.01,
+              0
+            ],
+            "scale": [
+              1.1,
+              1,
+              1
+            ],
+            "rotAxis": "z",
+            "rotHalfPi": 1
+          }
+        ]
+      },
+      "hot": {
+        "foot": 0.18,
+        "parts": [
+          {
+            "geo": "sack",
+            "color": "#c44a32",
+            "pos": [
+              0,
+              -0.08,
+              0
+            ],
+            "scale": [
+              1.2,
+              1.2,
+              1.05
+            ]
+          },
+          {
+            "geo": "flap",
+            "color": "#f2efe6",
+            "pos": [
+              0,
+              -0.02,
+              0.04
+            ],
+            "scale": [
+              1.1,
+              1,
+              1
+            ]
+          }
+        ]
+      },
+      "candy": {
+        "foot": 0.07,
+        "parts": [
+          {
+            "geo": "veg",
+            "color": "#d24a58",
+            "pos": [
+              0,
+              -0.035,
+              0
+            ],
+            "scale": [
+              0.08,
+              0.07,
+              0.035
+            ]
+          },
+          {
+            "geo": "flap",
+            "color": "#f2efe6",
+            "pos": [
+              0,
+              -0.01,
+              0.02
+            ],
+            "scale": [
+              0.7,
+              1,
+              1
+            ]
+          }
+        ]
+      },
+      "pharmacy": {
+        "foot": 0.06,
+        "parts": [
+          {
+            "geo": "veg",
+            "color": "#f4f1ea",
+            "pos": [
+              0,
+              -0.03,
+              0
+            ],
+            "scale": [
+              0.1,
+              0.06,
+              0.028
+            ]
+          },
+          {
+            "geo": "veg",
+            "color": "#c43838",
+            "pos": [
+              0.02,
+              -0.03,
+              0.012
+            ],
+            "scale": [
+              0.022,
+              0.022,
+              0.01
+            ]
+          }
+        ]
+      },
+      "dentist": {
+        "foot": 0.06,
+        "parts": [
+          {
+            "geo": "veg",
+            "color": "#f4f1ea",
+            "pos": [
+              0,
+              -0.03,
+              0
+            ],
+            "scale": [
+              0.1,
+              0.06,
+              0.028
+            ]
+          }
+        ]
+      },
+      "doctor": {
+        "foot": 0.06,
+        "parts": [
+          {
+            "geo": "veg",
+            "color": "#f4f1ea",
+            "pos": [
+              0,
+              -0.03,
+              0
+            ],
+            "scale": [
+              0.1,
+              0.06,
+              0.028
+            ]
+          },
+          {
+            "geo": "veg",
+            "color": "#c43838",
+            "pos": [
+              0.02,
+              -0.03,
+              0.012
+            ],
+            "scale": [
+              0.022,
+              0.022,
+              0.01
+            ]
+          }
+        ]
+      },
+      "bbq": {
+        "foot": 0.09,
+        "parts": [
+          {
+            "geo": "veg",
+            "color": "#8a4030",
+            "pos": [
+              0,
+              -0.045,
+              0
+            ],
+            "scale": [
+              0.14,
+              0.09,
+              0.11
+            ]
+          },
+          {
+            "geo": "rope",
+            "color": "#c4b49a",
+            "pos": [
+              0,
+              -0.02,
+              0.04
+            ],
+            "scale": [
+              1.2,
+              0.08,
+              1
+            ]
+          }
+        ]
+      },
+      "dogmeat": {
+        "foot": 0.09,
+        "parts": [
+          {
+            "geo": "veg",
+            "color": "#6a5044",
+            "pos": [
+              0,
+              -0.045,
+              0
+            ],
+            "scale": [
+              0.14,
+              0.09,
+              0.11
+            ]
+          },
+          {
+            "geo": "rope",
+            "color": "#c4b49a",
+            "pos": [
+              0,
+              -0.02,
+              0.04
+            ],
+            "scale": [
+              1.2,
+              0.08,
+              1
+            ]
+          }
+        ]
+      },
+      "fishball": {
+        "foot": 0.12,
+        "parts": [
+          {
+            "geo": "basket",
+            "color": "#e6d2a8",
+            "pos": [
+              0,
+              -0.06,
+              0
+            ],
+            "scale": [
+              1.15,
+              1.1,
+              1.15
+            ]
+          },
+          {
+            "geo": "rim",
+            "color": "#d8c49a",
+            "pos": [
+              0,
+              -0.01,
+              0
+            ],
+            "scale": [
+              1.05,
+              1,
+              1.05
+            ]
+          },
+          {
+            "geo": "veg",
+            "color": "#f2efe6",
+            "pos": [
+              0,
+              -0.02,
+              0
+            ],
+            "scale": [
+              0.05,
+              0.04,
+              0.05
+            ]
+          }
+        ]
+      },
+      "noodle": {
+        "foot": 0.07,
+        "parts": [
+          {
+            "geo": "veg",
+            "color": "#e2c878",
+            "pos": [
+              0,
+              -0.02,
+              0
+            ],
+            "scale": [
+              0.2,
+              0.018,
+              0.14
+            ]
+          },
+          {
+            "geo": "veg",
+            "color": "#f0e2a8",
+            "pos": [
+              0,
+              -0.04,
+              0
+            ],
+            "scale": [
+              0.18,
+              0.016,
+              0.12
+            ]
+          },
+          {
+            "geo": "veg",
+            "color": "#c8a85a",
+            "pos": [
+              0,
+              -0.058,
+              0
+            ],
+            "scale": [
+              0.16,
+              0.016,
+              0.11
+            ]
+          }
+        ]
+      },
+      "tofu": {
+        "foot": 0.05,
+        "parts": [
+          {
+            "geo": "veg",
+            "color": "#c8b89a",
+            "pos": [
+              0,
+              -0.025,
+              0
+            ],
+            "scale": [
+              0.18,
+              0.03,
+              0.14
+            ]
+          },
+          {
+            "geo": "veg",
+            "color": "#f7f4ee",
+            "pos": [
+              -0.03,
+              -0.005,
+              0
+            ],
+            "scale": [
+              0.06,
+              0.045,
+              0.06
+            ]
+          },
+          {
+            "geo": "veg",
+            "color": "#f7f4ee",
+            "pos": [
+              0.04,
+              -0.005,
+              0
+            ],
+            "scale": [
+              0.06,
+              0.045,
+              0.06
+            ]
+          }
+        ]
+      },
+      "electrical": {
+        "foot": 0.08,
+        "parts": [
+          {
+            "geo": "veg",
+            "color": "#e4e0d4",
+            "pos": [
+              0,
+              -0.04,
+              0
+            ],
+            "scale": [
+              0.07,
+              0.07,
+              0.34
+            ]
+          },
+          {
+            "geo": "veg",
+            "color": "#3a3c38",
+            "pos": [
+              0,
+              -0.04,
+              0.15
+            ],
+            "scale": [
+              0.04,
+              0.04,
+              0.04
+            ]
+          }
+        ]
+      },
+      "hardware": {
+        "foot": 0.07,
+        "coilRing": {
+          "count": 8,
+          "geo": "rope",
+          "color": "#6a5840",
+          "radius": 0.055,
+          "y": -0.03,
+          "scale": [
+            1,
+            0.16,
+            1
+          ]
+        },
+        "parts": []
+      },
+      "plastic": {
+        "foot": 0.1,
+        "parts": [
+          {
+            "geo": "basket",
+            "color": "#c43838",
+            "pos": [
+              0,
+              -0.05,
+              0
+            ],
+            "scale": [
+              1.45,
+              0.9,
+              1.35
+            ]
+          },
+          {
+            "geo": "rim",
+            "color": "#e8e2d4",
+            "pos": [
+              0,
+              -0.005,
+              0
+            ],
+            "scale": [
+              1.35,
+              1.1,
+              1.25
+            ]
+          }
+        ]
+      },
+      "textile": {
+        "foot": 0.1,
+        "parts": [
+          {
+            "geo": "veg",
+            "color": "#3a5a88",
+            "pos": [
+              0,
+              -0.05,
+              0
+            ],
+            "scale": [
+              0.1,
+              0.1,
+              0.28
+            ]
+          },
+          {
+            "geo": "veg",
+            "color": "#d8d2c4",
+            "pos": [
+              0,
+              -0.05,
+              0.04
+            ],
+            "scale": [
+              0.045,
+              0.045,
+              0.3
+            ]
+          }
+        ]
+      },
+      "joss": {
+        "foot": 0.21,
+        "parts": [
+          {
+            "geo": "pole",
+            "color": "#d2b46a",
+            "pos": [
+              -0.014,
+              -0.1,
+              0
+            ],
+            "scale": [
+              0.4,
+              0.4,
+              0.2
+            ],
+            "rotAxis": "x",
+            "rotHalfPi": 1
+          },
+          {
+            "geo": "pole",
+            "color": "#d2b46a",
+            "pos": [
+              0,
+              -0.1,
+              0
+            ],
+            "scale": [
+              0.4,
+              0.4,
+              0.2
+            ],
+            "rotAxis": "x",
+            "rotHalfPi": 1
+          },
+          {
+            "geo": "pole",
+            "color": "#d2b46a",
+            "pos": [
+              0.014,
+              -0.1,
+              0
+            ],
+            "scale": [
+              0.4,
+              0.4,
+              0.2
+            ],
+            "rotAxis": "x",
+            "rotHalfPi": 1
+          },
+          {
+            "geo": "rope",
+            "color": "#8a3030",
+            "pos": [
+              0,
+              -0.06,
+              0
+            ],
+            "scale": [
+              1.6,
+              0.07,
+              1
+            ]
+          }
+        ]
+      },
+      "default": {
+        "foot": 0.17,
+        "parts": [
+          {
+            "geo": "sack",
+            "color": "#d2b48c",
+            "pos": [
+              0,
+              -0.08,
+              0
+            ],
+            "scale": [
+              1.15,
+              1.15,
+              1.05
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "collision": {
+    "walkGridPad": 0.6,
+    "walkGridOx": 8,
+    "walkGridOz": 8,
+    "walkGridW": 72,
+    "walkGridH": 48,
+    "walkRadius": 0.08,
+    "walkKerbN": -2.86,
+    "walkKerbS": 122.86,
+    "roofPad": 0.14,
+    "roofEdge": 0.24,
+    "roofBridgePalette": {
+      "patch": "#8b867d",
+      "bearer": "#7f776c",
+      "kerb": "#8c8276",
+      "topRail": "#8a847c",
+      "midRail": "#7a7268",
+      "post": "#847c72",
+      "stepBlock": "#848078",
+      "plankWood": "#766858",
+      "patchWood": "#4b3d30",
+      "frameMetal": "#6c655c",
+      "railMetal": "#6b6760",
+      "blockStone": "#76726b"
+    }
+  },
+  "nav": {
+    "street": {
+      "x0": -4,
+      "z0": -4,
+      "step": 0.5,
+      "w": 436,
+      "h": 256,
+      "maxPops": 48000,
+      "stringPullWindow": 56
+    },
+    "roof": {
+      "step": 0.35,
+      "minSpan": 0.25,
+      "maxPops": 4000,
+      "stringPullWindow": 24
+    }
+  }
+}

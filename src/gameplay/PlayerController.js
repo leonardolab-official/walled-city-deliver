@@ -20,6 +20,14 @@ export class PlayerController {
     const camera = this.context.renderEngine.camera;
     const controls = this.context.renderEngine.controls;
     const dismissTitles = () => this.context.boot.dismissTitles();
+    if (!this.context.config || !this.context.config.gameplay || !this.context.config.gameplay.cameraViews) {
+      throw new Error("PlayerController requires CityContext.config.gameplay.cameraViews");
+    }
+    const camCfg = this.context.config.gameplay.cameraViews;
+    const entryCfg = camCfg.entryPose;
+    const walkCamCfg = camCfg.walkCamera;
+    const openGlideCfg = camCfg.openingGlide;
+    const isoCfg = camCfg.isoAir;
     let walkMode, deliveryOn, walkYaw, walkPitch, walkX, walkZ, walkHeld, lookDrag;
     let walkReturn, CHAPTER, along, zoneViews, ENTRY_NPC_CLEAR_R, walkGlide, walkPinned, walkHome;
     let viewGlide, views, airHeld, streetNote, ray, pointer, pointerX, pointerY;
@@ -30,7 +38,13 @@ export class PlayerController {
 // Road to the right, looking west along the dental boards. Clear of the
 // north kerb and of the east corner of the wall.
 function walkEntryPose() {
-  return { x: 158, z: -1.85, yaw: 1.62, pitch: 0, fov: __bus.portraitSheet() ? 66 : 62 };
+  return {
+    x: entryCfg.x,
+    z: entryCfg.z,
+    yaw: entryCfg.yaw,
+    pitch: entryCfg.pitch,
+    fov: __bus.portraitSheet() ? entryCfg.fovPortrait : entryCfg.fovLandscape
+  };
 }
 
 function nearEntrySpot(x, z, r) {
@@ -42,7 +56,7 @@ function nearEntrySpot(x, z, r) {
 }
 
 function clearNpcsAtEntry(radius) {
-  const rad = radius == null ? 6.5 : radius;
+  const rad = radius == null ? entryCfg.clearAllDefaultRadius : radius;
   if (typeof __bus.cityFolk !== "undefined") {
     for (let i = __bus.cityFolk.length - 1; i >= 0; i--) {
       const ud = __bus.cityFolk[i];
@@ -123,7 +137,7 @@ function beginWalkGlide(x, z, yaw, pitch, fov, direct) {
   const frame = runCamPos(x, z, yaw, pitch);
   const toPos = frame.pos;
   const toQuat = runLookQuat(frame.pos, frame.look);
-  fov = 56;
+  fov = walkCamCfg.glideFov;
   const fromPos = camera.position.clone();
   const dist = fromPos.distanceTo(toPos);
   const glide = {
@@ -176,19 +190,19 @@ function openingGlidePoint(from, to, s, out) {
   p.lerpVectors(from, to, s);
   const px = p.x - SHEAR_K * p.z;
   const inside = Math.min(p.z, SITE_D - p.z, px, SITE_W - px);
-  const CLEAR = 54;
+  const CLEAR = openGlideCfg.roofClearY;
   let floor = 0;
-  if (inside >= 16) floor = CLEAR;
-  else if (inside > -2) {
-    const t = (inside + 2) / 18;
+  if (inside >= openGlideCfg.insideFull) floor = CLEAR;
+  else if (inside > openGlideCfg.insideEdge) {
+    const t = (inside - openGlideCfg.insideEdge) / (openGlideCfg.insideFull - openGlideCfg.insideEdge);
     floor = CLEAR * t * t * (3 - 2 * t);
   }
   // The widebody crosses the south roofs between about 46 m and 58 m.
   // Hold the line above that pass, then ease down to the roof clearance.
-  if (p.z > 70) {
-    const u = Math.min(1, (p.z - 70) / 40);
+  if (p.z > openGlideCfg.southStartZ) {
+    const u = Math.min(1, (p.z - openGlideCfg.southStartZ) / openGlideCfg.southSpanZ);
     const e = u * u * (3 - 2 * u);
-    floor += (92 - floor) * e;
+    floor += (openGlideCfg.southHighY - floor) * e;
   }
   if (p.y < floor) p.y = floor;
   return p;
@@ -298,7 +312,7 @@ function stepViewGlide(dt) {
 // over the full 210x120x35 m Walled City bounding box on both landscape and portrait screens.
 function isoAir() {
   const aspect = camera.aspect > 0 ? camera.aspect : innerWidth / Math.max(1, innerHeight);
-  const fill = 0.90;
+  const fill = isoCfg.fill;
   const azim = Math.PI * 0.25;
   const elev = Math.atan(1 / Math.SQRT2);
   const ce = Math.cos(elev), se = Math.sin(elev);
@@ -309,7 +323,7 @@ function isoAir() {
   const ux = ry * fz - rz * fy;
   const uy = rz * fx - rx * fz;
   const uz = rx * fy - ry * fx;
-  const xs = [-2, SITE_W + 2], ys = [0, ROOF_H + 3], zs = [-2, SITE_D + 2];
+  const xs = [-isoCfg.padXZ, SITE_W + isoCfg.padXZ], ys = [0, ROOF_H + isoCfg.padRoofY], zs = [-isoCfg.padXZ, SITE_D + isoCfg.padXZ];
   const corners = [];
   for (let i = 0; i < 2; i++) {
     for (let j = 0; j < 2; j++) {
@@ -318,10 +332,10 @@ function isoAir() {
   }
   const tanV = Math.tan(ISO_AIR_FOV * Math.PI / 360);
   const tanH = tanV * aspect;
-  let tx = SITE_W * 0.5, ty = (ROOF_H + 3) * 0.5, tz = SITE_D * 0.5;
-  let dist = 380;
+  let tx = SITE_W * 0.5, ty = (ROOF_H + isoCfg.padRoofY) * 0.5, tz = SITE_D * 0.5;
+  let dist = isoCfg.initDist;
   for (let pass = 0; pass < 4; pass++) {
-    let lo = 120, hi = 2200;
+    let lo = isoCfg.minDist, hi = isoCfg.maxDist;
     for (let it = 0; it < 26; it++) {
       const mid = (lo + hi) * 0.5;
       const px = tx + dx * mid, py = ty + dy * mid, pz = tz + dz * mid;
@@ -513,8 +527,8 @@ function setStreet(kind, fromPlace) {
       x = spot.x;
       z = spot.z;
       yaw = place.yaw;
-      pitch = -0.04;
-      fov = 62;
+      pitch = walkCamCfg.placePitch;
+      fov = walkCamCfg.placeFov;
       walkPinned = true;
       walkHome = null;
     } else {
@@ -529,7 +543,7 @@ function setStreet(kind, fromPlace) {
       walkHome = { x: x, z: z };
       clearNpcsAtEntry();
     }
-    camera.near = 0.05;
+    camera.near = walkCamCfg.near;
     // Changing the euler order rebuilds the quaternion from the old angles
     // and tilts the frame. Put the orbit orientation back first, so the
     // glide starts on the picture that is already showing.
@@ -598,7 +612,7 @@ function applyWalkGlide(g, s) {
     camera.quaternion.copy(g.fromQuat).slerp(g.toQuat, s);
   }
   camera.fov = g.fromFov + (g.toFov - g.fromFov) * s;
-  camera.near = 0.05;
+  camera.near = walkCamCfg.near;
   camera.updateProjectionMatrix();
 }
 
@@ -606,7 +620,7 @@ function walkFovTarget() {
   const aspect = camera.aspect || (innerWidth / Math.max(1, innerHeight));
   // Keep 56 deg vertical FOV on landscape; smoothly widen up to 72 deg on portrait screens.
   const t = Math.min(1, Math.max(0, (1.2 - aspect) / 0.65));
-  return 56 + t * 16;
+  return walkCamCfg.fovLandscape + t * walkCamCfg.fovPortraitExtra;
 }
 
 function runCamPos(x, z, yaw, pitch, forcedDist) {
@@ -615,23 +629,23 @@ function runCamPos(x, z, yaw, pitch, forcedDist) {
   // The boom orbits the upper body, so the runner stays in frame. Pitch 0
   // holds the lens just above the crowd and looks along the street. Negative
   // drops the camera and looks up. Positive lifts it and looks down.
-  const p = Math.max(-1.55, Math.min(0.58, pitch));
-  const pivotY = foot + __bus.WALK_EYE * 0.86;
-  const minY = foot + 0.32;
-  const boom = 3.05;
-  const lift = 0.22;
+  const p = Math.max(walkCamCfg.pitchMin, Math.min(walkCamCfg.pitchMax, pitch));
+  const pivotY = foot + __bus.WALK_EYE * walkCamCfg.pivotEyeFactor;
+  const minY = foot + walkCamCfg.minFloorClear;
+  const boom = walkCamCfg.defaultDist;
+  const lift = walkCamCfg.boomLift;
   const ang = p + lift;
   const sp = Math.sin(ang), cp = Math.cos(ang);
   let dist = boom;
-  if (sp < -0.001) dist = Math.min(dist, Math.max(0.72, (minY - pivotY) / sp));
-  const step = 0.12;
+  if (sp < -0.001) dist = Math.min(dist, Math.max(walkCamCfg.minBoomDist, (minY - pivotY) / sp));
+  const step = walkCamCfg.rayStep;
   for (let d = 0.55; d <= dist + 1e-4; d += step) {
     const sx = x + sin * cp * d;
     const sz = z + cos * cp * d;
     const blocked = __bus.roofStay
       ? __bus.roofCamBlocked(sx, sz, pivotY + sp * d)
-      : __bus.walkBlocked(sx, sz, { pad: 0.16, bodies: false, clutter: false, sleepers: false });
-    if (blocked) { dist = Math.max(0.72, d - step); break; }
+      : __bus.walkBlocked(sx, sz, { pad: walkCamCfg.wallPad, bodies: false, clutter: false, sleepers: false });
+    if (blocked) { dist = Math.max(walkCamCfg.minBoomDist, d - step); break; }
   }
   const useDist = forcedDist != null ? Math.min(dist, forcedDist) : dist;
   const pos = new THREE.Vector3(x + sin * cp * useDist, pivotY + sp * useDist, z + cos * cp * useDist);
@@ -677,9 +691,9 @@ function placeWalkEye(dt, snap) {
     camera.lookAt(frame.look);
   }
   const targetFov = walkFovTarget();
-  if (Math.abs(camera.fov - targetFov) > 0.05 || camera.near !== 0.05) {
+  if (Math.abs(camera.fov - targetFov) > 0.05 || camera.near !== walkCamCfg.near) {
     camera.fov = targetFov;
-    camera.near = 0.05;
+    camera.near = walkCamCfg.near;
     camera.updateProjectionMatrix();
   }
 }
@@ -1063,37 +1077,26 @@ function stickUp(ev) {
 walkMode = false;
 deliveryOn = false;
 // The lens orbits on walkYaw. Standing still, the runner keeps their facing.
-walkYaw = 0, walkPitch = 0, walkX = 36, walkZ = 96;
+const initWalk = camCfg.initialWalkState;
+walkYaw = initWalk.yaw, walkPitch = initWalk.pitch, walkX = initWalk.x, walkZ = initWalk.z;
 walkHeld = new Set();
 lookDrag = null;
 walkReturn = null;
 
-CHAPTER = {
-  west: "life", well: "life", loyan: "enter", kwong: "colour", shing: "cage", core: "colour",
-  chun: "enter", tsun: "panorama", yamen: "enter", temple: "panorama",
-  lane: "gap", szkung: "altar"
-};
+CHAPTER = { ...camCfg.chapter };
 // Aerial frames. stand is the plan point where Walk begins; yaw faces along the street.
 // North along a street, matching the wall's lean, so a walk stays in the slot.
 along = Math.atan(SHEAR_K);
-zoneViews = {
-  west:   { pos: [30, 44, 66], tgt: [10, 8, 46], stand: [9.75, 52], yaw: along },
-  well:   { pos: [74, 62, 90], tgt: [57.75, 8, 76], stand: [57.75, 82], yaw: along },
-  loyan:  { pos: [120, 50, 132], tgt: [104.25, 6, 101], stand: [104.25, 107.2], yaw: along },
-  kwong:  { pos: [156, 52, 78], tgt: [138.75, 10, 44], stand: [138.75, 52], yaw: along },
-  shing:  { pos: [164, 50, 98], tgt: [180.75, 10, 72], stand: [180.75, 74], yaw: along },
-  // South of the altar, looking north at it. The shrine fills the slot at z 99.
-  szkung: { pos: [42, 42, 126], tgt: [21.2, 1.4, 99], stand: [21.55, 104.8], yaw: along },
-  temple: { pos: [126.4, 42, 48], tgt: [126.4, 1.6, 22.5], stand: [126.4, 29], yaw: 0 },
-  lane:   { pos: [48, 48, 110], tgt: [33, 6, 90.75], stand: [34, 90.75], yaw: Math.PI / 2 },
-  // The labelled run is the east piece, x 154.5–174. Look west along it.
-  chun:   { pos: [142, 50, 78], tgt: [158, 7, 95.25], stand: [167, 96], yaw: Math.PI / 2 },
-  tsun:   { pos: [55, 50, 88], tgt: [42, 5, 108.75], stand: [40.5, 108.75], yaw: -Math.PI / 2 },
-  // Aerial on the gatehouse. The walk stands on the apron and looks
-  // east along the wet front, clear of the cement wall.
-  yamen:  { pos: [128, 52, 116], tgt: [97.3, 4, 81.4], stand: [97.2, 86.4], yaw: -Math.PI / 2 }
-};
-ENTRY_NPC_CLEAR_R = 5.5;
+zoneViews = {};
+for (const [zk, zv] of Object.entries(camCfg.zoneViews)) {
+  zoneViews[zk] = {
+    pos: zv.pos.slice(),
+    tgt: zv.tgt.slice(),
+    stand: zv.stand.slice(),
+    yaw: zv.yaw === "along" ? along : zv.yaw
+  };
+}
+ENTRY_NPC_CLEAR_R = entryCfg.npcClearRadius;
 walkGlide = null;
 walkPinned = false;
 walkHome = null;
@@ -1104,19 +1107,10 @@ renderer.domElement.addEventListener("wheel", () => { viewGlide = null; airHeld 
       },
       // Stage 1
       () => {
-views = {
-  // Wide landscape. High over the north-east, so the block fills the gray
-  // field, the east wall shows on the left, and Tung Tau Tsuen Road runs
-  // along the bottom with the traffic in front of the north face.
-  // A narrower landscape keeps this ray and steps back so the east roof
-  // stays inside the frame.
-  air: { pos: [160, 78, -110], tgt: [104, 1, 46] },
-  // Portrait. High over the east, looking down across the roofs, so the
-  // pale elder-centre roof sits near the middle, the east wall is a band
-  // along the bottom, and Tung Tau Tsuen Road runs down the right. A taller
-  // phone keeps this ray and steps back.
-  airPhone: { pos: [311, 163, 16], tgt: [115, 12, 58] }
-};
+views = {};
+for (const [vk, vv] of Object.entries(camCfg.views)) {
+  views[vk] = { pos: vv.pos.slice(), tgt: vv.tgt.slice() };
+}
 // Still on the opening aerial. An orbit or a zoom leaves it, so a resize
 // does not pull the eye back.
 airHeld = true;
@@ -1140,11 +1134,7 @@ addEventListener("keydown", e => {
 });
 addEventListener("keyup", e => walkHeld.delete(e.code));
 addEventListener("blur", () => walkHeld.clear());
-streetNote = {
-  "西城路": "west", "大井街": "well", "老人街": "loyan", "光明街": "kwong",
-  "龍城路": "shing", "龍津路": "chun", "龍津道": "tsun", "龍津橫巷": "lane",
-  "天后廟街": "temple", "社公街": "szkung", "衙門": "yamen"
-};
+streetNote = { ...camCfg.streetNote };
 go("air");
 
 ray = new THREE.Raycaster();
@@ -1177,7 +1167,7 @@ renderer.domElement.addEventListener("pointermove", (ev) => {
   // Screen y grows downward, and a larger pitch looks down.
   walkPitch += dy * 0.0022 * sens;
   // Look up the buildings (-1.55 rad) and down toward low shopfronts/steps (+0.58 rad).
-  walkPitch = Math.max(-1.55, Math.min(0.58, walkPitch));
+  walkPitch = Math.max(walkCamCfg.pitchMin, Math.min(walkCamCfg.pitchMax, walkPitch));
 });
 renderer.domElement.addEventListener("pointerup", endLook);
 renderer.domElement.addEventListener("pointercancel", endLook);
@@ -1208,7 +1198,7 @@ renderer.domElement.addEventListener("pointerup", (ev) => {
       },
       // Stage 3
       () => {
-walkCamState = { yaw: 0, pitch: 0, dist: 3.05, ready: false };
+walkCamState = { yaw: 0, pitch: 0, dist: walkCamCfg.defaultDist, ready: false };
       },
       // Stage 4
       () => {

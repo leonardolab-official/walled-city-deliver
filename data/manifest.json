@@ -12,6 +12,9 @@
     "entities.characters": "./data/entities/characters.json",
     "entities.props": "./data/entities/props.json",
     "entities.crowdEvents": "./data/entities/crowd-events.json",
+    "gameplay.delivery": "./data/gameplay/delivery.json",
+    "gameplay.cameraViews": "./data/gameplay/camera-views.json",
+    "audio.audio": "./data/audio/audio.json",
     "i18n.zh": "./data/i18n/zh.json",
     "i18n.en": "./data/i18n/en.json",
     "i18n.ja": "./data/i18n/ja.json"

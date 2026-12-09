@@ -31,7 +31,10 @@ const NORMALIZERS = {
   "shops.signageCopy": (raw) => ConfigRegistry.normalizeSignageCopy(raw),
   "entities.characters": (raw) => ConfigRegistry.normalizeCharacters(raw),
   "entities.props": (raw) => ConfigRegistry.normalizeProps(raw),
-  "entities.crowdEvents": (raw) => ConfigRegistry.normalizeCrowdEvents(raw)
+  "entities.crowdEvents": (raw) => ConfigRegistry.normalizeCrowdEvents(raw),
+  "gameplay.delivery": (raw) => ConfigRegistry.normalizeDelivery(raw),
+  "gameplay.cameraViews": (raw) => ConfigRegistry.normalizeCameraViews(raw),
+  "audio.audio": (raw) => ConfigRegistry.normalizeAudio(raw)
 };
 
 export class ConfigRegistry {
@@ -569,6 +572,92 @@ export class ConfigRegistry {
       throw new TypeError("entities.crowdEvents requires crowd and events sections");
     }
     return ConfigRegistry.deepFreeze(structuredClone(raw));
+  }
+
+  static normalizeDelivery(raw) {
+    if (!raw || typeof raw !== "object" || !raw.runItem || !raw.runKindItem || !raw.fareBase || !raw.runTiers || !raw.collision || !raw.nav || !raw.parcelProps) {
+      throw new TypeError("gameplay.delivery requires runItem, runKindItem, fareBase, runTiers, parcelProps, collision, and nav sections");
+    }
+    const colors = ColorUtils.mapHexObject(raw.colors);
+    const bucket = {
+      ...raw.parcelProps.bucket,
+      handleColor: ColorUtils.toHexInt(raw.parcelProps.bucket.handleColor),
+      waterLeftColor: ColorUtils.toHexInt(raw.parcelProps.bucket.waterLeftColor),
+      waterRightColor: ColorUtils.toHexInt(raw.parcelProps.bucket.waterRightColor)
+    };
+    const items = {};
+    for (const [key, spec] of Object.entries(raw.parcelProps.items)) {
+      const entry = {
+        ...spec,
+        parts: (spec.parts || []).map((p) => ({
+          ...p,
+          color: ColorUtils.toHexInt(p.color)
+        }))
+      };
+      if (spec.coilRing) {
+        entry.coilRing = {
+          ...spec.coilRing,
+          color: ColorUtils.toHexInt(spec.coilRing.color)
+        };
+      }
+      items[key] = entry;
+    }
+    const collision = {
+      ...raw.collision,
+      roofBridgePalette: ColorUtils.mapHexObject(raw.collision.roofBridgePalette)
+    };
+    return ConfigRegistry.deepFreeze({
+      ...raw,
+      colors,
+      parcelProps: {
+        bucket,
+        items
+      },
+      collision
+    });
+  }
+
+  static normalizeCameraViews(raw) {
+    if (!raw || typeof raw !== "object" || !raw.viewBounds || !raw.entryPose || !raw.views || !raw.chapter || !raw.zoneViews) {
+      throw new TypeError("gameplay.cameraViews requires viewBounds, entryPose, views, chapter, and zoneViews sections");
+    }
+    const yawAliases = {
+      north: 0,
+      east: Math.PI / 2,
+      south: Math.PI,
+      west: -Math.PI / 2
+    };
+    const zoneViews = {};
+    for (const [key, spec] of Object.entries(raw.zoneViews)) {
+      let yaw = spec.yaw;
+      if (typeof yaw === "string" && yaw !== "along") {
+        if (!(yaw in yawAliases)) {
+          throw new RangeError(`Unknown cardinal yaw "${yaw}" in gameplay.cameraViews.zoneViews.${key}`);
+        }
+        yaw = yawAliases[yaw];
+      }
+      zoneViews[key] = {
+        ...spec,
+        yaw
+      };
+    }
+    return ConfigRegistry.deepFreeze({
+      ...raw,
+      zoneViews
+    });
+  }
+
+  static normalizeAudio(raw) {
+    if (!raw || typeof raw !== "object" || !raw.storageKeys || !raw.bgm || !raw.dspGraph || !raw.ambientIntervals || !raw.sfxPatches) {
+      throw new TypeError("audio.audio requires storageKeys, bgm, dspGraph, ambientIntervals, and sfxPatches sections");
+    }
+    if (!Array.isArray(raw.bgm.chords) || raw.bgm.chords.length !== 8 || !Array.isArray(raw.bgm.bass) || raw.bgm.bass.length !== 8 || !Array.isArray(raw.bgm.melody) || raw.bgm.melody.length !== 64) {
+      throw new RangeError("audio.audio.bgm requires 8 chords, 8 bass roots, and 64 melody steps");
+    }
+    return ConfigRegistry.deepFreeze({
+      ...raw,
+      lightningFlashColor: ColorUtils.toHexInt(raw.lightningFlashColor)
+    });
   }
 
   _validateCore() {

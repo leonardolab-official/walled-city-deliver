@@ -1,0 +1,298 @@
+{
+  "viewBounds": {
+    "zoomMin": 8,
+    "wall": 2.4,
+    "roof": 3.6
+  },
+  "initialWalkState": {
+    "x": 36,
+    "z": 96,
+    "yaw": 0,
+    "pitch": 0
+  },
+  "entryPose": {
+    "x": 158,
+    "z": -1.85,
+    "yaw": 1.62,
+    "pitch": 0,
+    "fovLandscape": 62,
+    "fovPortrait": 66,
+    "npcClearRadius": 5.5,
+    "clearAllDefaultRadius": 6.5
+  },
+  "walkCamera": {
+    "defaultDist": 3.05,
+    "glideFov": 56,
+    "placeFov": 62,
+    "placePitch": -0.04,
+    "fovLandscape": 56,
+    "fovPortraitExtra": 16,
+    "pitchMin": -1.55,
+    "pitchMax": 0.58,
+    "near": 0.05,
+    "pivotEyeFactor": 0.86,
+    "minFloorClear": 0.32,
+    "boomLift": 0.22,
+    "minBoomDist": 0.72,
+    "rayStep": 0.12,
+    "wallPad": 0.16
+  },
+  "openingGlide": {
+    "roofClearY": 54,
+    "insideFull": 16,
+    "insideEdge": -2,
+    "southStartZ": 70,
+    "southSpanZ": 40,
+    "southHighY": 92
+  },
+  "isoAir": {
+    "fill": 0.9,
+    "padXZ": 2,
+    "padRoofY": 3,
+    "initDist": 380,
+    "minDist": 120,
+    "maxDist": 2200
+  },
+  "views": {
+    "air": {
+      "pos": [
+        160,
+        78,
+        -110
+      ],
+      "tgt": [
+        104,
+        1,
+        46
+      ]
+    },
+    "airPhone": {
+      "pos": [
+        311,
+        163,
+        16
+      ],
+      "tgt": [
+        115,
+        12,
+        58
+      ]
+    }
+  },
+  "chapter": {
+    "west": "life",
+    "well": "life",
+    "loyan": "enter",
+    "kwong": "colour",
+    "shing": "cage",
+    "core": "colour",
+    "chun": "enter",
+    "tsun": "panorama",
+    "yamen": "enter",
+    "temple": "panorama",
+    "lane": "gap",
+    "szkung": "altar"
+  },
+  "zoneViews": {
+    "west": {
+      "pos": [
+        30,
+        44,
+        66
+      ],
+      "tgt": [
+        10,
+        8,
+        46
+      ],
+      "stand": [
+        9.75,
+        52
+      ],
+      "yaw": "along"
+    },
+    "well": {
+      "pos": [
+        74,
+        62,
+        90
+      ],
+      "tgt": [
+        57.75,
+        8,
+        76
+      ],
+      "stand": [
+        57.75,
+        82
+      ],
+      "yaw": "along"
+    },
+    "loyan": {
+      "pos": [
+        120,
+        50,
+        132
+      ],
+      "tgt": [
+        104.25,
+        6,
+        101
+      ],
+      "stand": [
+        104.25,
+        107.2
+      ],
+      "yaw": "along"
+    },
+    "kwong": {
+      "pos": [
+        156,
+        52,
+        78
+      ],
+      "tgt": [
+        138.75,
+        10,
+        44
+      ],
+      "stand": [
+        138.75,
+        52
+      ],
+      "yaw": "along"
+    },
+    "shing": {
+      "pos": [
+        164,
+        50,
+        98
+      ],
+      "tgt": [
+        180.75,
+        10,
+        72
+      ],
+      "stand": [
+        180.75,
+        74
+      ],
+      "yaw": "along"
+    },
+    "szkung": {
+      "pos": [
+        42,
+        42,
+        126
+      ],
+      "tgt": [
+        21.2,
+        1.4,
+        99
+      ],
+      "stand": [
+        21.55,
+        104.8
+      ],
+      "yaw": "along"
+    },
+    "temple": {
+      "pos": [
+        126.4,
+        42,
+        48
+      ],
+      "tgt": [
+        126.4,
+        1.6,
+        22.5
+      ],
+      "stand": [
+        126.4,
+        29
+      ],
+      "yaw": "north"
+    },
+    "lane": {
+      "pos": [
+        48,
+        48,
+        110
+      ],
+      "tgt": [
+        33,
+        6,
+        90.75
+      ],
+      "stand": [
+        34,
+        90.75
+      ],
+      "yaw": "east"
+    },
+    "chun": {
+      "pos": [
+        142,
+        50,
+        78
+      ],
+      "tgt": [
+        158,
+        7,
+        95.25
+      ],
+      "stand": [
+        167,
+        96
+      ],
+      "yaw": "east"
+    },
+    "tsun": {
+      "pos": [
+        55,
+        50,
+        88
+      ],
+      "tgt": [
+        42,
+        5,
+        108.75
+      ],
+      "stand": [
+        40.5,
+        108.75
+      ],
+      "yaw": "west"
+    },
+    "yamen": {
+      "pos": [
+        128,
+        52,
+        116
+      ],
+      "tgt": [
+        97.3,
+        4,
+        81.4
+      ],
+      "stand": [
+        97.2,
+        86.4
+      ],
+      "yaw": "west"
+    }
+  },
+  "streetNote": {
+    "西城路": "west",
+    "大井街": "well",
+    "老人街": "loyan",
+    "光明街": "kwong",
+    "龍城路": "shing",
+    "龍津路": "chun",
+    "龍津道": "tsun",
+    "龍津橫巷": "lane",
+    "天后廟街": "temple",
+    "社公街": "szkung",
+    "衙門": "yamen"
+  }
+}

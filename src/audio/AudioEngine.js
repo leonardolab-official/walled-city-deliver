@@ -19,6 +19,14 @@ export class AudioEngine {
     const renderer = this.context.renderEngine.renderer;
     const scene = this.context.renderEngine.scene;
     const camera = this.context.renderEngine.camera;
+    if (!this.context.config || !this.context.config.audio || !this.context.config.audio.audio) {
+      throw new Error("AudioEngine requires CityContext.config.audio.audio (data/audio/audio.json)");
+    }
+    const audioCfg = this.context.config.audio.audio;
+    const dspCfg = audioCfg.dspGraph;
+    const bgmCfg = audioCfg.bgm;
+    const ambCfg = audioCfg.ambientIntervals;
+    const sfxCfg = audioCfg.sfxPatches;
     let AUDIO_STORE_SFX, AUDIO_STORE_BGM, rainSound, bgmState, BGM_CHORDS, BGM_BASS, BGM_MELODY, rainSndBox;
     let bgmSndBox;
 
@@ -83,6 +91,10 @@ function ensureRainSound() {
   try { ctx = new AC(); }
   catch (err) { return false; }
   rainSound.ctx = ctx;
+  const rDsp = dspCfg.rain;
+  const cDsp = dspCfg.city;
+  const nDsp = dspCfg.night;
+  const bDsp = dspCfg.bgmFilter;
   const n = ctx.sampleRate * 2;
   const bed = ctx.createBuffer(2, n, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
@@ -94,21 +106,21 @@ function ensureRainSound() {
   src.loop = true;
   const washHp = ctx.createBiquadFilter();
   washHp.type = "highpass";
-  washHp.frequency.value = 680;
+  washHp.frequency.value = rDsp.washHpHz;
   const washLp = ctx.createBiquadFilter();
   washLp.type = "lowpass";
-  washLp.frequency.value = 6200;
+  washLp.frequency.value = rDsp.washLpHz;
   const washGain = ctx.createGain();
-  washGain.gain.value = 0.46;
+  washGain.gain.value = rDsp.washGain;
   const bodyLp = ctx.createBiquadFilter();
   bodyLp.type = "lowpass";
-  bodyLp.frequency.value = 220;
+  bodyLp.frequency.value = rDsp.bodyLpHz;
   const bodyGain = ctx.createGain();
-  bodyGain.gain.value = 0.62;
+  bodyGain.gain.value = rDsp.bodyGain;
   const lfo = ctx.createOscillator();
-  lfo.frequency.value = 0.08;
+  lfo.frequency.value = rDsp.lfoHz;
   const lfoGain = ctx.createGain();
-  lfoGain.gain.value = 0.05;
+  lfoGain.gain.value = rDsp.lfoDepth;
   lfo.connect(lfoGain);
   lfoGain.connect(washGain.gain);
   const master = ctx.createGain();
@@ -130,41 +142,41 @@ function ensureRainSound() {
   citySrc.loop = true;
   const rumbleLp = ctx.createBiquadFilter();
   rumbleLp.type = "lowpass";
-  rumbleLp.frequency.value = 380;
+  rumbleLp.frequency.value = cDsp.rumbleLpHz;
   const rumbleGain = ctx.createGain();
-  rumbleGain.gain.value = 0.18;
+  rumbleGain.gain.value = cDsp.rumbleGain;
   const rumbleLfo = ctx.createOscillator();
-  rumbleLfo.frequency.value = 0.05;
+  rumbleLfo.frequency.value = cDsp.rumbleLfoHz;
   const rumbleLfoGain = ctx.createGain();
-  rumbleLfoGain.gain.value = 0.03;
+  rumbleLfoGain.gain.value = cDsp.rumbleLfoDepth;
   rumbleLfo.connect(rumbleLfoGain);
   rumbleLfoGain.connect(rumbleGain.gain);
   const murmurBp = ctx.createBiquadFilter();
   murmurBp.type = "bandpass";
-  murmurBp.frequency.value = 620;
-  murmurBp.Q.value = 1.1;
+  murmurBp.frequency.value = cDsp.murmurBpHz;
+  murmurBp.Q.value = cDsp.murmurBpQ;
   const murmurGain = ctx.createGain();
-  murmurGain.gain.value = 0.018;
+  murmurGain.gain.value = cDsp.murmurGain;
   const murmurLfo = ctx.createOscillator();
-  murmurLfo.frequency.value = 0.13;
+  murmurLfo.frequency.value = cDsp.murmurLfoHz;
   const murmurLfoGain = ctx.createGain();
-  murmurLfoGain.gain.value = 0.005;
+  murmurLfoGain.gain.value = cDsp.murmurLfoDepth;
   murmurLfo.connect(murmurLfoGain);
   murmurLfoGain.connect(murmurGain.gain);
   const murmurSweep = ctx.createOscillator();
-  murmurSweep.frequency.value = 0.07;
+  murmurSweep.frequency.value = cDsp.murmurSweepHz;
   const murmurSweepGain = ctx.createGain();
-  murmurSweepGain.gain.value = 260;
+  murmurSweepGain.gain.value = cDsp.murmurSweepDepth;
   murmurSweep.connect(murmurSweepGain);
   murmurSweepGain.connect(murmurBp.frequency);
   const cityGain = ctx.createGain();
   cityGain.gain.value = 0;
   const cityComp = ctx.createDynamicsCompressor();
-  cityComp.threshold.value = -24;
-  cityComp.knee.value = 12;
-  cityComp.ratio.value = 4;
-  cityComp.attack.value = 0.008;
-  cityComp.release.value = 0.14;
+  cityComp.threshold.value = cDsp.compressor.threshold;
+  cityComp.knee.value = cDsp.compressor.knee;
+  cityComp.ratio.value = cDsp.compressor.ratio;
+  cityComp.attack.value = cDsp.compressor.attack;
+  cityComp.release.value = cDsp.compressor.release;
   citySrc.connect(rumbleLp);
   rumbleLp.connect(rumbleGain);
   rumbleGain.connect(cityGain);
@@ -182,17 +194,17 @@ function ensureRainSound() {
   nightSrc.loop = true;
   const nightLp = ctx.createBiquadFilter();
   nightLp.type = "lowpass";
-  nightLp.frequency.value = 160;
+  nightLp.frequency.value = nDsp.lpHz;
   const nightGain = ctx.createGain();
-  nightGain.gain.value = 0.14;
+  nightGain.gain.value = nDsp.gain;
   const hum = ctx.createOscillator();
   hum.type = "sine";
-  hum.frequency.value = 50;
+  hum.frequency.value = nDsp.hum1Hz;
   const hum2 = ctx.createOscillator();
   hum2.type = "sine";
-  hum2.frequency.value = 100;
+  hum2.frequency.value = nDsp.hum2Hz;
   const humGain = ctx.createGain();
-  humGain.gain.value = 0.018;
+  humGain.gain.value = nDsp.humGain;
   const nightBus = ctx.createGain();
   nightBus.gain.value = 0;
   nightSrc.connect(nightLp);
@@ -234,13 +246,13 @@ function ensureRainSound() {
     bd[i] = Math.max(-1, Math.min(1, brAcc * 3.4));
   }
   const sfxGain = ctx.createGain();
-  sfxGain.gain.value = 0.85;
+  sfxGain.gain.value = dspCfg.sfxMasterGain;
   sfxGain.connect(ctx.destination);
   rainSound.sfxGain = sfxGain;
   const bgmLp = ctx.createBiquadFilter();
   bgmLp.type = "lowpass";
-  bgmLp.frequency.value = 2300;
-  bgmLp.Q.value = 0.6;
+  bgmLp.frequency.value = bDsp.initLpHz;
+  bgmLp.Q.value = bDsp.initQ;
   const bgmBus = ctx.createGain();
   bgmBus.gain.value = 0;
   bgmLp.connect(bgmBus);
@@ -282,7 +294,7 @@ function ensureRainSound() {
 }
 
 function ambientVoiceCap() {
-  return (handset || tier === 0) ? 18 : 24;
+  return (handset || tier === 0) ? audioCfg.voiceCaps.lowTier : audioCfg.voiceCaps.highTier;
 }
 
 function dropRain() {
@@ -445,18 +457,22 @@ function cityPass() {
 }
 
 function hornGap(night) {
-  const day = 5 + Math.random() * 6;
-  const nite = 14 + Math.random() * 14;
+  const rep = ambCfg.repeat;
+  const day = rep.hornDay[0] + Math.random() * rep.hornDay[1];
+  const nite = rep.hornNight[0] + Math.random() * rep.hornNight[1];
   return day + (nite - day) * night;
 }
 
 function voiceGap(night, wet, low) {
-  const day = (low ? 0.9 : 1.5) + Math.random() * (low ? 1.4 : 2.2);
-  return day * (1 + night * 2.4) * (1 + wet * 1.1);
+  const rep = ambCfg.repeat;
+  const span = low ? rep.voiceLow : rep.voiceHigh;
+  const day = span[0] + Math.random() * span[1];
+  return day * (1 + night * rep.voiceNightScale) * (1 + wet * rep.voiceWetScale);
 }
 
 function passGap(night) {
-  return (7 + Math.random() * 8) * (1 + night * 2.2);
+  const rep = ambCfg.repeat;
+  return (rep.passDay[0] + Math.random() * rep.passDay[1]) * (1 + night * rep.passNightScale);
 }
 
 function dayBell() {
@@ -815,18 +831,26 @@ function playRunSfx(kind, opt) {
     src.start(t + delay, 0, dur + 0.02);
     src.onended = cityDone([src, flt, g], false);
   }
+  function playPatch(patch) {
+    if (!patch) return;
+    const tones = patch.tones || [];
+    for (let i = 0; i < tones.length; i++) {
+      const n = tones[i];
+      tone(n.wave, n.f0, n.f1, n.delay, n.dur, n.peak, n.lp);
+    }
+    const noises = patch.noises || [];
+    for (let i = 0; i < noises.length; i++) {
+      const n = noises[i];
+      const buf = n.buf === "white" ? rainSound.whiteBuf : rainSound.dropBuf;
+      noise(buf, n.filter, n.f0, n.f1, n.q, n.delay, n.dur, n.peak);
+    }
+  }
   if (kind === "pickup") {
-    const lift = opt === "lift";
-    tone("triangle", lift ? 587.3 : 659.3, lift ? 620 : 690, 0, 0.075, 0.14);
-    tone("triangle", lift ? 784.0 : 880.0, lift ? 784.0 : 880.0, 0.055, 0.11, 0.16);
-    noise(rainSound.dropBuf, "bandpass", 1200, 700, 1.2, 0, 0.055, 0.10);
+    playPatch(opt === "lift" ? sfxCfg.pickup.lift : sfxCfg.pickup.normal);
   } else if (kind === "deliver") {
-    tone("triangle", 523.25, 523.25, 0.00, 0.11, 0.15);
-    tone("triangle", 659.25, 659.25, 0.055, 0.12, 0.16);
-    tone("triangle", 783.99, 783.99, 0.11, 0.14, 0.16);
-    tone("sine", 1046.5, 1046.5, 0.165, 0.24, 0.18);
-    tone("sine", 2093.0, 2093.0, 0.165, 0.18, 0.06);
+    playPatch(sfxCfg.deliver);
   } else if (kind === "bump") {
+    const bp = sfxCfg.bump;
     const isObj = !!(opt && typeof opt === "object");
     const mode = isObj ? opt.mode : opt;
     const dropped = isObj ? !!opt.dropped : (opt === "break" || opt === "spill");
@@ -834,12 +858,11 @@ function playRunSfx(kind, opt) {
     const wetDrop = isObj ? !!opt.wet : (__bus.wxNow.rain > 0.15);
     const onRoof = isObj ? !!opt.roof : !!__bus.roofStay;
     // Initial shoulder/body collision thud
-    tone("sine", 148, 52, 0, 0.11, 0.24);
-    noise(rainSound.dropBuf, "lowpass", 340, 140, 0.8, 0, 0.10, 0.22);
+    playPatch(bp.thud);
     if (dropped) {
       // Delayed ground impact (d0) + secondary box bounce/settle (d1)
-      const d0 = 0.135;
-      const d1 = 0.245;
+      const d0 = bp.dropImpactDelay;
+      const d1 = bp.dropBounceDelay;
       tone("sine", onRoof ? 116 : 132, onRoof ? 42 : 48, d0, 0.10, 0.22);
       noise(rainSound.dropBuf, "bandpass", onRoof ? 680 : 820, 290, 1.1, d0, 0.09, 0.19);
       tone("triangle", 168, 78, d1, 0.065, 0.11, 560);
@@ -849,97 +872,70 @@ function playRunSfx(kind, opt) {
         noise(rainSound.dropBuf, "bandpass", 1480, 560, 1.1, d0 + 0.005, 0.14, 0.15);
         noise(rainSound.whiteBuf, "highpass", 2500, 1300, 0.85, d0 + 0.01, 0.11, 0.075);
       }
-      if (mode === "break") {
-        // Brief jolt clink on collision + full shatter on ground impact
-        tone("triangle", 2040, 1780, 0.015, 0.055, 0.06);
-        noise(rainSound.whiteBuf, "highpass", 2400, 1400, 1.0, d0 + 0.006, 0.19, 0.17);
-        tone("triangle", 1980, 1520, d0 + 0.006, 0.12, 0.11);
-        tone("sine", 2860, 2240, d0 + 0.02, 0.14, 0.085);
-        tone("sine", 3320, 2740, d1 + 0.01, 0.08, 0.045);
-      } else if (mode === "spill") {
-        // Initial jolt slosh + full wet splash on ground impact
-        noise(rainSound.whiteBuf, "bandpass", 1100, 520, 1.8, 0.015, 0.08, 0.07);
-        noise(rainSound.whiteBuf, "bandpass", 1500, 420, 1.6, d0 + 0.008, 0.22, 0.18);
-        tone("sine", 340, 125, d0 + 0.012, 0.16, 0.13);
-      }
+      if (mode === "break") playPatch(bp.dropBreak);
+      else if (mode === "spill") playPatch(bp.dropSpill);
     } else if (isHit) {
       // Soft-bump near-drop warning: ceramic/glass rattle for fragile, container slosh for spillable
-      if (mode === "break") {
-        tone("triangle", 1840, 1620, 0.025, 0.055, 0.075);
-        tone("sine", 2360, 1980, 0.08, 0.065, 0.06);
-        noise(rainSound.whiteBuf, "highpass", 2600, 1800, 1.2, 0.025, 0.055, 0.06);
-      } else if (mode === "spill") {
-        noise(rainSound.whiteBuf, "bandpass", 940, 380, 1.8, 0.025, 0.14, 0.11);
-        tone("sine", 280, 162, 0.03, 0.11, 0.08);
-      } else {
-        noise(rainSound.dropBuf, "bandpass", 920, 460, 1.4, 0.03, 0.065, 0.08);
-      }
+      if (mode === "break") playPatch(bp.hitBreak);
+      else if (mode === "spill") playPatch(bp.hitSpill);
+      else playPatch(bp.hitKeep);
     }
   } else if (kind === "fail") {
-    tone("sawtooth", 311.1, 290, 0.00, 0.14, 0.11, 920);
-    tone("sawtooth", 233.1, 196, 0.13, 0.24, 0.12, 820);
+    playPatch(sfxCfg.fail);
   } else if (kind === "tick") {
+    const tk = sfxCfg.tick;
     const late = !!opt;
-    const f = late ? (Math.ceil(__bus.run.shift) % 2 === 0 ? 1560 : 1240) : 1080;
-    tone(late ? "triangle" : "sine", f, f * 0.92, 0, late ? 0.045 : 0.032, late ? 0.13 : 0.075);
+    const f = late ? (Math.ceil(__bus.run.shift) % 2 === 0 ? tk.lateEvenHz : tk.lateOddHz) : tk.normalHz;
+    tone(late ? "triangle" : "sine", f, f * tk.endFreqRatio, 0, late ? tk.lateDur : tk.normalDur, late ? tk.latePeak : tk.normalPeak);
   } else if (kind === "step") {
+    const st = sfxCfg.step;
     const surface = (opt && opt.surface) || "dry";
     const fast = !!(opt && opt.fast);
-    const k = (fast ? 1.25 : 0.92) * (0.9 + Math.random() * 0.2);
+    const k = (fast ? st.fastGain : st.slowGain) * (0.9 + Math.random() * 0.2);
     if (surface === "plank") {
-      tone("triangle", 175 + Math.random() * 28, 108, 0, 0.075, 0.075 * k, 520);
-      noise(rainSound.dropBuf, "bandpass", 460 + Math.random() * 140, 280, 1.8, 0, 0.055, 0.07 * k);
+      const p = st.plank;
+      tone("triangle", p.toneBaseHz + Math.random() * p.toneRandHz, p.toneEndHz, 0, p.toneDur, p.tonePeak * k, p.toneLp);
+      noise(rainSound.dropBuf, "bandpass", p.noiseBaseHz + Math.random() * p.noiseRandHz, p.noiseEndHz, p.noiseQ, 0, p.noiseDur, p.noisePeak * k);
     } else if (surface === "wet") {
-      tone("sine", 105 + Math.random() * 18, 52, 0, 0.045, 0.05 * k);
-      noise(rainSound.dropBuf, "bandpass", 1250 + Math.random() * 480, 680, 1.1, 0, 0.068, 0.085 * k);
-      noise(rainSound.whiteBuf, "highpass", 2100 + Math.random() * 500, 1200, 0.8, 0.004, 0.05, 0.032 * k);
+      const w = st.wet;
+      tone("sine", w.toneBaseHz + Math.random() * w.toneRandHz, w.toneEndHz, 0, w.toneDur, w.tonePeak * k);
+      noise(rainSound.dropBuf, "bandpass", w.noiseBaseHz + Math.random() * w.noiseRandHz, w.noiseEndHz, w.noiseQ, 0, w.noiseDur, w.noisePeak * k);
+      noise(rainSound.whiteBuf, "highpass", w.sprayBaseHz + Math.random() * w.sprayRandHz, w.sprayEndHz, w.sprayQ, w.sprayDelay, w.sprayDur, w.sprayPeak * k);
     } else if (surface === "roof") {
-      tone("sine", 92 + Math.random() * 16, 46, 0, 0.05, 0.06 * k);
-      noise(rainSound.dropBuf, "bandpass", 700 + Math.random() * 220, 420, 1.2, 0, 0.052, 0.072 * k);
-      noise(rainSound.whiteBuf, "bandpass", 1900 + Math.random() * 450, 1100, 1.4, 0, 0.036, 0.025 * k);
+      const r = st.roof;
+      tone("sine", r.toneBaseHz + Math.random() * r.toneRandHz, r.toneEndHz, 0, r.toneDur, r.tonePeak * k);
+      noise(rainSound.dropBuf, "bandpass", r.noiseBaseHz + Math.random() * r.noiseRandHz, r.noiseEndHz, r.noiseQ, 0, r.noiseDur, r.noisePeak * k);
+      noise(rainSound.whiteBuf, "bandpass", r.gritBaseHz + Math.random() * r.gritRandHz, r.gritEndHz, r.gritQ, 0, r.gritDur, r.gritPeak * k);
     } else {
-      tone("sine", 112 + Math.random() * 18, 56, 0, 0.042, 0.055 * k);
-      noise(rainSound.dropBuf, "lowpass", 360 + Math.random() * 120, 180, 0.9, 0, 0.048, 0.075 * k);
+      const d = st.dry;
+      tone("sine", d.toneBaseHz + Math.random() * d.toneRandHz, d.toneEndHz, 0, d.toneDur, d.tonePeak * k);
+      noise(rainSound.dropBuf, "lowpass", d.noiseBaseHz + Math.random() * d.noiseRandHz, d.noiseEndHz, d.noiseQ, 0, d.noiseDur, d.noisePeak * k);
     }
   } else if (kind === "stair") {
+    const sr = sfxCfg.stair;
     const up = opt !== "down";
     // Iron gate latch click + 3 quick concrete stair steps
-    tone("triangle", up ? 880 : 660, up ? 620 : 480, 0, 0.045, 0.075);
+    tone("triangle", up ? sr.latchUpF0 : sr.latchDownF0, up ? sr.latchUpF1 : sr.latchDownF1, 0, sr.latchDur, sr.latchPeak);
     noise(rainSound.whiteBuf, "bandpass", 2100, 1200, 2.6, 0, 0.04, 0.055);
-    for (let i = 0; i < 3; i++) {
-      const d = 0.055 + i * 0.082;
-      const f = up ? (115 + i * 16) : (148 - i * 16);
+    for (let i = 0; i < sr.steps; i++) {
+      const d = sr.stepStartDelay + i * sr.stepInterval;
+      const f = up ? (sr.upBaseHz + i * sr.stepPitchDelta) : (sr.downBaseHz - i * sr.stepPitchDelta);
       tone("sine", f, f * 0.55, d, 0.05, 0.07);
       noise(rainSound.dropBuf, "lowpass", 420 + i * 40, 200, 0.9, d, 0.048, 0.08);
     }
   } else if (kind === "plank") {
+    const pk = sfxCfg.plank;
     // Wooden rooftop plank creak + hollow settle
-    tone("sawtooth", 245 + Math.random() * 35, 165, 0, 0.14, 0.055, 620);
-    tone("triangle", 140, 92, 0.02, 0.09, 0.08, 420);
-    noise(rainSound.dropBuf, "bandpass", 520, 310, 2.0, 0, 0.075, 0.07);
+    tone("sawtooth", pk.creakBaseHz + Math.random() * pk.creakRandHz, pk.creakEndHz, 0, pk.creakDur, pk.creakPeak, pk.creakLp);
+    playPatch({ tones: pk.settleTones, noises: pk.settleNoises });
   } else if (kind === "shiftStart") {
-    tone("triangle", 587.33, 587.33, 0.00, 0.10, 0.10);
-    tone("triangle", 739.99, 739.99, 0.065, 0.11, 0.11);
-    tone("sine", 880.00, 880.00, 0.13, 0.22, 0.13);
-    tone("sine", 1760.0, 1760.0, 0.13, 0.16, 0.04);
+    playPatch(sfxCfg.shiftStart);
   } else if (kind === "shiftEnd") {
-    const good = (opt || 0) > 0;
-    if (good) {
-      tone("triangle", 659.25, 659.25, 0.00, 0.14, 0.12);
-      tone("sine", 987.77, 987.77, 0.09, 0.28, 0.14);
-      tone("sine", 1975.5, 1975.5, 0.09, 0.22, 0.05);
-      tone("sine", 2637.0, 2637.0, 0.11, 0.18, 0.035);
-    } else {
-      tone("triangle", 587.33, 554.37, 0.00, 0.16, 0.10, 1200);
-      tone("triangle", 440.00, 392.00, 0.14, 0.26, 0.11, 980);
-    }
+    playPatch((opt || 0) > 0 ? sfxCfg.shiftEnd.good : sfxCfg.shiftEnd.empty);
   } else if (kind === "offer") {
-    tone("sine", 1318.5, 1318.5, 0.00, 0.15, 0.06);
-    tone("sine", 2637.0, 2637.0, 0.00, 0.10, 0.025);
+    playPatch(sfxCfg.offer);
   } else if (kind === "ui") {
-    const back = opt === "back";
-    tone("triangle", back ? 520 : 840, back ? 340 : 560, 0, 0.028, 0.06);
-    noise(rainSound.dropBuf, "bandpass", back ? 1400 : 2200, 900, 2.0, 0, 0.018, 0.035);
+    playPatch(opt === "back" ? sfxCfg.ui.back : sfxCfg.ui.click);
   }
 }
 
@@ -1016,48 +1012,51 @@ function stepCityBed(now, alive, wet, low) {
   }
   if (!alive || ctx.state !== "running" || (rainSound.cityLevel < 0.02 && (rainSound.nightLevel || 0) < 0.02)) return;
   if ((rainSound.voices || 0) >= ambientVoiceCap()) return;
+  const initAmb = ambCfg.initial;
+  const repAmb = ambCfg.repeat;
+  const thrAmb = ambCfg.thresholds;
   if (!rainSound.eventsArmed) {
     rainSound.eventsArmed = true;
-    rainSound.nextHorn = now + 2.2 + Math.random() * 2.5;
-    rainSound.nextVoice = now + 0.6 + Math.random() * 1.1;
-    rainSound.nextPass = now + 3.5 + Math.random() * 3;
-    rainSound.nextBell = now + 4 + Math.random() * 4;
-    rainSound.nextRadio = now + 6 + Math.random() * 5;
-    rainSound.nextClack = now + 5 + Math.random() * 4;
-    rainSound.nextCricket = now + 3 + Math.random() * 3;
-    rainSound.nextDrip = now + 2 + Math.random() * 2;
+    rainSound.nextHorn = now + initAmb.horn[0] + Math.random() * initAmb.horn[1];
+    rainSound.nextVoice = now + initAmb.voice[0] + Math.random() * initAmb.voice[1];
+    rainSound.nextPass = now + initAmb.pass[0] + Math.random() * initAmb.pass[1];
+    rainSound.nextBell = now + initAmb.bell[0] + Math.random() * initAmb.bell[1];
+    rainSound.nextRadio = now + initAmb.radio[0] + Math.random() * initAmb.radio[1];
+    rainSound.nextClack = now + initAmb.clack[0] + Math.random() * initAmb.clack[1];
+    rainSound.nextCricket = now + initAmb.cricket[0] + Math.random() * initAmb.cricket[1];
+    rainSound.nextDrip = now + initAmb.drip[0] + Math.random() * initAmb.drip[1];
   }
-  if (dayAmt > 0.45 && now >= rainSound.nextHorn) {
+  if (dayAmt > thrAmb.hornMinDay && now >= rainSound.nextHorn) {
     cityHorn();
     rainSound.nextHorn = now + hornGap(nightAmt);
   }
-  if (dayAmt > 0.3 && now >= rainSound.nextVoice) {
+  if (dayAmt > thrAmb.voiceMinDay && now >= rainSound.nextVoice) {
     cityVoice();
     rainSound.nextVoice = now + voiceGap(nightAmt, wet, low);
   }
-  if (dayAmt > 0.4 && now >= rainSound.nextPass) {
+  if (dayAmt > thrAmb.passMinDay && now >= rainSound.nextPass) {
     cityPass();
     rainSound.nextPass = now + passGap(nightAmt);
   }
-  if (dayAmt > 0.55 && now >= rainSound.nextBell) {
+  if (dayAmt > thrAmb.bellMinDay && now >= rainSound.nextBell) {
     dayBell();
-    rainSound.nextBell = now + 8 + Math.random() * 10;
+    rainSound.nextBell = now + repAmb.bell[0] + Math.random() * repAmb.bell[1];
   }
-  if (dayAmt > 0.5 && now >= rainSound.nextRadio) {
+  if (dayAmt > thrAmb.radioMinDay && now >= rainSound.nextRadio) {
     dayRadio();
-    rainSound.nextRadio = now + 12 + Math.random() * 14;
+    rainSound.nextRadio = now + repAmb.radio[0] + Math.random() * repAmb.radio[1];
   }
-  if (nightAmt > 0.5 && now >= rainSound.nextClack) {
+  if (nightAmt > thrAmb.clackMinNight && now >= rainSound.nextClack) {
     nightClack();
-    rainSound.nextClack = now + 4 + Math.random() * 7;
+    rainSound.nextClack = now + repAmb.clack[0] + Math.random() * repAmb.clack[1];
   }
-  if (nightAmt > 0.55 && now >= rainSound.nextCricket) {
+  if (nightAmt > thrAmb.cricketMinNight && now >= rainSound.nextCricket) {
     nightCricket();
-    rainSound.nextCricket = now + 6 + Math.random() * 8;
+    rainSound.nextCricket = now + repAmb.cricket[0] + Math.random() * repAmb.cricket[1];
   }
-  if (nightAmt > 0.4 && wet > 0.06 && now >= rainSound.nextDrip) {
+  if (nightAmt > thrAmb.dripMinNight && wet > thrAmb.dripMinWet && now >= rainSound.nextDrip) {
     nightDrip();
-    rainSound.nextDrip = now + 3 + Math.random() * 5;
+    rainSound.nextDrip = now + repAmb.drip[0] + Math.random() * repAmb.drip[1];
   }
 }
 
@@ -1107,20 +1106,25 @@ function bgmPlayStep(ctx, t, step, durStep) {
   if (!dest) return;
   const bar = (step >> 3) & 7;
   const sub = step & 7;
-  const stepDur = durStep || 0.395; // ~76 BPM eighth note (scales up under 20s)
+  const stepDur = durStep || bgmCfg.stepDur; // ~76 BPM eighth note (scales up under 20s)
+  const inst = bgmCfg.instruments;
+  const chCfg = inst.chord;
+  const bsCfg = inst.bass;
+  const ldCfg = inst.lead;
+  const drCfg = inst.drums;
   // 1. Warm electric piano chord on downbeat and gentle syncopation on step 5
   if (sub === 0 || sub === 5) {
     const chord = BGM_CHORDS[bar];
-    const dur = sub === 0 ? stepDur * 4.4 : stepDur * 2.6;
-    const vol = sub === 0 ? 0.042 : 0.026;
+    const dur = sub === 0 ? stepDur * chCfg.downbeatDurSteps : stepDur * chCfg.syncDurSteps;
+    const vol = sub === 0 ? chCfg.downbeatVol : chCfg.syncVol;
     for (let i = 0; i < chord.length; i++) {
       const o = ctx.createOscillator();
       o.type = i === 0 ? "triangle" : "sine";
       // Subtle lofi tape detune
-      o.frequency.setValueAtTime(chord[i] * (1 + (i - 1.5) * 0.0014), t);
+      o.frequency.setValueAtTime(chord[i] * (1 + (i - 1.5) * chCfg.detuneSpread), t);
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(vol, t + 0.035);
+      g.gain.exponentialRampToValueAtTime(vol, t + chCfg.attack);
       g.gain.exponentialRampToValueAtTime(vol * 0.45, t + dur * 0.55);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       o.connect(g);
@@ -1133,14 +1137,14 @@ function bgmPlayStep(ctx, t, step, durStep) {
   // 2. Warm round bass on beats 1 and 3 (steps 0 and 4)
   if (sub === 0 || sub === 4) {
     const root = BGM_BASS[bar];
-    const f = sub === 4 ? root * 1.498 : root;
+    const f = sub === 4 ? root * bsCfg.fifthRatio : root;
     const o = ctx.createOscillator();
     o.type = "sine";
     o.frequency.setValueAtTime(f, t);
     const g = ctx.createGain();
-    const dur = stepDur * 2.2;
+    const dur = stepDur * bsCfg.durSteps;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(sub === 0 ? 0.13 : 0.085, t + 0.025);
+    g.gain.exponentialRampToValueAtTime(sub === 0 ? bsCfg.beat1Vol : bsCfg.beat3Vol, t + bsCfg.attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g);
     g.connect(dest);
@@ -1152,15 +1156,15 @@ function bgmPlayStep(ctx, t, step, durStep) {
   const mel = BGM_MELODY[step & 63];
   if (mel > 0) {
     for (let e = 0; e < 2; e++) {
-      const dt = e === 0 ? 0 : stepDur * 0.73;
-      const peak = e === 0 ? 0.052 : 0.018;
-      const dur = e === 0 ? stepDur * 1.65 : stepDur * 1.2;
+      const dt = e === 0 ? 0 : stepDur * ldCfg.echoDelaySteps;
+      const peak = e === 0 ? ldCfg.dryPeak : ldCfg.echoPeak;
+      const dur = e === 0 ? stepDur * ldCfg.dryDurSteps : stepDur * ldCfg.echoDurSteps;
       const o = ctx.createOscillator();
       o.type = "triangle";
-      o.frequency.setValueAtTime(mel * (e === 0 ? 1 : 0.9985), t + dt);
+      o.frequency.setValueAtTime(mel * (e === 0 ? 1 : ldCfg.echoDetune), t + dt);
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t + dt);
-      g.gain.exponentialRampToValueAtTime(peak, t + dt + 0.016);
+      g.gain.exponentialRampToValueAtTime(peak, t + dt + ldCfg.attack);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dt + dur);
       o.connect(g);
       g.connect(dest);
@@ -1173,10 +1177,10 @@ function bgmPlayStep(ctx, t, step, durStep) {
   if (sub === 0 || sub === 3) {
     const o = ctx.createOscillator();
     o.type = "sine";
-    o.frequency.setValueAtTime(92, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.11);
+    o.frequency.setValueAtTime(drCfg.kickStartHz, t);
+    o.frequency.exponentialRampToValueAtTime(drCfg.kickEndHz, t + drCfg.kickDecay);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(sub === 0 ? 0.13 : 0.085, t);
+    g.gain.setValueAtTime(sub === 0 ? drCfg.kickBeat1Vol : drCfg.kickSyncVol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
     o.connect(g);
     g.connect(dest);
@@ -1189,11 +1193,11 @@ function bgmPlayStep(ctx, t, step, durStep) {
     src.buffer = rainSound.whiteBuf;
     const bp = ctx.createBiquadFilter();
     bp.type = "bandpass";
-    bp.frequency.value = 1150;
-    bp.Q.value = 0.9;
+    bp.frequency.value = drCfg.snareBpHz;
+    bp.Q.value = drCfg.snareBpQ;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.048, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(drCfg.snareVol, t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.095);
     src.connect(bp);
     bp.connect(g);
@@ -1202,14 +1206,14 @@ function bgmPlayStep(ctx, t, step, durStep) {
     src.onended = cityDone([src, bp, g], false);
   }
   if (rainSound.dropBuf) {
-    const swing = (sub & 1) ? stepDur * 0.08 : 0;
+    const swing = (sub & 1) ? stepDur * drCfg.hatSwingSteps : 0;
     const src = ctx.createBufferSource();
     src.buffer = rainSound.dropBuf;
     const hp = ctx.createBiquadFilter();
     hp.type = "highpass";
-    hp.frequency.value = 4600;
+    hp.frequency.value = drCfg.hatHpHz;
     const g = ctx.createGain();
-    const peak = (sub & 1) ? 0.016 : 0.026;
+    const peak = (sub & 1) ? drCfg.hatOffVol : drCfg.hatDownVol;
     g.gain.setValueAtTime(0.0001, t + swing);
     g.gain.exponentialRampToValueAtTime(peak, t + swing + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0001, t + swing + 0.038);
@@ -1224,24 +1228,25 @@ function bgmPlayStep(ctx, t, step, durStep) {
 function stepBgm(now) {
   const ctx = rainSound.ctx;
   if (!ctx || !bgmState.bus || !bgmState.lp) return;
+  const bFlt = dspCfg.bgmFilter;
   const active = !!(bgmState.on && !document.hidden);
   const sheet = typeof __bus.run !== "undefined" && __bus.run.sheet;
-  const want = active ? (sheet ? 0.18 : 0.28) : 0;
+  const want = active ? (sheet ? bFlt.sheetGain : bFlt.activeGain) : 0;
   const t = ctx.currentTime;
   if (Math.abs(bgmState.gainSet - want) > 0.004) {
     bgmState.gainSet = want;
     bgmState.bus.gain.setTargetAtTime(want, t, 0.18);
   }
   // Under 20s left on the shift timer: gently speed up tempo and brighten the filter.
-  const lowTime = !!(__bus.walkMode && typeof __bus.run !== "undefined" && __bus.run.day && !sheet && __bus.run.shift > 0 && __bus.run.shift < 20);
-  const urge = lowTime ? Math.max(0, Math.min(1, (20 - __bus.run.shift) / 20)) : 0;
+  const lowTime = !!(__bus.walkMode && typeof __bus.run !== "undefined" && __bus.run.day && !sheet && __bus.run.shift > 0 && __bus.run.shift < bFlt.urgentSecs);
+  const urge = lowTime ? Math.max(0, Math.min(1, (bFlt.urgentSecs - __bus.run.shift) / bFlt.urgentSecs)) : 0;
   // Slightly warmer tape filter in rain or at night; brighten smoothly during final 20s
-  const warmCut = 2400 - Math.max(__bus.wxNow.rain, __bus.darkness * 0.7) * 650 + (lowTime ? (550 + 950 * urge) : 0);
+  const warmCut = bFlt.baseLpHz - Math.max(__bus.wxNow.rain, __bus.darkness * 0.7) * bFlt.rainDarkCutHz + (lowTime ? (bFlt.urgentBoostBaseHz + bFlt.urgentBoostScaleHz * urge) : 0);
   if (bgmState.lpSet == null || Math.abs(bgmState.lpSet - warmCut) > 45) {
     bgmState.lpSet = warmCut;
     bgmState.lp.frequency.setTargetAtTime(warmCut, t, lowTime ? 0.22 : 0.5);
   }
-  const qWant = lowTime ? (0.65 + 0.45 * urge) : 0.6;
+  const qWant = lowTime ? (0.65 + 0.45 * urge) : bFlt.initQ;
   if (bgmState.qSet == null || Math.abs(bgmState.qSet - qWant) > 0.04) {
     bgmState.qSet = qWant;
     bgmState.lp.Q.setTargetAtTime(qWant, t, 0.25);
@@ -1250,7 +1255,7 @@ function stepBgm(now) {
     bgmState.nextStep = 0;
     return;
   }
-  const stepDur = lowTime ? (0.395 - (0.018 + 0.037 * urge)) : 0.395;
+  const stepDur = lowTime ? (bgmCfg.stepDur - (bgmCfg.urgentMinAccel + bgmCfg.urgentMaxAccel * urge)) : bgmCfg.stepDur;
   if (!bgmState.nextStep || bgmState.nextStep < t - 0.5) bgmState.nextStep = t + 0.06;
   let guard = 0;
   while (bgmState.nextStep < t + 0.14 && guard < 3) {
@@ -1280,7 +1285,7 @@ function stepRainSound(now) {
     }
   }
   if (rainSound.sfxGain) {
-    const sWant = alive ? 0.85 : 0;
+    const sWant = alive ? dspCfg.sfxMasterGain : 0;
     if (rainSound.sfxSet !== sWant) {
       rainSound.sfxSet = sWant;
       rainSound.sfxGain.gain.setTargetAtTime(sWant, rainSound.ctx.currentTime, 0.04);
@@ -1292,17 +1297,18 @@ function stepRainSound(now) {
   // Rooftops hear open-sky rain wash; narrow alleys emphasize low-end enclosure & zinc drips; awnings muffle high wash.
   const low = !onRoof && camera.position.y < 10;
   const shelterMode = onRoof ? 2 : (underAwning ? 1 : 0);
+  const sh = dspCfg.rain.shelter;
   if (rainSound.low !== low || rainSound.shelter !== shelterMode) {
     rainSound.low = low;
     rainSound.shelter = shelterMode;
     const t = rainSound.ctx.currentTime;
-    const wash = onRoof ? 0.56 : (underAwning ? 0.16 : (low ? 0.28 : 0.50));
-    const body = onRoof ? 0.50 : (underAwning ? 0.94 : (low ? 0.86 : 0.52));
+    const wash = onRoof ? sh.roof.wash : (underAwning ? sh.awning.wash : (low ? sh.alley.wash : sh.air.wash));
+    const body = onRoof ? sh.roof.body : (underAwning ? sh.awning.body : (low ? sh.alley.body : sh.air.body));
     rainSound.washGain.gain.setTargetAtTime(wash, t, 0.35);
     rainSound.bodyGain.gain.setTargetAtTime(body, t, 0.35);
   }
   // Cutoff raised to 0.06 so lingering transition haze never triggers rain hiss.
-  if (wet <= 0.06) {
+  if (wet <= dspCfg.rain.wetCutoff) {
     parkRain(now);
     rainSound.nextDrop = now + 0.4;
     stepCityBed(now, alive, 0, low);
@@ -1314,7 +1320,7 @@ function stepRainSound(now) {
   }
   unparkRain();
   // Half the first mix. Horns, voices and traffic keep the other gain.
-  const want = wet * (onRoof ? 0.22 : (underAwning ? 0.125 : (low ? 0.17 : 0.21)));
+  const want = wet * (onRoof ? sh.roof.mix : (underAwning ? sh.awning.mix : (low ? sh.alley.mix : sh.air.mix)));
   let dt = now - (rainSound.envT == null ? now : rainSound.envT);
   rainSound.envT = now;
   dt = Math.min(0.05, Math.max(0, dt));
@@ -1581,34 +1587,15 @@ function syncAudioPower() {
 // gain, so a dry sky does not mute it. Night brings that gain down, and a
 // shower ducks it under the rain. One switch runs both.
 // A browser will not start it until the first gesture, so a drag or a key does.
-AUDIO_STORE_SFX = "kwc_sfx_on";
-AUDIO_STORE_BGM = "kwc_bgm_on";
+AUDIO_STORE_SFX = audioCfg.storageKeys.sfx;
+AUDIO_STORE_BGM = audioCfg.storageKeys.bgm;
 rainSound = { on: readAudioPref(AUDIO_STORE_SFX, true), ctx: null, level: 0, cityLevel: 0, nextDrop: 0, low: null, shelter: null, sfxSet: -1 };
 bgmState = { on: readAudioPref(AUDIO_STORE_BGM, true), bus: null, lp: null, gainSet: -1, nextStep: 0, step: 0 };
 // 1980s Hong Kong lofi / Cantopop-inspired 8-bar procedural BGM (F major / D minor pentatonic, ~76 BPM).
-BGM_CHORDS = [
-  [233.08, 293.66, 349.23, 440.00], // Bbmaj7
-  [220.00, 261.63, 329.63, 392.00], // Am7
-  [196.00, 233.08, 293.66, 349.23], // Gm7
-  [261.63, 329.63, 392.00, 466.16], // C7
-  [293.66, 349.23, 440.00, 523.25], // Dm7
-  [233.08, 293.66, 349.23, 440.00], // Bbmaj7
-  [196.00, 233.08, 293.66, 349.23], // Gm7
-  [261.63, 329.63, 392.00, 440.00]  // C6
-];
-BGM_BASS = [116.54, 110.00, 98.00, 130.81, 146.83, 116.54, 98.00, 130.81];
-BGM_MELODY = [
-  // Sparse nostalgic pentatonic motifs (Hz, 0 = rest), 8 steps per bar x 8 bars = 64 eighth-note steps
-  587.33, 0, 523.25, 440.00, 0, 392.00, 440.00, 0,
-  523.25, 0, 0, 440.00, 392.00, 0, 349.23, 0,
-  392.00, 0, 440.00, 0, 523.25, 0, 440.00, 392.00,
-  440.00, 0, 0, 0, 392.00, 0, 349.23, 0,
-  587.33, 0, 698.46, 587.33, 0, 523.25, 440.00, 0,
-  523.25, 0, 440.00, 0, 392.00, 0, 349.23, 0,
-  392.00, 440.00, 523.25, 0, 440.00, 0, 392.00, 0,
-  349.23, 0, 0, 0, 0, 0, 0, 0
-];
-stepLightning.white = new THREE.Color(0xd7e4f6);
+BGM_CHORDS = bgmCfg.chords;
+BGM_BASS = bgmCfg.bass;
+BGM_MELODY = bgmCfg.melody;
+stepLightning.white = new THREE.Color(audioCfg.lightningFlashColor);
 rainSound.armed = true;
 addEventListener("pointerup", armRainSound, true);
 addEventListener("click", armRainSound, true);

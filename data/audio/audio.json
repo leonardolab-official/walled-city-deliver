@@ -1,0 +1,959 @@
+{
+  "storageKeys": {
+    "sfx": "kwc_sfx_on",
+    "bgm": "kwc_bgm_on"
+  },
+  "lightningFlashColor": "#d7e4f6",
+  "voiceCaps": {
+    "lowTier": 18,
+    "highTier": 24
+  },
+  "dspGraph": {
+    "rain": {
+      "washHpHz": 680,
+      "washLpHz": 6200,
+      "washGain": 0.46,
+      "bodyLpHz": 220,
+      "bodyGain": 0.62,
+      "lfoHz": 0.08,
+      "lfoDepth": 0.05,
+      "wetCutoff": 0.06,
+      "shelter": {
+        "roof": {
+          "wash": 0.56,
+          "body": 0.5,
+          "mix": 0.22
+        },
+        "awning": {
+          "wash": 0.16,
+          "body": 0.94,
+          "mix": 0.125
+        },
+        "alley": {
+          "wash": 0.28,
+          "body": 0.86,
+          "mix": 0.17
+        },
+        "air": {
+          "wash": 0.5,
+          "body": 0.52,
+          "mix": 0.21
+        }
+      }
+    },
+    "city": {
+      "rumbleLpHz": 380,
+      "rumbleGain": 0.18,
+      "rumbleLfoHz": 0.05,
+      "rumbleLfoDepth": 0.03,
+      "murmurBpHz": 620,
+      "murmurBpQ": 1.1,
+      "murmurGain": 0.018,
+      "murmurLfoHz": 0.13,
+      "murmurLfoDepth": 0.005,
+      "murmurSweepHz": 0.07,
+      "murmurSweepDepth": 260,
+      "compressor": {
+        "threshold": -24,
+        "knee": 12,
+        "ratio": 4,
+        "attack": 0.008,
+        "release": 0.14
+      }
+    },
+    "night": {
+      "lpHz": 160,
+      "gain": 0.14,
+      "hum1Hz": 50,
+      "hum2Hz": 100,
+      "humGain": 0.018
+    },
+    "sfxMasterGain": 0.85,
+    "bgmFilter": {
+      "initLpHz": 2300,
+      "initQ": 0.6,
+      "activeGain": 0.28,
+      "sheetGain": 0.18,
+      "baseLpHz": 2400,
+      "rainDarkCutHz": 650,
+      "urgentSecs": 20,
+      "urgentBoostBaseHz": 550,
+      "urgentBoostScaleHz": 950
+    }
+  },
+  "bgm": {
+    "stepDur": 0.395,
+    "urgentMinAccel": 0.018,
+    "urgentMaxAccel": 0.037,
+    "chords": [
+      [
+        233.08,
+        293.66,
+        349.23,
+        440
+      ],
+      [
+        220,
+        261.63,
+        329.63,
+        392
+      ],
+      [
+        196,
+        233.08,
+        293.66,
+        349.23
+      ],
+      [
+        261.63,
+        329.63,
+        392,
+        466.16
+      ],
+      [
+        293.66,
+        349.23,
+        440,
+        523.25
+      ],
+      [
+        233.08,
+        293.66,
+        349.23,
+        440
+      ],
+      [
+        196,
+        233.08,
+        293.66,
+        349.23
+      ],
+      [
+        261.63,
+        329.63,
+        392,
+        440
+      ]
+    ],
+    "bass": [
+      116.54,
+      110,
+      98,
+      130.81,
+      146.83,
+      116.54,
+      98,
+      130.81
+    ],
+    "melody": [
+      587.33,
+      0,
+      523.25,
+      440,
+      0,
+      392,
+      440,
+      0,
+      523.25,
+      0,
+      0,
+      440,
+      392,
+      0,
+      349.23,
+      0,
+      392,
+      0,
+      440,
+      0,
+      523.25,
+      0,
+      440,
+      392,
+      440,
+      0,
+      0,
+      0,
+      392,
+      0,
+      349.23,
+      0,
+      587.33,
+      0,
+      698.46,
+      587.33,
+      0,
+      523.25,
+      440,
+      0,
+      523.25,
+      0,
+      440,
+      0,
+      392,
+      0,
+      349.23,
+      0,
+      392,
+      440,
+      523.25,
+      0,
+      440,
+      0,
+      392,
+      0,
+      349.23,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "instruments": {
+      "chord": {
+        "downbeatDurSteps": 4.4,
+        "syncDurSteps": 2.6,
+        "downbeatVol": 0.042,
+        "syncVol": 0.026,
+        "detuneSpread": 0.0014,
+        "attack": 0.035
+      },
+      "bass": {
+        "fifthRatio": 1.498,
+        "durSteps": 2.2,
+        "beat1Vol": 0.13,
+        "beat3Vol": 0.085,
+        "attack": 0.025
+      },
+      "lead": {
+        "echoDelaySteps": 0.73,
+        "dryPeak": 0.052,
+        "echoPeak": 0.018,
+        "dryDurSteps": 1.65,
+        "echoDurSteps": 1.2,
+        "echoDetune": 0.9985,
+        "attack": 0.016
+      },
+      "drums": {
+        "kickStartHz": 92,
+        "kickEndHz": 42,
+        "kickDecay": 0.11,
+        "kickBeat1Vol": 0.13,
+        "kickSyncVol": 0.085,
+        "snareBpHz": 1150,
+        "snareBpQ": 0.9,
+        "snareVol": 0.048,
+        "hatHpHz": 4600,
+        "hatSwingSteps": 0.08,
+        "hatDownVol": 0.026,
+        "hatOffVol": 0.016
+      }
+    }
+  },
+  "ambientIntervals": {
+    "initial": {
+      "horn": [
+        2.2,
+        2.5
+      ],
+      "voice": [
+        0.6,
+        1.1
+      ],
+      "pass": [
+        3.5,
+        3
+      ],
+      "bell": [
+        4,
+        4
+      ],
+      "radio": [
+        6,
+        5
+      ],
+      "clack": [
+        5,
+        4
+      ],
+      "cricket": [
+        3,
+        3
+      ],
+      "drip": [
+        2,
+        2
+      ]
+    },
+    "repeat": {
+      "hornDay": [
+        5,
+        6
+      ],
+      "hornNight": [
+        14,
+        14
+      ],
+      "voiceLow": [
+        0.9,
+        1.4
+      ],
+      "voiceHigh": [
+        1.5,
+        2.2
+      ],
+      "voiceNightScale": 2.4,
+      "voiceWetScale": 1.1,
+      "passDay": [
+        7,
+        8
+      ],
+      "passNightScale": 2.2,
+      "bell": [
+        8,
+        10
+      ],
+      "radio": [
+        12,
+        14
+      ],
+      "clack": [
+        4,
+        7
+      ],
+      "cricket": [
+        6,
+        8
+      ],
+      "drip": [
+        3,
+        5
+      ]
+    },
+    "thresholds": {
+      "hornMinDay": 0.45,
+      "voiceMinDay": 0.3,
+      "passMinDay": 0.4,
+      "bellMinDay": 0.55,
+      "radioMinDay": 0.5,
+      "clackMinNight": 0.5,
+      "cricketMinNight": 0.55,
+      "dripMinNight": 0.4,
+      "dripMinWet": 0.06
+    }
+  },
+  "sfxPatches": {
+    "pickup": {
+      "normal": {
+        "tones": [
+          {
+            "wave": "triangle",
+            "f0": 659.3,
+            "f1": 690,
+            "delay": 0,
+            "dur": 0.075,
+            "peak": 0.14
+          },
+          {
+            "wave": "triangle",
+            "f0": 880,
+            "f1": 880,
+            "delay": 0.055,
+            "dur": 0.11,
+            "peak": 0.16
+          }
+        ],
+        "noises": [
+          {
+            "buf": "drop",
+            "filter": "bandpass",
+            "f0": 1200,
+            "f1": 700,
+            "q": 1.2,
+            "delay": 0,
+            "dur": 0.055,
+            "peak": 0.1
+          }
+        ]
+      },
+      "lift": {
+        "tones": [
+          {
+            "wave": "triangle",
+            "f0": 587.3,
+            "f1": 620,
+            "delay": 0,
+            "dur": 0.075,
+            "peak": 0.14
+          },
+          {
+            "wave": "triangle",
+            "f0": 784,
+            "f1": 784,
+            "delay": 0.055,
+            "dur": 0.11,
+            "peak": 0.16
+          }
+        ],
+        "noises": [
+          {
+            "buf": "drop",
+            "filter": "bandpass",
+            "f0": 1200,
+            "f1": 700,
+            "q": 1.2,
+            "delay": 0,
+            "dur": 0.055,
+            "peak": 0.1
+          }
+        ]
+      }
+    },
+    "deliver": {
+      "tones": [
+        {
+          "wave": "triangle",
+          "f0": 523.25,
+          "f1": 523.25,
+          "delay": 0,
+          "dur": 0.11,
+          "peak": 0.15
+        },
+        {
+          "wave": "triangle",
+          "f0": 659.25,
+          "f1": 659.25,
+          "delay": 0.055,
+          "dur": 0.12,
+          "peak": 0.16
+        },
+        {
+          "wave": "triangle",
+          "f0": 783.99,
+          "f1": 783.99,
+          "delay": 0.11,
+          "dur": 0.14,
+          "peak": 0.16
+        },
+        {
+          "wave": "sine",
+          "f0": 1046.5,
+          "f1": 1046.5,
+          "delay": 0.165,
+          "dur": 0.24,
+          "peak": 0.18
+        },
+        {
+          "wave": "sine",
+          "f0": 2093,
+          "f1": 2093,
+          "delay": 0.165,
+          "dur": 0.18,
+          "peak": 0.06
+        }
+      ],
+      "noises": []
+    },
+    "fail": {
+      "tones": [
+        {
+          "wave": "sawtooth",
+          "f0": 311.1,
+          "f1": 290,
+          "delay": 0,
+          "dur": 0.14,
+          "peak": 0.11,
+          "lp": 920
+        },
+        {
+          "wave": "sawtooth",
+          "f0": 233.1,
+          "f1": 196,
+          "delay": 0.13,
+          "dur": 0.24,
+          "peak": 0.12,
+          "lp": 820
+        }
+      ],
+      "noises": []
+    },
+    "tick": {
+      "normalHz": 1080,
+      "lateEvenHz": 1560,
+      "lateOddHz": 1240,
+      "endFreqRatio": 0.92,
+      "normalDur": 0.032,
+      "lateDur": 0.045,
+      "normalPeak": 0.075,
+      "latePeak": 0.13
+    },
+    "step": {
+      "fastGain": 1.25,
+      "slowGain": 0.92,
+      "plank": {
+        "toneBaseHz": 175,
+        "toneRandHz": 28,
+        "toneEndHz": 108,
+        "toneDur": 0.075,
+        "tonePeak": 0.075,
+        "toneLp": 520,
+        "noiseBaseHz": 460,
+        "noiseRandHz": 140,
+        "noiseEndHz": 280,
+        "noiseQ": 1.8,
+        "noiseDur": 0.055,
+        "noisePeak": 0.07
+      },
+      "wet": {
+        "toneBaseHz": 105,
+        "toneRandHz": 18,
+        "toneEndHz": 52,
+        "toneDur": 0.045,
+        "tonePeak": 0.05,
+        "noiseBaseHz": 1250,
+        "noiseRandHz": 480,
+        "noiseEndHz": 680,
+        "noiseQ": 1.1,
+        "noiseDur": 0.068,
+        "noisePeak": 0.085,
+        "sprayBaseHz": 2100,
+        "sprayRandHz": 500,
+        "sprayEndHz": 1200,
+        "sprayQ": 0.8,
+        "sprayDelay": 0.004,
+        "sprayDur": 0.05,
+        "sprayPeak": 0.032
+      },
+      "roof": {
+        "toneBaseHz": 92,
+        "toneRandHz": 16,
+        "toneEndHz": 46,
+        "toneDur": 0.05,
+        "tonePeak": 0.06,
+        "noiseBaseHz": 700,
+        "noiseRandHz": 220,
+        "noiseEndHz": 420,
+        "noiseQ": 1.2,
+        "noiseDur": 0.052,
+        "noisePeak": 0.072,
+        "gritBaseHz": 1900,
+        "gritRandHz": 450,
+        "gritEndHz": 1100,
+        "gritQ": 1.4,
+        "gritDur": 0.036,
+        "gritPeak": 0.025
+      },
+      "dry": {
+        "toneBaseHz": 112,
+        "toneRandHz": 18,
+        "toneEndHz": 56,
+        "toneDur": 0.042,
+        "tonePeak": 0.055,
+        "noiseBaseHz": 360,
+        "noiseRandHz": 120,
+        "noiseEndHz": 180,
+        "noiseQ": 0.9,
+        "noiseDur": 0.048,
+        "noisePeak": 0.075
+      }
+    },
+    "stair": {
+      "latchUpF0": 880,
+      "latchUpF1": 620,
+      "latchDownF0": 660,
+      "latchDownF1": 480,
+      "latchDur": 0.045,
+      "latchPeak": 0.075,
+      "steps": 3,
+      "stepStartDelay": 0.055,
+      "stepInterval": 0.082,
+      "upBaseHz": 115,
+      "downBaseHz": 148,
+      "stepPitchDelta": 16
+    },
+    "plank": {
+      "creakBaseHz": 245,
+      "creakRandHz": 35,
+      "creakEndHz": 165,
+      "creakDur": 0.14,
+      "creakPeak": 0.055,
+      "creakLp": 620,
+      "settleTones": [
+        {
+          "wave": "triangle",
+          "f0": 140,
+          "f1": 92,
+          "delay": 0.02,
+          "dur": 0.09,
+          "peak": 0.08,
+          "lp": 420
+        }
+      ],
+      "settleNoises": [
+        {
+          "buf": "drop",
+          "filter": "bandpass",
+          "f0": 520,
+          "f1": 310,
+          "q": 2,
+          "delay": 0,
+          "dur": 0.075,
+          "peak": 0.07
+        }
+      ]
+    },
+    "shiftStart": {
+      "tones": [
+        {
+          "wave": "triangle",
+          "f0": 587.33,
+          "f1": 587.33,
+          "delay": 0,
+          "dur": 0.1,
+          "peak": 0.1
+        },
+        {
+          "wave": "triangle",
+          "f0": 739.99,
+          "f1": 739.99,
+          "delay": 0.065,
+          "dur": 0.11,
+          "peak": 0.11
+        },
+        {
+          "wave": "sine",
+          "f0": 880,
+          "f1": 880,
+          "delay": 0.13,
+          "dur": 0.22,
+          "peak": 0.13
+        },
+        {
+          "wave": "sine",
+          "f0": 1760,
+          "f1": 1760,
+          "delay": 0.13,
+          "dur": 0.16,
+          "peak": 0.04
+        }
+      ],
+      "noises": []
+    },
+    "shiftEnd": {
+      "good": {
+        "tones": [
+          {
+            "wave": "triangle",
+            "f0": 659.25,
+            "f1": 659.25,
+            "delay": 0,
+            "dur": 0.14,
+            "peak": 0.12
+          },
+          {
+            "wave": "sine",
+            "f0": 987.77,
+            "f1": 987.77,
+            "delay": 0.09,
+            "dur": 0.28,
+            "peak": 0.14
+          },
+          {
+            "wave": "sine",
+            "f0": 1975.5,
+            "f1": 1975.5,
+            "delay": 0.09,
+            "dur": 0.22,
+            "peak": 0.05
+          },
+          {
+            "wave": "sine",
+            "f0": 2637,
+            "f1": 2637,
+            "delay": 0.11,
+            "dur": 0.18,
+            "peak": 0.035
+          }
+        ],
+        "noises": []
+      },
+      "empty": {
+        "tones": [
+          {
+            "wave": "triangle",
+            "f0": 587.33,
+            "f1": 554.37,
+            "delay": 0,
+            "dur": 0.16,
+            "peak": 0.1,
+            "lp": 1200
+          },
+          {
+            "wave": "triangle",
+            "f0": 440,
+            "f1": 392,
+            "delay": 0.14,
+            "dur": 0.26,
+            "peak": 0.11,
+            "lp": 980
+          }
+        ],
+        "noises": []
+      }
+    },
+    "offer": {
+      "tones": [
+        {
+          "wave": "sine",
+          "f0": 1318.5,
+          "f1": 1318.5,
+          "delay": 0,
+          "dur": 0.15,
+          "peak": 0.06
+        },
+        {
+          "wave": "sine",
+          "f0": 2637,
+          "f1": 2637,
+          "delay": 0,
+          "dur": 0.1,
+          "peak": 0.025
+        }
+      ],
+      "noises": []
+    },
+    "ui": {
+      "click": {
+        "tones": [
+          {
+            "wave": "triangle",
+            "f0": 840,
+            "f1": 560,
+            "delay": 0,
+            "dur": 0.028,
+            "peak": 0.06
+          }
+        ],
+        "noises": [
+          {
+            "buf": "drop",
+            "filter": "bandpass",
+            "f0": 2200,
+            "f1": 900,
+            "q": 2,
+            "delay": 0,
+            "dur": 0.018,
+            "peak": 0.035
+          }
+        ]
+      },
+      "back": {
+        "tones": [
+          {
+            "wave": "triangle",
+            "f0": 520,
+            "f1": 340,
+            "delay": 0,
+            "dur": 0.028,
+            "peak": 0.06
+          }
+        ],
+        "noises": [
+          {
+            "buf": "drop",
+            "filter": "bandpass",
+            "f0": 1400,
+            "f1": 900,
+            "q": 2,
+            "delay": 0,
+            "dur": 0.018,
+            "peak": 0.035
+          }
+        ]
+      }
+    },
+    "bump": {
+      "thud": {
+        "tones": [
+          {
+            "wave": "sine",
+            "f0": 148,
+            "f1": 52,
+            "delay": 0,
+            "dur": 0.11,
+            "peak": 0.24
+          }
+        ],
+        "noises": [
+          {
+            "buf": "drop",
+            "filter": "lowpass",
+            "f0": 340,
+            "f1": 140,
+            "q": 0.8,
+            "delay": 0,
+            "dur": 0.1,
+            "peak": 0.22
+          }
+        ]
+      },
+      "dropImpactDelay": 0.135,
+      "dropBounceDelay": 0.245,
+      "dropBreak": {
+        "tones": [
+          {
+            "wave": "triangle",
+            "f0": 2040,
+            "f1": 1780,
+            "delay": 0.015,
+            "dur": 0.055,
+            "peak": 0.06
+          },
+          {
+            "wave": "triangle",
+            "f0": 1980,
+            "f1": 1520,
+            "delay": 0.141,
+            "dur": 0.12,
+            "peak": 0.11
+          },
+          {
+            "wave": "sine",
+            "f0": 2860,
+            "f1": 2240,
+            "delay": 0.155,
+            "dur": 0.14,
+            "peak": 0.085
+          },
+          {
+            "wave": "sine",
+            "f0": 3320,
+            "f1": 2740,
+            "delay": 0.255,
+            "dur": 0.08,
+            "peak": 0.045
+          }
+        ],
+        "noises": [
+          {
+            "buf": "white",
+            "filter": "highpass",
+            "f0": 2400,
+            "f1": 1400,
+            "q": 1,
+            "delay": 0.141,
+            "dur": 0.19,
+            "peak": 0.17
+          }
+        ]
+      },
+      "dropSpill": {
+        "tones": [
+          {
+            "wave": "sine",
+            "f0": 340,
+            "f1": 125,
+            "delay": 0.147,
+            "dur": 0.16,
+            "peak": 0.13
+          }
+        ],
+        "noises": [
+          {
+            "buf": "white",
+            "filter": "bandpass",
+            "f0": 1100,
+            "f1": 520,
+            "q": 1.8,
+            "delay": 0.015,
+            "dur": 0.08,
+            "peak": 0.07
+          },
+          {
+            "buf": "white",
+            "filter": "bandpass",
+            "f0": 1500,
+            "f1": 420,
+            "q": 1.6,
+            "delay": 0.143,
+            "dur": 0.22,
+            "peak": 0.18
+          }
+        ]
+      },
+      "hitBreak": {
+        "tones": [
+          {
+            "wave": "triangle",
+            "f0": 1840,
+            "f1": 1620,
+            "delay": 0.025,
+            "dur": 0.055,
+            "peak": 0.075
+          },
+          {
+            "wave": "sine",
+            "f0": 2360,
+            "f1": 1980,
+            "delay": 0.08,
+            "dur": 0.065,
+            "peak": 0.06
+          }
+        ],
+        "noises": [
+          {
+            "buf": "white",
+            "filter": "highpass",
+            "f0": 2600,
+            "f1": 1800,
+            "q": 1.2,
+            "delay": 0.025,
+            "dur": 0.055,
+            "peak": 0.06
+          }
+        ]
+      },
+      "hitSpill": {
+        "tones": [
+          {
+            "wave": "sine",
+            "f0": 280,
+            "f1": 162,
+            "delay": 0.03,
+            "dur": 0.11,
+            "peak": 0.08
+          }
+        ],
+        "noises": [
+          {
+            "buf": "white",
+            "filter": "bandpass",
+            "f0": 940,
+            "f1": 380,
+            "q": 1.8,
+            "delay": 0.025,
+            "dur": 0.14,
+            "peak": 0.11
+          }
+        ]
+      },
+      "hitKeep": {
+        "tones": [],
+        "noises": [
+          {
+            "buf": "drop",
+            "filter": "bandpass",
+            "f0": 920,
+            "f1": 460,
+            "q": 1.4,
+            "delay": 0.03,
+            "dur": 0.065,
+            "peak": 0.08
+          }
+        ]
+      }
+    }
+  }
+}
