@@ -118,6 +118,18 @@ function bootFail(reasonKey) {
   }
 }
 applyBoot();
+function onEarlyBootFault(ev) {
+  if (window.__cityBooted) {
+    window.removeEventListener("error", onEarlyBootFault, true);
+    window.removeEventListener("unhandledrejection", onEarlyBootFault);
+    return;
+  }
+  var t = ev && ev.target;
+  if (t && t !== window && t.tagName !== "SCRIPT") return;
+  bootFail();
+}
+window.addEventListener("error", onEarlyBootFault, true);
+window.addEventListener("unhandledrejection", onEarlyBootFault);
 var bootWatchTimer = window.__bootWatchTimer = setTimeout(function () {
   if (!window.__cityBooted) bootFail();
 }, 25000);

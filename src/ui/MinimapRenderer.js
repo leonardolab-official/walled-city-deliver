@@ -1,6 +1,7 @@
 // 920x576 dual-canvas (architectural base + fog-of-war) radar minimap with batched punch compositing, rooftop bridge overlay, and directional job aims.
 
 import { SITE_W, SITE_D } from "../config/CityConstants.js";
+import { ColorUtils } from "../config/ColorUtils.js";
 export class MinimapRenderer {
   constructor(context) {
     this.context = context;
@@ -14,6 +15,23 @@ export class MinimapRenderer {
     if (this._initialized) return this;
     this._initialized = true;
     const __bus = this.context.bus;
+    if (!this.context.config || !this.context.config.gameplay || !this.context.config.gameplay.delivery || !this.context.config.gameplay.delivery.minimap) {
+      throw new Error("MinimapRenderer requires CityContext.config.gameplay.delivery.minimap (data/gameplay/delivery.json)");
+    }
+    const mmCfg = this.context.config.gameplay.delivery.minimap;
+    const mmPal = mmCfg.palette;
+    const mmRgba = (hex, alpha) => {
+      const [r, g, b] = ColorUtils.toRgbTuple(hex);
+      return `rgba(${r},${g},${b},${alpha})`;
+    };
+    const roofActiveFillCss = mmRgba(mmPal.roofActiveFill, 0.88);
+    const roofClusterFillCss = mmRgba(mmPal.roofClusterFill, 0.78);
+    const roofClusterStrokeCss = mmRgba(mmPal.roofBridge, 0.45);
+    const roofBlockFillCss = mmRgba(mmPal.roofBlockFill, 0.72);
+    const roofBlockStrokeCss = mmRgba(mmPal.roofBlockStroke, 0.65);
+    const roofDoorClusterCss = mmRgba(mmPal.roofDoor, 0.72);
+    const roofDimCss = mmRgba(mmPal.bg, 0.45);
+    const compassBgCss = mmRgba(mmPal.bg, 0.88);
     let miniMap;
 
 
@@ -28,8 +46,8 @@ function miniMapEls() {
   if (miniMap.view) return miniMap.view;
   const view = document.getElementById("minimap");
   if (!view) return null;
-  view.width = 336;
-  view.height = 336;
+  view.width = mmCfg.canvasSize;
+  view.height = mmCfg.canvasSize;
   miniMap.view = view;
   miniMap.ctx = view.getContext("2d");
   const bw = Math.ceil((miniMap.x1 - miniMap.x0) * miniMap.ppm);
@@ -41,19 +59,19 @@ function miniMapEls() {
   miniMap.fog.width = bw;
   miniMap.fog.height = bh;
   miniMap.fogCtx = miniMap.fog.getContext("2d");
-  miniMap.fogCtx.fillStyle = "#090807";
+  miniMap.fogCtx.fillStyle = mmPal.bg;
   miniMap.fogCtx.fillRect(0, 0, bw, bh);
   miniMap.cols = Math.ceil((miniMap.x1 - miniMap.x0) / miniMap.cell);
   miniMap.rows = Math.ceil((miniMap.z1 - miniMap.z0) / miniMap.cell);
   miniMap.seen = new Uint8Array(miniMap.cols * miniMap.rows);
   const c = miniMap.base.getContext("2d");
-  c.fillStyle = "#2c261f";
+  c.fillStyle = mmPal.outerGround;
   c.fillRect(0, 0, bw, bh);
   const origin = miniMapPx(0, 0);
   const far = miniMapPx(SITE_W, SITE_D);
-  c.fillStyle = "#3d342b";
+  c.fillStyle = mmPal.lotPlate;
   c.fillRect(origin.x, origin.y, far.x - origin.x, far.y - origin.y);
-  c.fillStyle = "#c4b8a6";
+  c.fillStyle = mmPal.massFill;
   for (let i = 0; i < __bus.massAnchors.length; i++) {
     const m = __bus.massAnchors[i];
     const p = miniMapPx(m.x, m.z);
@@ -73,7 +91,7 @@ function miniMapPunch(ix, iz) {
   const s = cell * miniMap.ppm + 1;
   const g = miniMap.fogCtx;
   g.globalCompositeOperation = "destination-out";
-  g.fillStyle = "#000";
+  g.fillStyle = mmPal.bg;
   g.fillRect(px - s * 0.5, py - s * 0.5, s, s);
   g.globalCompositeOperation = "source-over";
   miniMap.fogGen = (miniMap.fogGen || 0) + 1;
@@ -104,7 +122,7 @@ function miniMapVisit(x, z) {
       if (!cutting) {
         cutting = true;
         g.globalCompositeOperation = "destination-out";
-        g.fillStyle = "#000";
+        g.fillStyle = mmPal.bg;
       }
       g.fillRect((i + 0.5) * cell * ppm - halfS, py, s, s);
     }
@@ -156,7 +174,7 @@ function miniMapYaw() {
 function miniMapReset() {
   if (!miniMap.fogCtx || !miniMap.fog) return;
   miniMap.fogCtx.globalCompositeOperation = "source-over";
-  miniMap.fogCtx.fillStyle = "#090807";
+  miniMap.fogCtx.fillStyle = mmPal.bg;
   miniMap.fogCtx.fillRect(0, 0, miniMap.fog.width, miniMap.fog.height);
   if (miniMap.seen) miniMap.seen.fill(0);
   miniMap.lastX = null;
@@ -204,15 +222,15 @@ function miniMapRoofOverlay(ctx, pxPerM, cx, cy) {
     const rz = (d.z - __bus.walkZ) * pxPerM;
     const rw = d.w * pxPerM;
     const rd = d.d * pxPerM;
-    ctx.fillStyle = d === __bus.roofStay.deck ? "rgba(116,104,92,0.88)" : "rgba(86,78,70,0.78)";
+    ctx.fillStyle = d === __bus.roofStay.deck ? roofActiveFillCss : roofClusterFillCss;
     ctx.fillRect(rx, rz, rw, rd);
-    ctx.strokeStyle = d === __bus.roofStay.deck ? "#ffc56a" : "rgba(255,197,106,0.45)";
+    ctx.strokeStyle = d === __bus.roofStay.deck ? mmPal.roofBridge : roofClusterStrokeCss;
     ctx.lineWidth = d === __bus.roofStay.deck ? 2 : 1.5;
     ctx.strokeRect(rx, rz, rw, rd);
   }
   // Draw rooftop obstacles (stairheads, water tanks, sheds, ducts) so blocked lanes read clearly.
-  ctx.fillStyle = "rgba(18,14,12,0.72)";
-  ctx.strokeStyle = "rgba(92,74,60,0.65)";
+  ctx.fillStyle = roofBlockFillCss;
+  ctx.strokeStyle = roofBlockStrokeCss;
   ctx.lineWidth = 1;
   for (let i = 0; i < __bus.roofDecks.length; i++) {
     const d = __bus.roofDecks[i];
@@ -239,7 +257,7 @@ function miniMapRoofOverlay(ctx, pxPerM, cx, cy) {
     }
   }
   // Draw linked rooftop planks/bridges.
-  ctx.strokeStyle = "#ffc56a";
+  ctx.strokeStyle = mmPal.roofBridge;
   ctx.lineWidth = 3;
   for (let i = 0; i < __bus.roofDecks.length; i++) {
     const d = __bus.roofDecks[i];
@@ -268,12 +286,12 @@ function miniMapRoofOverlay(ctx, pxPerM, cx, cy) {
       if (!dr || !dr.live) continue;
       const ex = (dr.upX - __bus.walkX) * pxPerM;
       const ez = (dr.upZ - __bus.walkZ) * pxPerM;
-      ctx.fillStyle = d === __bus.roofStay.deck ? "#3dff88" : "rgba(61,255,136,0.72)";
-      ctx.strokeStyle = "#090807";
+      ctx.fillStyle = d === __bus.roofStay.deck ? mmPal.roofDoor : roofDoorClusterCss;
+      ctx.strokeStyle = mmPal.bg;
       ctx.lineWidth = 1.5;
       ctx.fillRect(ex - 4.5, ez - 4.5, 9, 9);
       ctx.strokeRect(ex - 4.5, ez - 4.5, 9, 9);
-      ctx.fillStyle = "#090807";
+      ctx.fillStyle = mmPal.bg;
       ctx.fillRect(ex - 1.5, ez - 1.5, 3, 3);
     }
   }
@@ -307,9 +325,9 @@ function miniMapAims(ctx, pxPerM, cx, cy) {
       const dist = Math.hypot(dx, dy);
       if (dist < 1) continue;
       const cls = sh.slip.class || "green";
-      const col = cls === "red" ? "#ff5a42" : cls === "yellow" ? "#ffc56a" : "#3dff88";
+      const col = cls === "red" ? mmPal.red : cls === "yellow" ? mmPal.yellow : mmPal.green;
       ctx.fillStyle = col;
-      ctx.strokeStyle = "#120806";
+      ctx.strokeStyle = mmPal.pipStroke;
       ctx.lineWidth = 2;
       if (Math.abs(dx) <= limX && Math.abs(dy) <= limY) {
         ctx.beginPath();
@@ -366,7 +384,7 @@ function miniMapAims(ctx, pxPerM, cx, cy) {
       }
     }
     const hue = __bus.runFareHue(j, now);
-    const color = hue === "hot" ? "#ff5a42" : hue === "warm" ? "#ffc56a" : "#3dff88";
+    const color = hue === "hot" ? mmPal.red : hue === "warm" ? mmPal.yellow : mmPal.green;
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
     ctx.lineWidth = 3;
@@ -449,7 +467,7 @@ function miniMapDraw() {
   const sw = srcMeters * miniMap.ppm;
   const dw = srcMeters * pxPerM;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = "#090807";
+  ctx.fillStyle = mmPal.bg;
   ctx.fillRect(0, 0, view.width, view.height);
   ctx.save();
   ctx.beginPath();
@@ -463,19 +481,19 @@ function miniMapDraw() {
   ctx.restore();
   const cx = view.width / 2, cy = view.height / 2;
   if (__bus.roofStay) {
-    ctx.fillStyle = "rgba(9,8,7,0.45)";
+    ctx.fillStyle = roofDimCss;
     ctx.fillRect(0, 0, view.width, view.height);
     miniMapRoofOverlay(ctx, pxPerM, cx, cy);
   }
   miniMapAims(ctx, pxPerM, cx, cy);
-  ctx.strokeStyle = "#ffc56a";
+  ctx.strokeStyle = mmPal.player;
   ctx.lineWidth = 3;
   ctx.lineCap = "round";
   ctx.beginPath();
   ctx.moveTo(cx, cy);
   ctx.lineTo(cx, cy - 4.2 * pxPerM);
   ctx.stroke();
-  ctx.fillStyle = "#ffc56a";
+  ctx.fillStyle = mmPal.player;
   ctx.beginPath();
   ctx.arc(cx, cy, Math.max(5, 0.95 * pxPerM), 0, Math.PI * 2);
   ctx.fill();
@@ -486,14 +504,14 @@ function miniMapDraw() {
   const nFit = Math.min(Math.abs(ndx) > 1e-4 ? nLimX / Math.abs(ndx) : 1e9, Math.abs(ndy) > 1e-4 ? nLimY / Math.abs(ndy) : 1e9);
   const nx = cx + ndx * nFit, ny = cy + ndy * nFit;
   ctx.save();
-  ctx.fillStyle = "rgba(9,8,7,0.88)";
-  ctx.strokeStyle = "#ff4a38";
+  ctx.fillStyle = compassBgCss;
+  ctx.strokeStyle = mmPal.compassStroke;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(nx, ny, 10, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = "#ffe7df";
+  ctx.fillStyle = mmPal.compassText;
   ctx.font = "700 12px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -505,9 +523,9 @@ function miniMapDraw() {
     const tw = Math.ceil(ctx.measureText(rTag).width);
     const bw = tw + 12, bh = 20;
     const bx = 6, by = view.height - bh - 6;
-    ctx.fillStyle = "#ffc56a";
+    ctx.fillStyle = mmPal.roofBridge;
     ctx.fillRect(bx, by, bw, bh);
-    ctx.fillStyle = "#120806";
+    ctx.fillStyle = mmPal.pipStroke;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(rTag, bx + bw * 0.5, by + bh * 0.5 + 0.5);
@@ -555,14 +573,14 @@ function miniMapDraw() {
 // has stood within sight of it, and that stays for the session. Parcel marks
 // draw over the fog.
 miniMap = {
-  x0: -10,
-  z0: -14,
-  x1: SITE_W + 10,
-  z1: SITE_D + 10,
-  ppm: 4,
-  cell: 0.5,
-  reach: 10,
-  span: 42,
+  x0: -mmCfg.marginX,
+  z0: -mmCfg.marginNorthZ,
+  x1: SITE_W + mmCfg.marginX,
+  z1: SITE_D + mmCfg.marginSouthZ,
+  ppm: mmCfg.ppm,
+  cell: mmCfg.cell,
+  reach: mmCfg.reach,
+  span: mmCfg.span,
   lastX: null,
   lastZ: null
 };

@@ -246,6 +246,9 @@
   "smokeVents": {
     "oddColor": "#c9b8a4",
     "evenColor": "#9aa7b0",
+    "evenTickColor": "#aeb6bc",
+    "rainColor": "#8e989e",
+    "warmColor": "#c8a888",
     "opacity": 0.28,
     "coords": [
       [

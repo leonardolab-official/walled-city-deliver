@@ -157,6 +157,11 @@ export class CityApplication {
     const stepDrs = (fdt) => this.context.drs.step(fdt);
     const holdCameraAboveFloor = () => this.context.renderEngine.holdCameraAboveFloor();
     const dismissBoot = () => this.context.boot.dismissBoot();
+    const smokeCfg = this.config && this.config.world && this.config.world.atmosphere && this.config.world.atmosphere.smokeVents;
+    const smokeOddCol = (smokeCfg && smokeCfg.oddColor != null) ? smokeCfg.oddColor : 0xc9b8a4;
+    const smokeEvenCol = (smokeCfg && smokeCfg.evenTickColor != null) ? smokeCfg.evenTickColor : 0xaeb6bc;
+    const smokeRainCol = (smokeCfg && smokeCfg.rainColor != null) ? smokeCfg.rainColor : 0x8e989e;
+    const smokeWarmCol = (smokeCfg && smokeCfg.warmColor != null) ? smokeCfg.warmColor : 0xc8a888;
     let glContextLost = renderEngine.contextLost;
     let shadowWarm = renderEngine.shadowWarm;
     let runtimeReady = false;
@@ -288,8 +293,8 @@ function tick() {
     s.position.x = s.userData.x + Math.sin(atmoNow * 0.31 + i) * 1.6 + k * (1.5 + rainK * 1.9);
     s.position.z = s.userData.z + Math.cos(atmoNow * 0.23 + i * 1.3) * 0.9;
     if (tintSmoke) {
-      const cool = rainK > warm ? 0x8e989e : (i % 2 ? 0xc9b8a4 : 0xaeb6bc);
-      if (!__bus.paintSky.cSmoke) __bus.paintSky.cSmoke = new THREE.Color(0xc8a888);
+      const cool = rainK > warm ? smokeRainCol : (i % 2 ? smokeOddCol : smokeEvenCol);
+      if (!__bus.paintSky.cSmoke) __bus.paintSky.cSmoke = new THREE.Color(smokeWarmCol);
       s.material.color.set(cool).lerp(__bus.paintSky.cSmoke, warm);
     }
     const cap = __bus.wxNow.clear * 0.1 + rainK * 0.16 + (__bus.wxNow.haze + __bus.wxNow.market) * (0.3 + warm * 0.04);

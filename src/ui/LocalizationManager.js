@@ -30,6 +30,7 @@ function chapterName(id) { return (I18N[lang].chapters && I18N[lang].chapters[id
 function noteText(id) { return (I18N[lang].notes && I18N[lang].notes[id]) || ""; }
 
 function paintAllLabels() {
+  if (!__bus.labelSprites || !__bus.labelSprites.length) return;
   __bus.labelSprites.forEach(s => __bus.paintLabel(s, (I18N[lang].labels && I18N[lang].labels[s.userData.key]) || s.userData.key));
 }
 
@@ -58,7 +59,7 @@ function showPick(u) {
   const meta = document.getElementById("card-meta");
   if (u.zone === "temple") meta.textContent = t("templeMeta");
   else if (u.hall || u.zone === "yamen") meta.textContent = t("yamenMeta");
-  else if (u.rooms && u.floors && u.w) meta.textContent = u.floors + " × " + FLOOR_H + " m · " + u.w.toFixed(1) + " × " + u.d.toFixed(1) + " m";
+  else if ((u.hasRooms || u.rooms) && u.floors && u.w) meta.textContent = u.floors + " × " + FLOOR_H + " m · " + u.w.toFixed(1) + " × " + u.d.toFixed(1) + " m";
   else meta.textContent = "";
   document.getElementById("card").classList.add("open");
   __bus.fitCard();

@@ -24,7 +24,8 @@ export class DeliveryRunManager {
     const parcelCfg = deliveryCfg.parcelProps;
     const runCol = deliveryCfg.colors;
     const speedCfg = deliveryCfg.speed;
-    let groundPropPool, RUN_CARGO, RUN_ITEM, RUN_KIND_ITEM, RUN_COPY, SHIFT_SECS, START_PURSE, FARE_BASE;
+    const INTRO_STAGE = typeof deliveryCfg.introStage === "number" ? deliveryCfg.introStage : (typeof deliveryCfg.introSecs === "number" ? deliveryCfg.introSecs : 3);
+    let groundPropPool, RUN_CARGO, RUN_ITEM, RUN_KIND_ITEM, RUN_COPY, RUN_EXTRA, SHIFT_SECS, START_PURSE, FARE_BASE;
     let run, RUN_SHOP_NAMES, RUN_TIERS, DAY_START, runBurstPool, runFxDomPool, RECEIVER_VIEW_MAX, RECEIVER_DROP_DIST;
     let runArrowPool, RECEIVER_NEAR, runHoloPool, HOLO_SHOW_DIST, HOLO_PARK_DIST, runArrowDomPool, OUTER_STREETS;
 
@@ -397,6 +398,13 @@ function runPlaceRider(dt, moving, travel, ux, uz) {
 function runText(key) {
   const pack = RUN_COPY[__bus.lang] || RUN_COPY.zh;
   return pack[key] || RUN_COPY.zh[key] || key;
+}
+
+function runExtraText(key) {
+  const pack = (RUN_EXTRA && RUN_EXTRA[__bus.lang]) || (RUN_EXTRA && RUN_EXTRA.zh);
+  if (pack && pack[key] !== undefined) return pack[key];
+  if (RUN_EXTRA && RUN_EXTRA.zh && RUN_EXTRA.zh[key] !== undefined) return RUN_EXTRA.zh[key];
+  return "";
 }
 
 function runWord(kind) {
@@ -819,20 +827,18 @@ function runMark(x, z, selfKind) {
 function runDestLine(dest) {
   const street = runStreet(dest.street);
   const mark = dest.markKind ? runShopName(dest.markKind) : (dest.mark || "");
+  const sep = runExtraText("sep") || " · ";
   if (dest.roof) {
-    const tail = mark ? mark + runText("stair") : "";
-    if (__bus.lang === "en") return runText("roof") + " · " + street + (mark ? " · beside the " + mark + runText("stair") : "");
-    return runText("roof") + " · " + street + (tail ? " · " + tail : "");
+    const tail = mark ? runExtraText("roofMarkPrefix") + mark + runText("stair") : "";
+    return runText("roof") + sep + street + (tail ? sep + tail : "");
   }
   if (dest.keeper) {
     const who = mark || "";
-    if (__bus.lang === "en") return street + (who ? " · the " + who + runText("keeper") : " · a shopkeeper");
-    if (__bus.lang === "ja") return street + " · " + (who ? who + runText("keeper") : "店主");
-    return street + " · " + who + runText("keeper");
+    const target = who ? runExtraText("keeperPrefix") + who + runText("keeper") : runExtraText("keeperFallback");
+    return street + sep + target;
   }
-  const tail = mark ? mark + runText("beside") : runText("door");
-  if (__bus.lang === "en") return street + (mark ? " · the " + mark + runText("beside") : " · " + runText("door"));
-  return street + " · " + tail;
+  const tail = mark ? runExtraText("besidePrefix") + mark + runText("beside") : runText("door");
+  return street + sep + tail;
 }
 
 function runMouthFar(x, z, shop) {
@@ -1389,7 +1395,7 @@ function runOpenDay(now, restart) {
   run.day = true;
   run.sheet = false;
   run.seeded = false;
-  run.intro = 3;
+  run.intro = INTRO_STAGE;
   run.shift = SHIFT_SECS;
   run.lastTickSec = -1;
   run.earned = 0;
@@ -1876,6 +1882,7 @@ function runTake(slip, now) {
   if (!item || run.ended || run.sheet || run.shift <= 0) return false;
   if (runCarrying()) return false;
   runFreeze();
+  runBegin(now);
   const itemSlots = item.slots || 1;
   const job = {
     id: run.seq++, item: slip.item, kind: slip.shop.kind, slots: itemSlots,
@@ -1886,7 +1893,7 @@ function runTake(slip, now) {
     roofDeck: slip.dest.roofDeck || null, roofHops: slip.dest.roofHops || 0,
     onRoof: false, dropDeck: null, dropDoor: null,
     dist: slip.dest.dist, state: "carried", t0: now,
-    first: false, second: false,
+    first: run.intro === 0, second: run.intro === 2,
     fig: null, box: null
   };
   // Measure true walkable alley + rooftop-bridge route distance via A* and scale window by actual cargo/alley pace.
@@ -1913,8 +1920,7 @@ function runTake(slip, now) {
   run.jobs.push(job);
   runSetShopSlip(slip.shop, null);
   if (run.intro === 0) run.intro = 1;
-  else if (job.second) run.intro = 25;
-  runBegin(now);
+  else if (job.second) run.intro = 3;
   __bus.playRunSfx("pickup");
   run.log.push({
     id: job.id,
@@ -2976,10 +2982,10 @@ function runPaint() {
       const thing = document.getElementById("run-order-item");
       const where = document.getElementById("run-order-where");
       const note = document.getElementById("run-order-note");
-      const tTxt = runText(slip.class || "green") + " · " + runShopName(orderShop.kind);
+      const tTxt = runText(slip.class || "green") + (runExtraText("sep") || " · ") + runShopName(orderShop.kind);
       const iTxt = runItemName(slip.item);
       const wTxt = runDestLine(slip.dest);
-      const nTxt = "$" + (slip.base || FARE_BASE.green) + " + " + (__bus.lang === "zh" ? "剩低秒數" : __bus.lang === "ja" ? "残り秒" : "seconds left");
+      const nTxt = "$" + (slip.base || FARE_BASE.green) + " + " + (runExtraText("secsLeft") || "seconds left");
       if (title && title.textContent !== tTxt) title.textContent = tTxt;
       if (thing && thing.textContent !== iTxt) thing.textContent = iTxt;
       if (where && where.textContent !== wTxt) where.textContent = wTxt;
@@ -3339,6 +3345,7 @@ function runReturnToTitle() {
   run.day = false;
   run.ended = false;
   run.seeded = false;
+  run.intro = INTRO_STAGE;
   run.shift = SHIFT_SECS;
   run.lastTickSec = -1;
   run.timeFlash = 0;
@@ -3516,7 +3523,8 @@ function beginDelivery() {
       runGuides,
       stepRun,
       runReturnToTitle,
-      beginDelivery
+      beginDelivery,
+      runDestLine
     };
     Object.defineProperties(this, {
       RUN_CARGO: { get: () => RUN_CARGO, set: (v) => { RUN_CARGO = v; }, enumerable: true, configurable: true },
@@ -3553,12 +3561,13 @@ RUN_CARGO = this.context.config.entities.props.runCargo;
 RUN_ITEM = deliveryCfg.runItem;
 RUN_KIND_ITEM = deliveryCfg.runKindItem;
 RUN_COPY = this.context.config.getRunCopy();
+RUN_EXTRA = typeof this.context.config.getRunExtraCopy === "function" ? this.context.config.getRunExtraCopy() : { zh: {}, en: {}, ja: {} };
 OUTER_STREETS = this.context.config.getOuterStreets();
 SHIFT_SECS = deliveryCfg.shiftSecs;
 START_PURSE = deliveryCfg.startPurse;
 FARE_BASE = deliveryCfg.fareBase;
 run = {
-  purse: START_PURSE, day: false, ended: false, sheet: false, intro: deliveryCfg.introSecs,
+  purse: START_PURSE, day: false, ended: false, sheet: false, intro: INTRO_STAGE,
   jobs: [], slips: [], runs: [], openRun: null, shops: null,
   seq: 1, speed: 0, wasFast: false, fastAt: -10, dropCool: 0,
   boxMat: null, layAt: 0,
@@ -3857,5 +3866,10 @@ document.getElementById("run-sheet-menu").addEventListener("click", function (e)
   beginDelivery(...args) {
     if (!this._initialized) this.init();
     return this._api.beginDelivery(...args);
+  }
+
+  runDestLine(...args) {
+    if (!this._initialized) this.init();
+    return this._api.runDestLine(...args);
   }
 }

@@ -2,6 +2,7 @@
   "shiftSecs": 120,
   "startPurse": 0,
   "introSecs": 3,
+  "introStage": 3,
   "dayStartHour": 8.0001,
   "fareBase": {
     "green": 12,
@@ -1205,6 +1206,35 @@
       "minSpan": 0.25,
       "maxPops": 4000,
       "stringPullWindow": 24
+    }
+  },
+  "minimap": {
+    "canvasSize": 336,
+    "marginX": 10,
+    "marginNorthZ": 14,
+    "marginSouthZ": 10,
+    "ppm": 4,
+    "cell": 0.5,
+    "reach": 10,
+    "span": 42,
+    "palette": {
+      "bg": "#090807",
+      "outerGround": "#2c261f",
+      "lotPlate": "#3d342b",
+      "massFill": "#c4b8a6",
+      "pipStroke": "#120806",
+      "green": "#3dff88",
+      "yellow": "#ffc56a",
+      "red": "#ff3a2a",
+      "player": "#ffc56a",
+      "roofBridge": "#ffc56a",
+      "roofDoor": "#3dff88",
+      "compassStroke": "#ff4a38",
+      "compassText": "#ffe7df",
+      "roofActiveFill": "#74685c",
+      "roofClusterFill": "#564e46",
+      "roofBlockFill": "#120e0c",
+      "roofBlockStroke": "#5c4a3c"
     }
   }
 }

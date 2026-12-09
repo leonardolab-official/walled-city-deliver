@@ -90,6 +90,11 @@ export class ConfigRegistry {
       en: this.i18n.en.run,
       ja: this.i18n.ja.run
     });
+    this._runExtraCopy = ConfigRegistry.deepFreeze({
+      zh: this.i18n.zh.runExtra || {},
+      en: this.i18n.en.runExtra || {},
+      ja: this.i18n.ja.runExtra || {}
+    });
     this._outerStreets = ConfigRegistry.deepFreeze({
       zh: this.i18n.zh.outerStreets || {},
       en: this.i18n.en.outerStreets || {},
@@ -337,7 +342,10 @@ export class ConfigRegistry {
     const smokeVents = {
       ...raw.smokeVents,
       oddColor: ColorUtils.toHexInt(raw.smokeVents.oddColor),
-      evenColor: ColorUtils.toHexInt(raw.smokeVents.evenColor)
+      evenColor: ColorUtils.toHexInt(raw.smokeVents.evenColor),
+      evenTickColor: raw.smokeVents.evenTickColor != null ? ColorUtils.toHexInt(raw.smokeVents.evenTickColor) : ColorUtils.toHexInt(raw.smokeVents.evenColor),
+      rainColor: raw.smokeVents.rainColor != null ? ColorUtils.toHexInt(raw.smokeVents.rainColor) : 0x8e989e,
+      warmColor: raw.smokeVents.warmColor != null ? ColorUtils.toHexInt(raw.smokeVents.warmColor) : 0xc8a888
     };
     const rain = {
       ...raw.rain,
@@ -606,6 +614,12 @@ export class ConfigRegistry {
       ...raw.collision,
       roofBridgePalette: ColorUtils.mapHexObject(raw.collision.roofBridgePalette)
     };
+    const minimap = raw.minimap
+      ? {
+          ...raw.minimap,
+          palette: ColorUtils.mapCssObject(raw.minimap.palette)
+        }
+      : null;
     return ConfigRegistry.deepFreeze({
       ...raw,
       colors,
@@ -613,7 +627,8 @@ export class ConfigRegistry {
         bucket,
         items
       },
-      collision
+      collision,
+      ...(minimap ? { minimap } : {})
     });
   }
 
@@ -682,6 +697,152 @@ export class ConfigRegistry {
         }
       }
     }
+
+    // Cross-locale key parity across zh, en, and ja
+    const sameKeys = (a, b, label) => {
+      const ka = Object.keys(a || {}).sort();
+      const kb = Object.keys(b || {}).sort();
+      if (ka.length !== kb.length) {
+        throw new Error(`Cross-locale key mismatch in ${label} (${ka.length} vs ${kb.length})`);
+      }
+      for (let i = 0; i < ka.length; i++) {
+        if (ka[i] !== kb[i]) {
+          throw new Error(`Cross-locale key mismatch in ${label}: "${ka[i]}" vs "${kb[i]}"`);
+        }
+      }
+    };
+    const zh = this.i18n.zh;
+    for (const code of ["en", "ja"]) {
+      const pack = this.i18n[code];
+      for (const section of ["boot", "ui", "when", "run"]) {
+        sameKeys(zh[section], pack[section], `i18n.${code}.${section}`);
+      }
+      for (const sub of ["places", "labels", "chapters", "notes"]) {
+        if (zh.ui[sub] || pack.ui[sub]) {
+          sameKeys(zh.ui[sub], pack.ui[sub], `i18n.${code}.ui.${sub}`);
+        }
+      }
+      if (zh.outerStreets || pack.outerStreets) {
+        sameKeys(zh.outerStreets, pack.outerStreets, `i18n.${code}.outerStreets`);
+      }
+      if (zh.runExtra || pack.runExtra) {
+        sameKeys(zh.runExtra, pack.runExtra, `i18n.${code}.runExtra`);
+      }
+    }
+    if (this.i18n.en.runShopNames || this.i18n.ja.runShopNames) {
+      sameKeys(this.i18n.en.runShopNames, this.i18n.ja.runShopNames, "i18n.en/ja.runShopNames");
+    }
+
+    // Cross-file referential integrity across loaded domain namespaces
+    const siteUses = this.world.site.uses || {};
+    if (this.world.zonesLots && this.world.zonesLots.zones) {
+      for (const [zoneKey, z] of Object.entries(this.world.zonesLots.zones)) {
+        if (z.ground && !(z.ground in siteUses)) {
+          throw new Error(`world.zonesLots.zones.${zoneKey}.ground references unknown site use "${z.ground}"`);
+        }
+        if (Array.isArray(z.bias)) {
+          for (const useKey of z.bias) {
+            if (!(useKey in siteUses)) {
+              throw new Error(`world.zonesLots.zones.${zoneKey}.bias references unknown site use "${useKey}"`);
+            }
+          }
+        }
+      }
+    }
+
+    const tradeKinds = this.shops.trades && this.shops.trades.kinds;
+    if (tradeKinds) {
+      for (const [tradeKey, spec] of Object.entries(tradeKinds)) {
+        if (spec.use && !(spec.use in siteUses)) {
+          throw new Error(`shops.trades.kinds.${tradeKey}.use references unknown site use "${spec.use}"`);
+        }
+      }
+      for (const code of ["en", "ja"]) {
+        const names = this.i18n[code].runShopNames || {};
+        for (const tradeKey of Object.keys(names)) {
+          if (!(tradeKey in tradeKinds)) {
+            throw new Error(`i18n.${code}.runShopNames references unknown shop trade "${tradeKey}"`);
+          }
+        }
+      }
+    }
+
+    const deliv = this.gameplay.delivery;
+    if (deliv) {
+      for (const tier of Object.keys(deliv.runTiers || {})) {
+        if (!(tier in deliv.fareBase)) {
+          throw new Error(`gameplay.delivery.runTiers.${tier} missing matching fareBase entry`);
+        }
+        if (!(tier in deliv.colors)) {
+          throw new Error(`gameplay.delivery.runTiers.${tier} missing matching colors entry`);
+        }
+      }
+      for (const [tradeKey, items] of Object.entries(deliv.runKindItem || {})) {
+        if (tradeKinds && !(tradeKey in tradeKinds)) {
+          throw new Error(`gameplay.delivery.runKindItem.${tradeKey} references unknown shop trade "${tradeKey}"`);
+        }
+        if (!Array.isArray(items) || items.length === 0) {
+          throw new Error(`gameplay.delivery.runKindItem.${tradeKey} must list at least one item`);
+        }
+        for (const itemKey of items) {
+          if (!(itemKey in deliv.runItem)) {
+            throw new Error(`gameplay.delivery.runKindItem.${tradeKey} references unknown delivery item "${itemKey}"`);
+          }
+        }
+      }
+    }
+
+    const chars = this.entities.characters;
+    const props = this.entities.props;
+    const ce = this.entities.crowdEvents;
+    if (chars && props && chars.studio && props.handProps) {
+      const bodyRecipes = chars.voxelBodyRecipes || {};
+      for (const [studioKey, spec] of Object.entries(chars.studio)) {
+        if (spec.prop && !(spec.prop in props.handProps) && !(spec.prop in bodyRecipes)) {
+          throw new Error(`entities.characters.studio.${studioKey}.prop references unknown prop "${spec.prop}"`);
+        }
+      }
+    }
+    if (ce && chars && chars.studio) {
+      const studio = chars.studio;
+      const assertStudio = (key, trail) => {
+        if (!key || !(key in studio)) {
+          throw new Error(`entities.crowdEvents.${trail} references unknown studio character "${key}"`);
+        }
+      };
+      for (const [tradeKey, studioKey] of Object.entries(ce.crowd.keeperLook || {})) {
+        if (tradeKinds && !(tradeKey in tradeKinds)) {
+          throw new Error(`entities.crowdEvents.crowd.keeperLook.${tradeKey} references unknown shop trade "${tradeKey}"`);
+        }
+        assertStudio(studioKey, `crowd.keeperLook.${tradeKey}`);
+      }
+      for (const [tradeKey, list] of Object.entries(ce.crowd.keeperAlt || {})) {
+        if (tradeKinds && !(tradeKey in tradeKinds)) {
+          throw new Error(`entities.crowdEvents.crowd.keeperAlt.${tradeKey} references unknown shop trade "${tradeKey}"`);
+        }
+        for (const studioKey of list) {
+          assertStudio(studioKey, `crowd.keeperAlt.${tradeKey}`);
+        }
+      }
+      if (ce.crowd.keeperDefaultKey) assertStudio(ce.crowd.keeperDefaultKey, "crowd.keeperDefaultKey");
+      for (const k of (ce.crowd.cycleRiderKeys || [])) assertStudio(k, "crowd.cycleRiderKeys");
+      for (const k of (ce.crowd.lateNightDrunkKeys || [])) assertStudio(k, "crowd.lateNightDrunkKeys");
+      if (ce.events && ce.events.heat && ce.events.heat.cast) {
+        for (const parity of ["even", "odd"]) {
+          const cast = ce.events.heat.cast[parity] || {};
+          for (const [role, k] of Object.entries(cast)) {
+            assertStudio(k, `events.heat.cast.${parity}.${role}`);
+          }
+        }
+      }
+      if (ce.events && ce.events.gang) {
+        for (const k of (ce.events.gang.wearKeys || [])) assertStudio(k, "events.gang.wearKeys");
+      }
+      if (ce.events && ce.events.sleepers) {
+        if (ce.events.sleepers.evenKey) assertStudio(ce.events.sleepers.evenKey, "events.sleepers.evenKey");
+        if (ce.events.sleepers.oddKey) assertStudio(ce.events.sleepers.oddKey, "events.sleepers.oddKey");
+      }
+    }
   }
 
   hasNamespace(dotKey) {
@@ -710,6 +871,10 @@ export class ConfigRegistry {
 
   getRunCopy() {
     return this._runCopy;
+  }
+
+  getRunExtraCopy() {
+    return this._runExtraCopy;
   }
 
   getRunShopNames() {

@@ -223,5 +223,13 @@
     "south": "Carpenter Rd",
     "east": "Tung Tsing Rd",
     "west": "Sai Tau Tsuen"
+  },
+  "runExtra": {
+    "secsLeft": "seconds left",
+    "sep": " · ",
+    "roofMarkPrefix": "beside the ",
+    "keeperPrefix": "the ",
+    "keeperFallback": "a shopkeeper",
+    "besidePrefix": "the "
   }
 }
