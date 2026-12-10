@@ -7,7 +7,8 @@ export class ConfigLoader {
     manifestUrl = "./data/manifest.json",
     fetchFn = null,
     readJson = null,
-    timeoutMs = 10000
+    timeoutMs = 10000,
+    onProgress = null
   } = {}) {
     this.manifestUrl = manifestUrl;
     this.fetchFn = fetchFn || (typeof globalThis !== "undefined" && typeof globalThis.fetch === "function"
@@ -15,6 +16,7 @@ export class ConfigLoader {
       : null);
     this.readJson = readJson;
     this.timeoutMs = typeof timeoutMs === "number" && Number.isFinite(timeoutMs) ? timeoutMs : 10000;
+    this.onProgress = typeof onProgress === "function" ? onProgress : null;
   }
 
   static resolveEntryUrl(entryPath, manifestUrl = "./data/manifest.json") {
@@ -71,7 +73,13 @@ export class ConfigLoader {
     }
   }
 
-  async loadAll() {
+  async loadAll({ onProgress = null } = {}) {
+    const report = typeof onProgress === "function" ? onProgress : this.onProgress;
+    const manifestFile = String(this.manifestUrl || "").split("/").pop() || "manifest.json";
+    if (report) {
+      report({ phase: "manifest", loaded: 0, total: 1, key: "manifest", url: this.manifestUrl, file: manifestFile });
+    }
+
     const manifest = await this.fetchJson(this.manifestUrl);
     if (!manifest || typeof manifest !== "object" || typeof manifest.files !== "object" || !manifest.files) {
       throw new TypeError(`Invalid config manifest at "${this.manifestUrl}"`);
@@ -85,10 +93,21 @@ export class ConfigLoader {
       throw new Error(`Config manifest "${this.manifestUrl}" lists zero files`);
     }
 
+    const total = keys.length;
+    let loaded = 0;
+    if (report) {
+      report({ phase: "manifest_done", loaded: 0, total, key: "manifest", url: this.manifestUrl, file: manifestFile });
+    }
+
     const pairs = await Promise.all(
       keys.map(async (dotKey) => {
         const resolvedUrl = ConfigLoader.resolveEntryUrl(manifest.files[dotKey], this.manifestUrl);
         const json = await this.fetchJson(resolvedUrl);
+        loaded += 1;
+        if (report) {
+          const file = String(resolvedUrl).split("/").pop() || dotKey;
+          report({ phase: "file", loaded, total, key: dotKey, url: resolvedUrl, file });
+        }
         return [dotKey, json];
       })
     );

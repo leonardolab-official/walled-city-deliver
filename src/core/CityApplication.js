@@ -607,6 +607,9 @@ syncPace();
           this.boot.refreshWatchdog(45000);
         }
         tick();
+        if (this.boot && typeof this.boot.setProgress === "function") {
+          this.boot.setProgress(100, { stageKey: "ready" });
+        }
         if (this.win) this.win.__cityBooted = true;
         if (this.boot && typeof this.boot.clearWatchdog === "function") {
           this.boot.clearWatchdog();
@@ -643,6 +646,30 @@ syncPace();
     return this._api.tick();
   }
 
+  _onConfigProgress(info) {
+    if (!this.boot || typeof this.boot.setProgress !== "function" || !info) return;
+    if (info.phase === "manifest") {
+      this.boot.setProgress(10, { stageKey: "stageManifest" });
+      return;
+    }
+    if (info.phase === "manifest_done") {
+      this.boot.setProgress(12, {
+        stageKey: "stageConfig",
+        params: { loaded: 0, total: info.total || 0 }
+      });
+      return;
+    }
+    if (info.phase === "file") {
+      const total = Math.max(1, info.total || 1);
+      const loaded = Math.min(total, info.loaded || 0);
+      const pct = 12 + (loaded / total) * 20;
+      this.boot.setProgress(pct, {
+        stageKey: "stageConfigFile",
+        params: { file: info.file || info.key || "", loaded, total }
+      });
+    }
+  }
+
   _initMountedSubsystems(ctx) {
     ctx.world.textures.init();
     ctx.world.lighting.init();
@@ -670,89 +697,149 @@ syncPace();
 
   _getMountPlan(ctx) {
     return [
-      () => {
-        ctx.gameplay.collision.runStage(0);
-        ctx.world.lighting.runStage(0);
-        ctx.world.tenements.runStage(0);
-        ctx.world.lighting.runStage(1);
-        ctx.world.tenements.runStage(1);
-        ctx.world.lighting.runStage(2);
-        ctx.world.tenements.runStage(2);
-        ctx.world.textures.runStage(0);
-        ctx.world.tenements.runStage(3);
-        ctx.world.shops.runStage(0);
-        ctx.world.tenements.runStage(4);
-        ctx.gameplay.collision.runStage(1);
-        ctx.world.textures.runStage(1);
+      {
+        stageKey: "stageSiteLighting",
+        startPct: 36,
+        endPct: 42,
+        run: () => {
+          ctx.gameplay.collision.runStage(0);
+          ctx.world.lighting.runStage(0);
+          ctx.world.tenements.runStage(0);
+          ctx.world.lighting.runStage(1);
+          ctx.world.tenements.runStage(1);
+          ctx.world.lighting.runStage(2);
+          ctx.world.tenements.runStage(2);
+        }
       },
-      () => {
-        ctx.world.tenements.runStage(5);
+      {
+        stageKey: "stageTexturesShops",
+        startPct: 42,
+        endPct: 50,
+        run: () => {
+          ctx.world.textures.runStage(0);
+          ctx.world.tenements.runStage(3);
+          ctx.world.shops.runStage(0);
+          ctx.world.tenements.runStage(4);
+          ctx.gameplay.collision.runStage(1);
+          ctx.world.textures.runStage(1);
+        }
       },
-      () => {
-        ctx.world.traffic.runStage(0);
-        ctx.world.tenements.runStage(6);
-        ctx.ui.hud.runStage(0);
-        ctx.gameplay.player.runStage(0);
-        ctx.ui.hud.runStage(1);
-        ctx.gameplay.player.runStage(1);
-        ctx.ui.hud.runStage(2);
-        ctx.ui.i18n.runStage(0);
-        ctx.gameplay.player.runStage(2);
-        ctx.ui.i18n.runStage(1);
-        ctx.world.atmosphere.runStage(0);
-        ctx.world.tenements.runStage(7);
-        ctx.world.atmosphere.runStage(1);
-        ctx.world.tenements.runStage(8);
+      {
+        stageKey: "stageTenements",
+        startPct: 50,
+        endPct: 65,
+        run: () => {
+          ctx.world.tenements.runStage(5);
+        }
       },
-      () => {
-        ctx.entities.crowd.runStage(0);
-        ctx.entities.rigs.runStage(0);
-        ctx.entities.crowd.runStage(1);
-        ctx.entities.alleyEvents.runStage(0);
-        ctx.entities.crowd.runStage(2);
-        ctx.entities.rigs.runStage(1);
-        ctx.entities.crowd.runStage(3);
-        ctx.entities.alleyEvents.runStage(1);
-        ctx.entities.crowd.runStage(4);
-        ctx.world.atmosphere.runStage(2);
-        ctx.audio.runStage(0);
-        ctx.ui.hud.runStage(3);
-        ctx.gameplay.collision.runStage(2);
-        ctx.gameplay.player.runStage(3);
-        ctx.gameplay.delivery.runStage(0);
-        ctx.gameplay.pathfinder.runStage(0);
-        ctx.gameplay.delivery.runStage(1);
-        ctx.ui.minimap.runStage(0);
-        ctx.gameplay.player.runStage(4);
-        ctx.ui.hud.runStage(4);
-        ctx.gameplay.player.runStage(5);
-        ctx.gameplay.collision.runStage(3);
-        ctx.entities.crowd.runStage(5);
-        ctx.gameplay.collision.runStage(4);
-        ctx.world.tenements.runStage(9);
-        ctx.gameplay.collision.runStage(5);
-        ctx.world.tenements.runStage(10);
-        ctx.streaming.batchPacker.runStage(0);
-        ctx.streaming.culler.runStage(0);
-        ctx.streaming.streams.runStage(0);
-        ctx.streaming.batchPacker.runStage(1);
-        ctx.streaming.streams.runStage(1);
-        ctx.streaming.batchPacker.runStage(2);
-        ctx.world.atmosphere.runStage(3);
-        ctx.entities.alleyEvents.runStage(2);
-        ctx.world.lighting.runStage(3);
-        ctx.world.textures.runStage(2);
-        this.runStage(0);
-        ctx.world.lighting.runStage(4);
-        ctx.world.traffic.runStage(1);
-        ctx.streaming.culler.runStage(1);
-        ctx.world.lighting.runStage(5);
-        this.runStage(1);
-        ctx.streaming.batchPacker.runStage(3);
-        ctx.streaming.streams.runStage(2);
+      {
+        stageKey: "stageTraffic",
+        startPct: 65,
+        endPct: 70,
+        run: () => {
+          ctx.world.traffic.runStage(0);
+          ctx.world.tenements.runStage(6);
+        }
       },
-      () => {
-        this.runStage(2);
+      {
+        stageKey: "stageAtmosphere",
+        startPct: 70,
+        endPct: 74,
+        run: () => {
+          ctx.ui.hud.runStage(0);
+          ctx.gameplay.player.runStage(0);
+          ctx.ui.hud.runStage(1);
+          ctx.gameplay.player.runStage(1);
+          ctx.ui.hud.runStage(2);
+          ctx.ui.i18n.runStage(0);
+          ctx.gameplay.player.runStage(2);
+          ctx.ui.i18n.runStage(1);
+          ctx.world.atmosphere.runStage(0);
+          ctx.world.tenements.runStage(7);
+          ctx.world.atmosphere.runStage(1);
+        }
+      },
+      {
+        stageKey: "stageFacades",
+        startPct: 74,
+        endPct: 81,
+        run: () => {
+          ctx.world.tenements.runStage(8);
+        }
+      },
+      {
+        stageKey: "stageCrowd",
+        startPct: 81,
+        endPct: 86,
+        run: () => {
+          ctx.entities.crowd.runStage(0);
+          ctx.entities.rigs.runStage(0);
+          ctx.entities.crowd.runStage(1);
+          ctx.entities.alleyEvents.runStage(0);
+          ctx.entities.crowd.runStage(2);
+          ctx.entities.rigs.runStage(1);
+          ctx.entities.crowd.runStage(3);
+          ctx.entities.alleyEvents.runStage(1);
+          ctx.entities.crowd.runStage(4);
+        }
+      },
+      {
+        stageKey: "stageGameplay",
+        startPct: 86,
+        endPct: 90,
+        run: () => {
+          ctx.world.atmosphere.runStage(2);
+          ctx.audio.runStage(0);
+          ctx.ui.hud.runStage(3);
+          ctx.gameplay.collision.runStage(2);
+          ctx.gameplay.player.runStage(3);
+          ctx.gameplay.delivery.runStage(0);
+          ctx.gameplay.pathfinder.runStage(0);
+          ctx.gameplay.delivery.runStage(1);
+          ctx.ui.minimap.runStage(0);
+          ctx.gameplay.player.runStage(4);
+          ctx.ui.hud.runStage(4);
+          ctx.gameplay.player.runStage(5);
+          ctx.gameplay.collision.runStage(3);
+          ctx.entities.crowd.runStage(5);
+          ctx.gameplay.collision.runStage(4);
+          ctx.world.tenements.runStage(9);
+          ctx.gameplay.collision.runStage(5);
+          ctx.world.tenements.runStage(10);
+        }
+      },
+      {
+        stageKey: "stageStreaming",
+        startPct: 90,
+        endPct: 96,
+        run: () => {
+          ctx.streaming.batchPacker.runStage(0);
+          ctx.streaming.culler.runStage(0);
+          ctx.streaming.streams.runStage(0);
+          ctx.streaming.batchPacker.runStage(1);
+          ctx.streaming.streams.runStage(1);
+          ctx.streaming.batchPacker.runStage(2);
+          ctx.world.atmosphere.runStage(3);
+          ctx.entities.alleyEvents.runStage(2);
+          ctx.world.lighting.runStage(3);
+          ctx.world.textures.runStage(2);
+          this.runStage(0);
+          ctx.world.lighting.runStage(4);
+          ctx.world.traffic.runStage(1);
+          ctx.streaming.culler.runStage(1);
+          ctx.world.lighting.runStage(5);
+          this.runStage(1);
+          ctx.streaming.batchPacker.runStage(3);
+          ctx.streaming.streams.runStage(2);
+        }
+      },
+      {
+        stageKey: "stageShaders",
+        startPct: 96,
+        endPct: 100,
+        run: () => {
+          this.runStage(2);
+        }
       }
     ];
   }
@@ -762,7 +849,14 @@ syncPace();
     this._initMountedSubsystems(ctx);
     const plan = this._getMountPlan(ctx);
     for (let i = 0; i < plan.length; i++) {
-      plan[i]();
+      const step = plan[i];
+      if (this.boot && typeof this.boot.setProgress === "function") {
+        this.boot.setProgress(step.startPct, { stageKey: step.stageKey });
+      }
+      step.run();
+      if (step.stageKey !== "stageShaders" && this.boot && typeof this.boot.setProgress === "function") {
+        this.boot.setProgress(step.endPct, { stageKey: step.stageKey });
+      }
     }
     this._markReady();
   }
@@ -772,12 +866,19 @@ syncPace();
     this._initMountedSubsystems(ctx);
     const plan = this._getMountPlan(ctx);
     for (let i = 0; i < plan.length; i++) {
+      const step = plan[i];
       if (this.boot && typeof this.boot.refreshWatchdog === "function") {
         this.boot.refreshWatchdog(45000);
       }
-      plan[i]();
-      if (i < plan.length - 1 && typeof nextFrame === "function") {
+      if (this.boot && typeof this.boot.setProgress === "function") {
+        this.boot.setProgress(step.startPct, { stageKey: step.stageKey });
+      }
+      if (typeof nextFrame === "function") {
         await nextFrame();
+      }
+      step.run();
+      if (step.stageKey !== "stageShaders" && this.boot && typeof this.boot.setProgress === "function") {
+        this.boot.setProgress(step.endPct, { stageKey: step.stageKey });
       }
     }
     this._markReady();
@@ -789,12 +890,21 @@ syncPace();
       this.boot.fail();
       return;
     }
-    const ctx = this.initCore(THREE);
-    this.initSubsystems(ctx);
-    if (typeof nextFrame === "function") {
-      return this.mountAsync(ctx, nextFrame);
+    if (this.boot && typeof this.boot.setProgress === "function") {
+      this.boot.setProgress(34, { stageKey: "stageCore" });
     }
-    this.mount(ctx);
+    const build = () => {
+      const ctx = this.initCore(THREE);
+      this.initSubsystems(ctx);
+      if (typeof nextFrame === "function") {
+        return this.mountAsync(ctx, nextFrame);
+      }
+      this.mount(ctx);
+    };
+    if (typeof nextFrame === "function") {
+      return nextFrame().then(build);
+    }
+    return build();
   }
 
   start() {
@@ -810,7 +920,9 @@ syncPace();
 
     const configPromise = this.config
       ? Promise.resolve(this.config)
-      : this.configLoader.loadAll();
+      : this.configLoader.loadAll({
+        onProgress: (info) => this._onConfigProgress(info)
+      });
 
     return Promise.all([configPromise, nextFrame()])
       .then(([cfg]) => {
@@ -821,7 +933,11 @@ syncPace();
         }
         this.applyConfig(cfg);
         this.boot.applyInitialDom();
-        this.boot.setStage("raise");
+        if (this.boot && typeof this.boot.setProgress === "function") {
+          this.boot.setProgress(32, { stageKey: "raise" });
+        } else {
+          this.boot.setStage("raise");
+        }
         if (this.boot && typeof this.boot.refreshWatchdog === "function") {
           this.boot.refreshWatchdog(45000);
         }
