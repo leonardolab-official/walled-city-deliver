@@ -123,34 +123,72 @@
     opacity: 1;
   }
   #boot.fail .boot-line {
-    margin: 0 0 10px;
+    margin: 0 0 18px;
     font-size: clamp(13px, 2.2vw, 15px);
     letter-spacing: 0.04em;
     line-height: 1.5;
     color: #ffe7df;
   }
-  #boot.fail .boot-track { margin-bottom: 14px; }
-  #boot.fail .boot-track i { animation: none; width: 100%; background: #ff4a38; }
+  #boot.fail .boot-track { display: none; }
   #boot .boot-retry[hidden] { display: none !important; }
   #boot .boot-retry {
     appearance: none;
     cursor: pointer;
-    min-height: 38px;
-    padding: 8px 20px;
+    min-height: 44px;
+    padding: 8px 24px;
     font-family: "PingFang HK", "Heiti TC", "Hiragino Sans GB", sans-serif;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    color: #120806;
-    background: #ffc56a;
-    border: 1px solid #ffe7a4;
-    box-shadow: 0 0 12px rgba(255, 197, 106, 0.45);
+    letter-spacing: 0.14em;
+    color: #ffc56a;
+    background: #0e0c0a;
+    background-image: none;
+    border: 1px solid #ffc56a;
+    border-image: none;
+    box-shadow:
+      0 0 10px rgba(255, 197, 106, 0.55),
+      inset 0 0 8px rgba(255, 197, 106, 0.18);
+    text-shadow:
+      0 0 1px #fff3d2,
+      0 0 6px #ffc56a,
+      0 0 14px rgba(255, 197, 106, 0.75);
   }
-  #boot .boot-retry:hover,
+  #boot .boot-retry:hover {
+    color: #ffe09e;
+    background: #0e0c0a;
+    background-image: none;
+    border-color: #ffe09e;
+    border-image: none;
+    box-shadow:
+      0 0 16px rgba(255, 197, 106, 0.85),
+      inset 0 0 12px rgba(255, 197, 106, 0.28);
+    text-shadow:
+      0 0 2px #ffffff,
+      0 0 8px #ffc56a,
+      0 0 18px rgba(255, 197, 106, 0.95);
+  }
+  #boot .boot-retry:active {
+    color: #ffc56a;
+    background: #0e0c0a;
+    background-image: none;
+    border-color: #e39a32;
+    border-image: none;
+    box-shadow:
+      0 0 8px rgba(255, 197, 106, 0.65),
+      inset 0 0 10px rgba(255, 197, 106, 0.35);
+    text-shadow:
+      0 0 1px #fff3d2,
+      0 0 5px #ffc56a,
+      0 0 10px rgba(255, 197, 106, 0.7);
+  }
+  #boot .boot-retry:focus,
   #boot .boot-retry:focus-visible {
-    background: #ffe09e;
-    outline: 2px solid #3dff88;
-    outline-offset: 2px;
+    outline: none;
+    color: #ffe09e;
+    border-color: #ffe7a4;
+    box-shadow:
+      0 0 16px rgba(255, 197, 106, 0.9),
+      inset 0 0 12px rgba(255, 197, 106, 0.3);
   }
   @keyframes boot-slide {
     0% { transform: translateX(-130%); }
