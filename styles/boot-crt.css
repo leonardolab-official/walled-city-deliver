@@ -72,34 +72,63 @@
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    width: min(210px, calc(100vw - 2 * var(--frame)));
+    width: min(300px, calc(100vw - 2 * var(--frame)));
     text-align: right;
   }
-  #boot .boot-line {
+  #boot .boot-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
     margin: 0 0 6px;
-    max-width: 100%;
+  }
+  #boot .boot-line {
+    margin: 0;
+    min-width: 0;
+    flex: 1 1 auto;
+    text-align: left;
     font-family: "PingFang HK", "Heiti TC", "Hiragino Sans GB", sans-serif;
     font-size: clamp(10px, 1.05vw, 12px);
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
     line-height: 1.45;
     color: #f3efe6;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #boot .boot-pct {
+    flex: 0 0 auto;
+    font-family: "PingFang HK", "Heiti TC", "Hiragino Sans GB", sans-serif;
+    font-size: clamp(10px, 1.05vw, 12px);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.06em;
+    line-height: 1.45;
+    color: #ffc56a;
+    text-shadow: 0 0 6px rgba(255, 197, 106, 0.55);
   }
   #boot .boot-track {
     width: 100%;
     height: 7px;
     border-radius: 0;
     overflow: hidden;
-    background: #1a1a1a;
-    border: 1px solid rgba(243, 239, 230, 0.55);
+    background: #0e0c0a;
+    border: 1px solid rgba(255, 197, 106, 0.55);
+    box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.8);
   }
   #boot .boot-track i {
-    display: block; height: 100%; width: 38%;
-    background: #f3efe6;
-    animation: boot-slide 1.15s ease-in-out infinite;
+    display: block;
+    height: 100%;
+    width: 0%;
+    background: #ffc56a;
+    box-shadow: 0 0 10px rgba(255, 197, 106, 0.75);
+    transition: width 0.16s ease-out;
   }
   #boot.done .boot-track i {
-    animation: none; width: 100%; transition: width 0.25s ease;
-    background: #f3efe6;
+    width: 100%;
+    transition: width 0.2s ease-out;
+    background: #ffc56a;
   }
   body:has(#boot:not(.rest)) #ui,
   body:has(#boot.fail) #ui {
@@ -122,13 +151,22 @@
     text-align: center;
     opacity: 1;
   }
+  #boot.fail .boot-meta {
+    justify-content: center;
+    margin: 0;
+  }
   #boot.fail .boot-line {
     margin: 0 0 18px;
+    text-align: center;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
     font-size: clamp(13px, 2.2vw, 15px);
     letter-spacing: 0.04em;
     line-height: 1.5;
     color: #ffe7df;
   }
+  #boot.fail .boot-pct { display: none; }
   #boot.fail .boot-track { display: none; }
   #boot .boot-retry[hidden] { display: none !important; }
   #boot .boot-retry {
@@ -190,13 +228,9 @@
       0 0 16px rgba(255, 197, 106, 0.9),
       inset 0 0 12px rgba(255, 197, 106, 0.3);
   }
-  @keyframes boot-slide {
-    0% { transform: translateX(-130%); }
-    100% { transform: translateX(340%); }
-  }
   @media (prefers-reduced-motion: reduce) {
     #boot { transition: none; }
-    #boot .boot-track i { animation: none; width: 42%; }
+    #boot .boot-track i { transition: none; }
     #boot.done .boot-track i { width: 100%; }
   }
   /* The tube sits over the picture and the signs. Clicks pass through. */

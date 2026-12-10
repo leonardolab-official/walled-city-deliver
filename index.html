@@ -17,8 +17,11 @@
     <p class="boot-sub" id="boot-sub">Walled City Express</p>
   </div>
   <div class="boot-status">
-    <p class="boot-line" id="boot-line">載入緊畫面...</p>
-    <div class="boot-track" aria-hidden="true"><i></i></div>
+    <div class="boot-meta">
+      <p class="boot-line" id="boot-line">載入緊畫面...</p>
+      <span class="boot-pct" id="boot-pct" aria-hidden="true">0%</span>
+    </div>
+    <div class="boot-track" id="boot-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="boot-line"><i id="boot-fill"></i></div>
     <button type="button" class="boot-retry" id="boot-retry" hidden>重新載入</button>
   </div>
 </div>
@@ -31,7 +34,10 @@ var BOOT = {
     raise: "起緊模型...",
     fail: "載入唔到畫面，試多次啦",
     lost: "顯示卡畫面中斷咗，請重新載入。",
-    retry: "重新載入"
+    retry: "重新載入",
+    engineThree: "載入緊 3D 引擎 (three.min.js)",
+    engineControls: "載入緊鏡頭控制 (OrbitControls.js)",
+    engineApp: "載入緊程式模組"
   },
   en: {
     title: "城寨快遞",
@@ -40,7 +46,10 @@ var BOOT = {
     raise: "Raising the model",
     fail: "The picture did not load. Try again.",
     lost: "Graphics context was lost. Reload to restore the city.",
-    retry: "Reload"
+    retry: "Reload",
+    engineThree: "Loading 3D engine (three.min.js)",
+    engineControls: "Loading controls (OrbitControls.js)",
+    engineApp: "Loading app modules"
   },
   ja: {
     title: "城砦急便",
@@ -49,7 +58,10 @@ var BOOT = {
     raise: "模型を組み立てています",
     fail: "画面を読み込めませんでした。もう一度試してください。",
     lost: "描画コンテキストが失われました。再読み込みしてください。",
-    retry: "再読み込み"
+    retry: "再読み込み",
+    engineThree: "3Dエンジンを読込中 (three.min.js)",
+    engineControls: "カメラ制御を読込中 (OrbitControls.js)",
+    engineApp: "アプリモジュールを読込中"
   }
 };
 function preferredLang() {
@@ -65,6 +77,22 @@ var bootEl = document.getElementById("boot");
 function bootText(key) {
   var pack = BOOT[bootLang] || BOOT.zh;
   return pack[key] || BOOT.zh[key] || "";
+}
+function bootProgress(pct, label) {
+  var boot = bootEl || document.getElementById("boot");
+  if (boot && boot.classList && boot.classList.contains("fail")) return;
+  var cur = typeof window.__bootProgress === "number" ? window.__bootProgress : 0;
+  var next = typeof pct === "number" && isFinite(pct) ? Math.max(cur, Math.max(0, Math.min(100, pct))) : cur;
+  window.__bootProgress = next;
+  var rounded = Math.round(next);
+  var line = (boot && boot.querySelector("#boot-line")) || document.getElementById("boot-line");
+  var pctEl = (boot && boot.querySelector("#boot-pct")) || document.getElementById("boot-pct");
+  var track = (boot && boot.querySelector("#boot-track")) || document.getElementById("boot-track");
+  var fill = (boot && boot.querySelector("#boot-fill")) || document.getElementById("boot-fill");
+  if (line && typeof label === "string" && label) line.textContent = label;
+  if (pctEl) pctEl.textContent = rounded + "%";
+  if (fill) fill.style.width = next.toFixed(1) + "%";
+  if (track) track.setAttribute("aria-valuenow", String(rounded));
 }
 function applyBoot() {
   var title = document.getElementById("boot-title");
@@ -83,6 +111,7 @@ function applyBoot() {
     retry.onclick = function () { location.reload(); };
   }
   document.documentElement.lang = bootLang === "zh" ? "zh-HK" : bootLang;
+  bootProgress(2, bootText("engineThree"));
 }
 function bootStage(key) {
   var line = (bootEl && bootEl.querySelector("#boot-line")) || document.getElementById("boot-line");
@@ -368,8 +397,10 @@ var bootWatchTimer = window.__bootWatchTimer = setTimeout(function () {
 <div id="crt" aria-hidden="true"></div>
 <script src="./vendor/three.min.js"></script>
 <script>if (!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous" onerror="bootFail()">\x3c/script>');</script>
+<script>if (window.THREE) bootProgress(6, bootText("engineControls"));</script>
 <script src="./vendor/OrbitControls.js"></script>
 <script>if (!window.THREE || !THREE.OrbitControls) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" integrity="sha384-wagZhIFgY4hD+7awjQjR4e2E294y6J2HSnd8eTNc15ZubTeQeVRZwhQJ+W6hnBsf" crossorigin="anonymous" onerror="bootFail()">\x3c/script>');</script>
+<script>if (window.THREE && THREE.OrbitControls) bootProgress(10, bootText("engineApp"));</script>
 <script type="module" src="./src/main.js" onerror="bootFail()"></script>
 </body>
 </html>
