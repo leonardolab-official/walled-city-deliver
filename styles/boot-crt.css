@@ -101,34 +101,30 @@
     flex: 0 0 auto;
     font-family: "PingFang HK", "Heiti TC", "Hiragino Sans GB", sans-serif;
     font-size: clamp(10px, 1.05vw, 12px);
-    font-weight: 700;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.06em;
     line-height: 1.45;
-    color: #ffc56a;
-    text-shadow: 0 0 6px rgba(255, 197, 106, 0.55);
+    color: #f3efe6;
   }
   #boot .boot-track {
     width: 100%;
     height: 7px;
     border-radius: 0;
     overflow: hidden;
-    background: #0e0c0a;
-    border: 1px solid rgba(255, 197, 106, 0.55);
-    box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.8);
+    background: #1a1a1a;
+    border: 1px solid rgba(243, 239, 230, 0.55);
   }
   #boot .boot-track i {
     display: block;
     height: 100%;
     width: 0%;
-    background: #ffc56a;
-    box-shadow: 0 0 10px rgba(255, 197, 106, 0.75);
+    background: #f3efe6;
     transition: width 0.16s ease-out;
   }
   #boot.done .boot-track i {
     width: 100%;
     transition: width 0.2s ease-out;
-    background: #ffc56a;
+    background: #f3efe6;
   }
   body:has(#boot:not(.rest)) #ui,
   body:has(#boot.fail) #ui {
