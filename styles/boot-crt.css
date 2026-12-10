@@ -181,9 +181,14 @@
       0 0 5px #ffc56a,
       0 0 10px rgba(255, 197, 106, 0.7);
   }
+  #boot .boot-retry:focus,
   #boot .boot-retry:focus-visible {
-    outline: 2px solid #ffe7a4;
-    outline-offset: 2px;
+    outline: none;
+    color: #ffe09e;
+    border-color: #ffe7a4;
+    box-shadow:
+      0 0 16px rgba(255, 197, 106, 0.9),
+      inset 0 0 12px rgba(255, 197, 106, 0.3);
   }
   @keyframes boot-slide {
     0% { transform: translateX(-130%); }
